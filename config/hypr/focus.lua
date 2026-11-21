@@ -293,6 +293,40 @@ function M.toggle_float()
 	run(hl.dsp.window.float({ action = "toggle" }))
 end
 
+-- SUPER + P. Put the focused window back in the tiles, filling its slot:
+-- out of floating, out of maximized/fullscreen, out of pseudo-tiling.
+function M.tile()
+	local w = hl.get_active_window()
+	if not w then
+		return
+	end
+	busy = true
+	if lifted[w.address] then
+		-- Shown over a maximized window: back to its own tile slot.
+		retile(w.address)
+		busy = false
+		return
+	end
+	if (w.fullscreen or 0) > 0 then
+		run(hl.dsp.window.fullscreen({ mode = w.fullscreen == 2 and "fullscreen" or "maximized", action = "unset" }))
+	end
+	if w.floating then
+		run(hl.dsp.window.float({ action = "unset" }))
+	end
+	-- Hyprland can only toggle pseudo-tiling and does not report it: toggle,
+	-- and undo the toggle if the window did not grow (it was not pseudo).
+	w = find(w.address)
+	if w and not w.floating then
+		local before = rect(w)
+		run(hl.dsp.window.pseudo())
+		local after = rect(find(w.address))
+		if after.w * after.h <= before.w * before.h then
+			run(hl.dsp.window.pseudo())
+		end
+	end
+	busy = false
+end
+
 -- ## Directional focus
 
 local function visible_windows()

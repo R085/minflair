@@ -42,8 +42,8 @@ hl.bind(mainMod .. " + W", function() focus.toggle_float() end)
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 -- # Toggle True Fullscreen
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
--- # Pseudo Tiling Layout
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
+-- # Tile Window
+hl.bind(mainMod .. " + P", function() focus.tile() end)
 -- # Toggle Split Direction
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 -- # Center Floating Window
