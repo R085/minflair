@@ -9,7 +9,7 @@ local function digitCode(d)
 	return "code:" .. (d == 0 and 19 or (9 + d))
 end
 
--- Focus behaviour (arrows, ALT + Tab, maximized windows): see focus.lua.
+-- Focus behaviour (arrows, maximized windows, SUPER + W / P): see focus.lua.
 local focus = require("focus")
 
 -- ## Applications
@@ -183,10 +183,6 @@ hl.bind(mainMod .. " + right", function() focus.focus_dir("r") end)
 hl.bind(mainMod .. " + up", function() focus.focus_dir("u") end)
 hl.bind(mainMod .. " + down", function() focus.focus_dir("d") end)
 
--- # Switch Windows
-hl.bind("ALT + Tab", function() focus.cycle(-1) end)
--- Releasing ALT ends the ALT + Tab walk.
-hl.bind("ALT + Alt_L", function() focus.end_cycle() end, { release = true, non_consuming = true, ignore_mods = true })
 
 -- # Move Window Position ←→↑↓
 hl.bind(mainMod .. " + SHIFT + left", hl.dsp.window.move({ direction = "l" }))

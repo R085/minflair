@@ -4,13 +4,11 @@
 --   * A click focuses and raises a window; hovering never steals focus.
 --   * SUPER + arrows go to the nearest window in that direction, tiled or
 --     floating, on any monitor. Nothing in that direction: nothing happens.
---   * ALT + Tab walks the windows of the workspace, least recently used
---     first, so repeated presses visit every window in turn.
 --   * A maximized or fullscreen window STAYS maximized when another window of
 --     its workspace gets the focus: that window is shown on top of it, at its
---     own size. Focus the maximized window again (click, arrows, ALT + Tab)
+--     own size. Focus the maximized window again (click, arrows)
 --     and everything shown over it goes behind it: tiled windows back to
---     their exact tile slot, floating windows hidden until focused again.
+--     their exact tile slot, floating windows hidden until focused again (arrows).
 --   * Closing a window gives the focus back to the one used just before.
 --
 -- How the "on top of a maximized window" part works: Hyprland only draws
@@ -214,7 +212,7 @@ end
 -- Send the floating windows shown over a maximized/fullscreen window back
 -- behind it, as a click on a maximized window does on macOS / Windows.
 -- Re-applying the fullscreen state is what tells Hyprland to hide them;
--- focusing one of them later (ALT + Tab, arrows) brings it forward again.
+-- focusing one of them later (arrows) brings it forward again.
 local function bury(fs)
 	fs = fs and find(fs.address)
 	if not fs or (fs.fullscreen or 0) == 0 then
@@ -388,42 +386,6 @@ function M.focus_dir(dir)
 	else
 		run(hl.dsp.focus({ monitor = dir }))
 	end
-end
-
--- ## ALT + Tab
-
-local walk -- { list = windows by recency, idx = position }
-
-function M.cycle(step)
-	if not walk then
-		local ws = hl.get_active_workspace()
-		if not ws then
-			return
-		end
-		local list = {}
-		for _, w in ipairs(hl.get_workspace_windows(ws.name)) do
-			if w.mapped and not w.hidden then
-				list[#list + 1] = w
-			end
-		end
-		if #list < 2 then
-			return
-		end
-		table.sort(list, function(a, b)
-			return a.focus_history_id < b.focus_history_id
-		end)
-		walk = { list = list, idx = 1 }
-	end
-	local n = #walk.list
-	walk.idx = ((walk.idx - 1 + step) % n) + 1
-	local target = find(walk.list[walk.idx].address)
-	if target then
-		M.present(target)
-	end
-end
-
-function M.end_cycle()
-	walk = nil
 end
 
 -- ## Events
