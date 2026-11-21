@@ -4,12 +4,13 @@
 --   * A click focuses and raises a window; hovering never steals focus.
 --   * SUPER + arrows go to the nearest window in that direction, tiled or
 --     floating, on any monitor. Nothing in that direction: nothing happens.
---   * ALT + Tab / ALT + SHIFT + Tab walk the windows of the workspace by
---     recency, like Windows. Releasing ALT ends the walk.
+--   * ALT + Tab walks the windows of the workspace, least recently used
+--     first, so repeated presses visit every window in turn.
 --   * A maximized or fullscreen window STAYS maximized when another window of
 --     its workspace gets the focus: that window is shown on top of it, at its
 --     own size. Focus the maximized window again (click, arrows, ALT + Tab)
---     and the other one goes back behind it, to its exact tile slot.
+--     and everything shown over it goes behind it: tiled windows back to
+--     their exact tile slot, floating windows hidden until focused again.
 --   * Closing a window gives the focus back to the one used just before.
 --
 -- How the "on top of a maximized window" part works: Hyprland only draws
@@ -210,6 +211,30 @@ local function retile_workspace(wsname, refocus)
 	end
 end
 
+-- Send the floating windows shown over a maximized/fullscreen window back
+-- behind it, as a click on a maximized window does on macOS / Windows.
+-- Re-applying the fullscreen state is what tells Hyprland to hide them;
+-- focusing one of them later (ALT + Tab, arrows) brings it forward again.
+local function bury(fs)
+	fs = fs and find(fs.address)
+	if not fs or (fs.fullscreen or 0) == 0 then
+		return
+	end
+	local shown = false
+	for _, w in ipairs(hl.get_workspace_windows(fs.workspace.name)) do
+		if w.address ~= fs.address and w.allowed_over_fullscreen and not w.pinned then
+			shown = true
+		end
+	end
+	if not shown then
+		return
+	end
+	local mode = fs.fullscreen == 2 and "fullscreen" or "maximized"
+	run(hl.dsp.focus({ window = sel(fs) }))
+	run(hl.dsp.window.fullscreen({ mode = mode, action = "unset" }))
+	run(hl.dsp.window.fullscreen({ mode = mode, action = "set" }))
+end
+
 -- Drop bookkeeping that no longer matches reality (window closed, moved,
 -- unfloated by hand, or its maximized window is gone).
 local function sweep()
@@ -249,6 +274,7 @@ function M.present(w)
 		lift(w, fs)
 	elseif fs and fs.address == w.address then
 		retile_workspace(w.workspace.name)
+		bury(fs)
 	end
 	run(hl.dsp.focus({ window = sel(w) }))
 	run(hl.dsp.window.bring_to_top())
@@ -374,10 +400,12 @@ hl.on("window.active", function(w)
 	end
 	local fs = cover(w.workspace)
 	if fs and fs.address == w.address then
-		-- The maximized window is back in front: lifted windows go behind it.
+		-- The maximized window is back in front: everything shown over it
+		-- goes behind it.
 		later(function()
 			busy = true
 			retile_workspace(w.workspace.name)
+			bury(w)
 			busy = false
 		end)
 	elseif w.floating then

@@ -183,10 +183,8 @@ hl.bind(mainMod .. " + right", function() focus.focus_dir("r") end)
 hl.bind(mainMod .. " + up", function() focus.focus_dir("u") end)
 hl.bind(mainMod .. " + down", function() focus.focus_dir("d") end)
 
--- # Switch Windows (Recent First)
-hl.bind("ALT + Tab", function() focus.cycle(1) end)
--- # Switch Windows (Reverse)
-hl.bind("ALT + SHIFT + Tab", function() focus.cycle(-1) end)
+-- # Switch Windows
+hl.bind("ALT + Tab", function() focus.cycle(-1) end)
 -- Releasing ALT ends the ALT + Tab walk.
 hl.bind("ALT + Alt_L", function() focus.end_cycle() end, { release = true, non_consuming = true, ignore_mods = true })
 
