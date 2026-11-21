@@ -2,6 +2,16 @@ local mainMod = "SUPER"
 local terminal = "kitty"
 local fileManager = "nautilus"
 
+-- AZERTY: the number row emits & é " ' ... without Shift, so binds on the
+-- digit symbols never match in a `fr` layout. Bind the physical keycode
+-- instead (evdev/X: 1..9 => 10..18, 0 => 19).
+local function digitCode(d)
+	return "code:" .. (d == 0 and 19 or (9 + d))
+end
+
+-- Focus behaviour (arrows, ALT + Tab, maximized windows): see focus.lua.
+local focus = require("focus")
+
 -- ## Applications
 
 -- # Open Terminal
@@ -27,7 +37,7 @@ hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 -- # Lock Screen
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_lockScreen"))
 -- # Toggle Floating Mode
-hl.bind(mainMod .. " + W", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + W", function() focus.toggle_float() end)
 -- # Toggle Maximize Window
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 -- # Toggle True Fullscreen
@@ -168,10 +178,17 @@ hl.bind(mainMod .. " + SHIFT + G", hl.dsp.group.lock({ action = "toggle" }))
 -- ## Navigation
 
 -- # Move Focus ←→↑↓
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "l" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
+hl.bind(mainMod .. " + left", function() focus.focus_dir("l") end)
+hl.bind(mainMod .. " + right", function() focus.focus_dir("r") end)
+hl.bind(mainMod .. " + up", function() focus.focus_dir("u") end)
+hl.bind(mainMod .. " + down", function() focus.focus_dir("d") end)
+
+-- # Switch Windows (Recent First)
+hl.bind("ALT + Tab", function() focus.cycle(1) end)
+-- # Switch Windows (Reverse)
+hl.bind("ALT + SHIFT + Tab", function() focus.cycle(-1) end)
+-- Releasing ALT ends the ALT + Tab walk.
+hl.bind("ALT + Alt_L", function() focus.end_cycle() end, { release = true, non_consuming = true, ignore_mods = true })
 
 -- # Move Window Position ←→↑↓
 hl.bind(mainMod .. " + SHIFT + left", hl.dsp.window.move({ direction = "l" }))
@@ -180,10 +197,10 @@ hl.bind(mainMod .. " + SHIFT + up", hl.dsp.window.move({ direction = "u" }))
 hl.bind(mainMod .. " + SHIFT + down", hl.dsp.window.move({ direction = "d" }))
 
 -- # Resize Active Window ←→↑↓
-hl.bind(mainMod .. " + ALT + right", hl.dsp.window.resize({ x = 10, y = 0 }), { repeating = true })
-hl.bind(mainMod .. " + ALT + left", hl.dsp.window.resize({ x = -10, y = 0 }), { repeating = true })
-hl.bind(mainMod .. " + ALT + up", hl.dsp.window.resize({ x = 0, y = -10 }), { repeating = true })
-hl.bind(mainMod .. " + ALT + down", hl.dsp.window.resize({ x = 0, y = 10 }), { repeating = true })
+hl.bind(mainMod .. " + ALT + right", hl.dsp.window.resize({ x = 10, y = 0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + ALT + left", hl.dsp.window.resize({ x = -10, y = 0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + ALT + up", hl.dsp.window.resize({ x = 0, y = -10, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + ALT + down", hl.dsp.window.resize({ x = 0, y = 10, relative = true }), { repeating = true })
 
 -- # Swap Window Position ←→↑↓
 hl.bind(mainMod .. " + ALT + SHIFT + left", hl.dsp.window.swap({ direction = "l" }))
@@ -194,28 +211,28 @@ hl.bind(mainMod .. " + ALT + SHIFT + down", hl.dsp.window.swap({ direction = "d"
 -- ## Workspaces
 
 -- # Switch to Workspace 1..0
-hl.bind(mainMod .. " + 1", hl.dsp.focus({ workspace = 1 }))
-hl.bind(mainMod .. " + 2", hl.dsp.focus({ workspace = 2 }))
-hl.bind(mainMod .. " + 3", hl.dsp.focus({ workspace = 3 }))
-hl.bind(mainMod .. " + 4", hl.dsp.focus({ workspace = 4 }))
-hl.bind(mainMod .. " + 5", hl.dsp.focus({ workspace = 5 }))
-hl.bind(mainMod .. " + 6", hl.dsp.focus({ workspace = 6 }))
-hl.bind(mainMod .. " + 7", hl.dsp.focus({ workspace = 7 }))
-hl.bind(mainMod .. " + 8", hl.dsp.focus({ workspace = 8 }))
-hl.bind(mainMod .. " + 9", hl.dsp.focus({ workspace = 9 }))
-hl.bind(mainMod .. " + 0", hl.dsp.focus({ workspace = 10 }))
+hl.bind(mainMod .. " + " .. digitCode(1), hl.dsp.focus({ workspace = 1 }))
+hl.bind(mainMod .. " + " .. digitCode(2), hl.dsp.focus({ workspace = 2 }))
+hl.bind(mainMod .. " + " .. digitCode(3), hl.dsp.focus({ workspace = 3 }))
+hl.bind(mainMod .. " + " .. digitCode(4), hl.dsp.focus({ workspace = 4 }))
+hl.bind(mainMod .. " + " .. digitCode(5), hl.dsp.focus({ workspace = 5 }))
+hl.bind(mainMod .. " + " .. digitCode(6), hl.dsp.focus({ workspace = 6 }))
+hl.bind(mainMod .. " + " .. digitCode(7), hl.dsp.focus({ workspace = 7 }))
+hl.bind(mainMod .. " + " .. digitCode(8), hl.dsp.focus({ workspace = 8 }))
+hl.bind(mainMod .. " + " .. digitCode(9), hl.dsp.focus({ workspace = 9 }))
+hl.bind(mainMod .. " + " .. digitCode(0), hl.dsp.focus({ workspace = 10 }))
 
 -- # Send Window to Workspace 1..0
-hl.bind(mainMod .. " + SHIFT + 1", hl.dsp.window.move({ workspace = 1 }))
-hl.bind(mainMod .. " + SHIFT + 2", hl.dsp.window.move({ workspace = 2 }))
-hl.bind(mainMod .. " + SHIFT + 3", hl.dsp.window.move({ workspace = 3 }))
-hl.bind(mainMod .. " + SHIFT + 4", hl.dsp.window.move({ workspace = 4 }))
-hl.bind(mainMod .. " + SHIFT + 5", hl.dsp.window.move({ workspace = 5 }))
-hl.bind(mainMod .. " + SHIFT + 6", hl.dsp.window.move({ workspace = 6 }))
-hl.bind(mainMod .. " + SHIFT + 7", hl.dsp.window.move({ workspace = 7 }))
-hl.bind(mainMod .. " + SHIFT + 8", hl.dsp.window.move({ workspace = 8 }))
-hl.bind(mainMod .. " + SHIFT + 9", hl.dsp.window.move({ workspace = 9 }))
-hl.bind(mainMod .. " + SHIFT + 0", hl.dsp.window.move({ workspace = 10 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(1), hl.dsp.window.move({ workspace = 1 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(2), hl.dsp.window.move({ workspace = 2 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(3), hl.dsp.window.move({ workspace = 3 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(4), hl.dsp.window.move({ workspace = 4 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(5), hl.dsp.window.move({ workspace = 5 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(6), hl.dsp.window.move({ workspace = 6 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(7), hl.dsp.window.move({ workspace = 7 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(8), hl.dsp.window.move({ workspace = 8 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(9), hl.dsp.window.move({ workspace = 9 }))
+hl.bind(mainMod .. " + SHIFT + " .. digitCode(0), hl.dsp.window.move({ workspace = 10 }))
 
 -- # Previous / Next Workspace
 hl.bind(mainMod .. " + CTRL + left", hl.dsp.focus({ workspace = "-1" }))

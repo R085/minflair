@@ -9,6 +9,10 @@ hl.config({
 		["col.inactive_border"] = colors.border_alpha,
 		allow_tearing = false,
 		layout = "dwindle",
+		-- Drag the divider between tiled windows to resize both sides at once.
+		resize_on_border = true,
+		extend_border_grab_area = 10,
+		hover_icon_on_border = true,
 	},
 	group = {
 		groupbar = {
@@ -72,8 +76,11 @@ hl.config({
 	input = {
 		kb_rules = "evdev",
 		kb_model = "pc105",
-		kb_layout = "us,es",
-		follow_mouse = 1,
+		kb_layout = "fr",
+		-- 2 = the cursor does not change keyboard focus on hover; a click does.
+		follow_mouse = 2,
+		-- Don't let the cursor steal focus when switching tiled <-> floating.
+		float_switch_override_focus = 0,
 		sensitivity = 0,
 		touchpad = {
 			natural_scroll = true,
