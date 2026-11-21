@@ -10,6 +10,8 @@
 --     and everything shown over it goes behind it: tiled windows back to
 --     their exact tile slot, floating windows hidden until focused again (arrows).
 --   * Closing a window gives the focus back to the one used just before.
+--   * SUPER + W: a window that starts floating takes a 16:9 size, centered.
+--   * SUPER + P: back in the tiles, filling its slot.
 --
 -- How the "on top of a maximized window" part works: Hyprland only draws
 -- floating windows over a fullscreen/maximized one, so a tiled window that is
@@ -279,16 +281,56 @@ function M.present(w)
 	busy = false
 end
 
--- SUPER + W. A window shown over a maximized one already floats: toggling it
--- makes it a real floating window (it stays where it is) instead of sending
--- it back into the tiles behind the maximized window.
-function M.toggle_float()
-	local w = hl.get_active_window()
-	if w and lifted[w.address] then
-		lifted[w.address] = nil
+-- Share of the usable screen width a window takes when it starts floating.
+local FLOAT_WIDTH = 0.7
+
+-- Size a floating window to 16:9 and center it on its monitor, inside the
+-- area left by the bar and the screen margins.
+local function float_16_9(w)
+	local m = w.monitor
+	if not m then
 		return
 	end
-	run(hl.dsp.window.float({ action = "toggle" }))
+	local scale = m.scale or 1
+	local res = type(m.reserved) == "table" and m.reserved or {}
+	local left, right = res.left or 0, res.right or 0
+	local top, bottom = res.top or 0, res.bottom or 0
+	local mw = m.size.width / scale - left - right
+	local mh = m.size.height / scale - top - bottom
+	local width = mw * FLOAT_WIDTH
+	local height = width * 9 / 16
+	if height > mh * 0.9 then
+		height = mh * 0.9
+		width = height * 16 / 9
+	end
+	width, height = math.floor(width), math.floor(height)
+	local x = math.floor(m.position.x + left + (mw - width) / 2)
+	local y = math.floor(m.position.y + top + (mh - height) / 2)
+	run(hl.dsp.window.resize({ x = width, y = height, window = sel(w) }))
+	run(hl.dsp.window.move({ x = x, y = y, window = sel(w) }))
+end
+
+-- SUPER + W. A window that starts floating gets a 16:9 size, centered.
+-- A window shown over a maximized one already floats: it becomes a real
+-- floating window (16:9, centered) instead of going back into the tiles
+-- behind the maximized window.
+function M.toggle_float()
+	local w = hl.get_active_window()
+	if not w then
+		return
+	end
+	busy = true
+	if lifted[w.address] then
+		lifted[w.address] = nil
+		float_16_9(w)
+	elseif w.floating then
+		run(hl.dsp.window.float({ action = "unset" }))
+	else
+		run(hl.dsp.window.float({ action = "set" }))
+		float_16_9(find(w.address) or w)
+		run(hl.dsp.window.bring_to_top())
+	end
+	busy = false
 end
 
 -- SUPER + P. Put the focused window back in the tiles, filling its slot:
