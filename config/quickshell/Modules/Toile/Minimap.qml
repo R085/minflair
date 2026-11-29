@@ -52,7 +52,8 @@ Item {
     property int currentPlace: 0
     property bool moving: false             // the camera moves (a `view` came, no rest yet)
     property int animMs: 250                // the fit's animation at rest; 0 = none (also no smoothing)
-    // Hover feedback: Constants.animFast to its animNormal (150 / 250), 0 with the animations off.
+    // Hover feedback: by default Constants.animFast to its animNormal (150 / 250), so 0 with the
+    // animations off; a host may set it.
     property int fastMs: Math.round(root.animMs * 0.6)
     property int dragThreshold: 4
     property color windowColor: "#1affffff"
@@ -78,8 +79,18 @@ Item {
     property real _oy: root._fit.oy
     readonly property bool _animateFit: root.animMs > 0 && !root._frozen
     // While the camera moves: follow toile's 33 ms steps smoothly; at rest: the fit's animation.
-    readonly property int _fitMs: root.moving ? Mini.VIEW_MS : root.animMs
-    readonly property int _fitEasing: root.moving ? Easing.Linear : Easing.OutCubic
+    // Plain properties, set by _syncFitAnim before the world changes: an animation takes the
+    // duration it has when it starts, and a binding on `moving` could update after the world.
+    property int _fitMs: root.animMs
+    property int _fitEasing: Easing.OutCubic
+    // The camera's canvas rectangle, smoothed over toile's 33 ms steps while moving (in canvas
+    // units: drawn through `shown` like the windows, so both follow the fit in the same frame).
+    readonly property var _viewRect: Mini.viewRect(root.view)
+    readonly property bool _camGlides: root.animMs > 0 && root.moving && root._heldCentre === null
+    property real _camX: root._viewRect ? root._viewRect.x : 0
+    property real _camY: root._viewRect ? root._viewRect.y : 0
+    property real _camW: root._viewRect ? root._viewRect.w : 0
+    property real _camH: root._viewRect ? root._viewRect.h : 0
     property var _glideTarget: null         // {x, y, zoom} of a glide we asked for
     property bool _sceneWhileMoving: false
     property int _pinDrag: 0                // the place whose pin is dragged, 0 = none
@@ -95,7 +106,7 @@ Item {
     // a pin takes the hover).
     readonly property int _hoverWin: area.containsMouse && !area.pressed && root.scene && Array.isArray(root.scene.windows) ? Mini.hitWindow(root.scene.windows, root.shown, { x: area.mouseX, y: area.mouseY }) : -1
     readonly property var _cameraMini: {
-        const vr = Mini.viewRect(root._heldCentre !== null ? Mini.heldView(root.view, root._heldCentre) : root.view);
+        const vr = root._heldCentre !== null ? Mini.viewRect(Mini.heldView(root.view, root._heldCentre)) : (root._viewRect === null ? null : { x: root._camX, y: root._camY, w: root._camW, h: root._camH });
         return vr === null ? null : Mini.minRect(Mini.miniRect(vr, root.shown), Mini.CAMERA_MIN_W, Mini.CAMERA_MIN_H);
     }
     readonly property var _targetMini: {
@@ -126,6 +137,11 @@ Item {
             root._pinAwaitScene = true;
         else
             root._pinOverride = null;
+    }
+
+    function _syncFitAnim() {
+        root._fitMs = root.moving ? Mini.VIEW_MS : root.animMs;
+        root._fitEasing = root.moving ? Easing.Linear : Easing.OutCubic;
     }
 
     function _updateWorld() {
@@ -290,7 +306,9 @@ Item {
             root._clearHeld();
         root._updateWorld();
     }
+    onAnimMsChanged: root._syncFitAnim()
     onMovingChanged: {
+        root._syncFitAnim();    // first: the refit below starts with the right duration
         if (!root.moving) {
             root._glideTarget = null;
             root._sceneWhileMoving = false;
@@ -312,7 +330,10 @@ Item {
             root._pinDrag = 0;
         }
     }
-    Component.onCompleted: root._updateWorld()
+    Component.onCompleted: {
+        root._syncFitAnim();
+        root._updateWorld();
+    }
 
     Behavior on _s {
         enabled: root._animateFit
@@ -341,6 +362,38 @@ Item {
         }
     }
 
+    Behavior on _camX {
+        enabled: root._camGlides
+
+        NumberAnimation {
+            duration: Mini.VIEW_MS
+        }
+    }
+
+    Behavior on _camY {
+        enabled: root._camGlides
+
+        NumberAnimation {
+            duration: Mini.VIEW_MS
+        }
+    }
+
+    Behavior on _camW {
+        enabled: root._camGlides
+
+        NumberAnimation {
+            duration: Mini.VIEW_MS
+        }
+    }
+
+    Behavior on _camH {
+        enabled: root._camGlides
+
+        NumberAnimation {
+            duration: Mini.VIEW_MS
+        }
+    }
+
     HoverHandler {
         id: hover
     }
@@ -362,14 +415,18 @@ Item {
         onPressed: (mouse) => {
             area.start = Qt.point(mouse.x, mouse.y);
             area.moved = false;
-            root._dragStart = root._heldCentre !== null ? root._heldCentre : Mini.viewCentre(root.view);
         }
         onPositionChanged: (mouse) => {
             if (!area.pressed)
                 return;     // a hover
             if (!area.moved && Math.hypot(mouse.x - area.start.x, mouse.y - area.start.y) < root.dragThreshold)
                 return;
-            area.moved = true;
+            if (!area.moved) {
+                // The camera where it is when the drag starts (a glide may have gone on since
+                // the press), moved by the pointer's whole travel since the press.
+                root._dragStart = root._heldCentre !== null ? root._heldCentre : Mini.viewCentre(root.view);
+                area.moved = true;
+            }
             root._dragCamera(mouse.x, mouse.y, false);
         }
         onReleased: (mouse) => {
@@ -471,8 +528,6 @@ Item {
         id: camera
 
         objectName: "minimapCamera"
-        readonly property bool glides: root.animMs > 0 && root.moving && root._heldCentre === null
-
         visible: root._cameraMini !== null
         x: root._cameraMini ? root._cameraMini.x : 0
         y: root._cameraMini ? root._cameraMini.y : 0
@@ -482,40 +537,6 @@ Item {
         color: Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, area.dragging ? 0.14 : 0.08)
         border.width: 1.5
         border.color: root.fgColor
-
-        // toile's 33 ms steps, smoothed while the camera moves; a dragged camera follows the
-        // pointer as is.
-        Behavior on x {
-            enabled: camera.glides
-
-            NumberAnimation {
-                duration: Mini.VIEW_MS
-            }
-        }
-
-        Behavior on y {
-            enabled: camera.glides
-
-            NumberAnimation {
-                duration: Mini.VIEW_MS
-            }
-        }
-
-        Behavior on width {
-            enabled: camera.glides
-
-            NumberAnimation {
-                duration: Mini.VIEW_MS
-            }
-        }
-
-        Behavior on height {
-            enabled: camera.glides
-
-            NumberAnimation {
-                duration: Mini.VIEW_MS
-            }
-        }
     }
 
     // The target of a glide, dashed.

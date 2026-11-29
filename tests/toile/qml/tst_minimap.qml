@@ -60,6 +60,15 @@ Item {
             return { x: cam.x + cam.width / 2, y: cam.y + cam.height / 2 };
         }
 
+        // Back to no animation, with every running fit animation over (they outlive animMs 0).
+        function settleFast() {
+            map.animMs = 0;
+            map.view = bench.view0;
+            map.moving = false;
+            tryVerify(() => Math.abs(map.shown.s - map._fit.s) < 1e-9 && Math.abs(map.shown.ox - map._fit.ox) < 1e-9
+                && Math.abs(map.shown.oy - map._fit.oy) < 1e-9 && Math.abs(map._camX - 0) < 1e-9, 1000, "settled");
+        }
+
         function init() {
             map.enabled = true;
             map.moving = false;
@@ -364,6 +373,38 @@ Item {
             map.moving = false;
         }
 
+        function test_drag_during_a_glide_starts_where_the_camera_is_then() {
+            const c0 = cameraCentre();
+            map.moving = true;
+            mousePress(map, c0.x, c0.y);
+            // toile glides on between the press and the drag's start.
+            map.view = { x: 300, y: 100, zoom: 1, w: 1920, h: 1080 };
+            mouseMove(map, c0.x + 6, c0.y, 0);
+            compare(bench.centers.length, 1);
+            fuzzyCompare(bench.centers[0].x, 1260 + 6 / map.shown.s, 1e-6, "from the glide's place, not back to the press's");
+            fuzzyCompare(bench.centers[0].y, 640, 1e-6);
+            mouseRelease(map, c0.x + 6, c0.y);
+            map.moving = false;
+        }
+
+        function test_camera_and_windows_share_the_fit_while_moving() {
+            // The camera rectangle is the view drawn through `shown`, like the windows: no lag of
+            // its own behind them while the fit glides.
+            map.animMs = 250;
+            map.moving = true;
+            const cam = findChild(map, "minimapCamera");
+            const win0 = findChild(map, "minimapWindow0");
+            map.view = { x: -6000, y: -3000, zoom: 0.5, w: 1920, h: 1080 };
+            for (let i = 0; i < 6; i++) {
+                wait(10);
+                const r = Mini.miniRect({ x: map._camX, y: map._camY, w: map._camW, h: map._camH }, map.shown);
+                fuzzyCompare(cam.x, r.x, 0.01, "same frame as the fit");
+                const b = Mini.miniRect({ x: 0, y: 0, w: 1920, h: 1080 }, map.shown);
+                fuzzyCompare(win0.x, b.x, 0.01);
+            }
+            settleFast();
+        }
+
         function test_released_drag_goes_back_to_toile_view_if_it_never_comes() {
             const c0 = cameraCentre();
             mousePress(map, c0.x, c0.y);
@@ -400,22 +441,54 @@ Item {
             map.view = { x: 400, y: 0, zoom: 1, w: 1920, h: 1080 };
             verify(cam.x < x0 + 400 * map.shown.s - 0.5, "not at once: " + cam.x);
             tryVerify(() => Math.abs(cam.x - Mini.toMini({ x: 400, y: 0 }, map.shown).x) < 0.01, 300, "there within a step");
-            map.moving = false;
+            settleFast();
+        }
+
+        // At rest after a move, the refit is the 250 ms OutCubic, not the 33 ms step of a move.
+        function test_rest_refit_after_a_move_animates() {
+            map.animMs = 250;
+            const s0 = map.shown.s;
+            map.moving = true;
+            map.view = { x: -20000, y: -12000, zoom: 0.1, w: 1920, h: 1080 };    // the world grows
+            tryVerify(() => Math.abs(map.shown.s - map._fit.s) < 1e-9, 500, "followed while moving");
+            const sFar = map.shown.s;
+            verify(sFar < s0 / 4);
             map.view = bench.view0;
-            map.animMs = 0;
+            wait(80);
+            map.moving = false;     // the rest: the world fits the content again
+            verify(Math.abs(map._fit.s - s0) < 1e-9);
+            wait(100);
+            const mid = map.shown.s;
+            verify(mid > sFar + 1e-6 && mid < s0 - 0.1 * (s0 - sFar), "still on its way 100 ms in: " + sFar + " < " + mid + " < " + s0);
+            tryVerify(() => Math.abs(map.shown.s - s0) < 1e-9, 1000, "there at the end");
+            settleFast();
         }
 
         function test_pointer_feedback() {
             const area = findChild(map, "minimapArea");
             compare(area.cursorShape, Qt.OpenHandCursor);
             // Over the focused window: lit; off every window: none.
+            const win0 = findChild(map, "minimapWindow0");
+            const win1 = findChild(map, "minimapWindow1");
+            verify(!win0.lit && !win1.lit);
             const w = mini({ x: 300, y: 300 });
             mouseMove(map, w.x, w.y);
             tryCompare(map, "_hoverWin", 0, 500);
-            const win0 = findChild(map, "minimapWindow0");
+            verify(win0.lit && !win1.lit, "only the window under the pointer");
+            verify(!Qt.colorEqual(win0.color, win0.base), "lit: tinted");
+            verify(Qt.colorEqual(win0.border.color, map.accentColor), "the focused window keeps its accent border");
+            const w1 = mini({ x: 3500, y: 250 });
+            mouseMove(map, w1.x, w1.y);
+            tryCompare(map, "_hoverWin", 1, 500);
+            verify(win1.lit && !win0.lit);
+            verify(!Qt.colorEqual(win1.color, win1.base), "lit: tinted");
+            verify(!Qt.colorEqual(win1.border.color, map.borderColor), "lit: a brighter border");
+            verify(Qt.colorEqual(win0.color, win0.base), "the other back to its colour");
             const off = mini({ x: 2500, y: 1500 });
             mouseMove(map, off.x, off.y);
             tryCompare(map, "_hoverWin", -1, 500);
+            verify(!win0.lit && !win1.lit);
+            verify(Qt.colorEqual(win1.border.color, map.borderColor));
             mousePress(map, off.x, off.y);
             compare(area.cursorShape, Qt.ClosedHandCursor);
             mouseRelease(map, off.x + 1, off.y);
@@ -435,7 +508,6 @@ Item {
             compare(map._hoverWin, -1);
             mouseMove(bench, 5, 5);
             tryCompare(p, "look", 1, 500);
-            verify(win0 !== null);
         }
 
         function test_pinch_zooms_about_the_centroid() {
