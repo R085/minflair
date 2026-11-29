@@ -15,23 +15,34 @@ import "minimap.js" as Mini
 // pins. No Canvas 2D: no drawing JavaScript per frame. Every text is PlainText.
 //
 // The world (windows + view + pins + 8 %) only grows while the camera moves, and fits again,
-// animated, at rest. While a gesture of ours runs on the map (a press, a pin drag, a scroll or a
-// pinch burst), the fit is frozen: the camera command never feeds back into the scale that made
-// it (a rectangle held at the edge would otherwise push the world out for ever).
+// animated, at rest. While the camera moves, the fit and the camera rectangle follow toile's
+// `view` events (at most one per 33 ms) through a 33 ms linear animation, so they glide at the
+// screen's rate instead of stepping at toile's. While the pointer holds the map (a press, a pin
+// drag), the fit is frozen: the camera command never feeds back into the scale that made it (a
+// rectangle held at the edge would otherwise push the world out for ever). A zoom does not read
+// the fit, so the map keeps fitting during a wheel or pinch burst.
 //
 // Input -> request:
 // - click or tap: centerRequested(point, glide); on a window: its centre (focus unchanged);
-// - drag of the camera rectangle: centerRequested(..., false) at most every 33 ms, and a last one
-//   at the release;
-// - wheel (angleDelta): zoomRequested(1.1^notches, the view's centre); two-finger scroll (pixelDelta): the
-//   view moves by -delta, converted into canvas units, as in any scroll view; same 33 ms bound;
+// - press and drag anywhere: the camera follows the pointer from where it was pressed (no jump):
+//   centerRequested(..., false) at most every 33 ms, and a last one at the release. The camera
+//   rectangle is drawn where the pointer puts it, not where toile's last `view` was, until toile's
+//   view reaches it (or HELD_SETTLE_MS after the release);
+// - wheel (angleDelta) and two-finger scroll (pixelDelta), vertical only, in the direction of the
+//   hand (WheelEvent.inverted undone): zoomRequested(f, the view's centre), up = closer; a wheel
+//   notch is 1.1, a scroll exp(0.005 * px) as on toile's canvas; same 33 ms bound. No scroll moves
+//   the camera; a horizontal scroll does nothing;
 // - pinch (PinchHandler, spike S2): zoomRequested(scale, the view's centre), same bound;
-// - the zoom anchor is the last `view` event's centre (at most one frame old); toile zooms the
-//   camera as shown, so a zoom right after a glide or during a pan shifts the centre by a
-//   fraction of that lag. A zoom-about-the-centre verb on toile's side would remove it;
+// - the zoom anchor is the centre of a camera we drag (exact: toile runs our commands in order),
+//   else the last `view` event's centre (at most one frame old); toile zooms the camera as shown,
+//   so a zoom right after a glide shifts the centre by a fraction of that lag. A
+//   zoom-about-the-centre verb on toile's side would remove it;
 // - pin: a click is gotoRequested(n); a drag sends nothing until the release, then
 //   placeMoveRequested(n, drop point); a right click during the drag, or a release off the map,
 //   cancels it.
+//
+// Pointer feedback: an open hand over the map, a closed one while pressed; the window a click
+// would glide to is lit; a pin grows under the pointer (pointing hand), a dragged one too.
 Item {
     id: root
 
@@ -40,7 +51,9 @@ Item {
     property var view: ({ x: 0, y: 0, zoom: 1, w: 0, h: 0 })
     property int currentPlace: 0
     property bool moving: false             // the camera moves (a `view` came, no rest yet)
-    property int animMs: 250                // the fit's animation at rest; 0 = none
+    property int animMs: 250                // the fit's animation at rest; 0 = none (also no smoothing)
+    // Hover feedback: Constants.animFast to its animNormal (150 / 250), 0 with the animations off.
+    property int fastMs: Math.round(root.animMs * 0.6)
     property int dragThreshold: 4
     property color windowColor: "#1affffff"
     property color borderColor: "#33ffffff"
@@ -52,18 +65,21 @@ Item {
 
     // ---- outputs
     readonly property bool hovered: hover.hovered
-    readonly property bool dragging: area.draggingCamera || root._pinDrag > 0
+    readonly property bool dragging: area.dragging || root._pinDrag > 0
     // The fit drawn now (and used to read the pointer): map = canvas * s + o.
     readonly property var shown: ({ s: root._s, ox: root._ox, oy: root._oy })
 
     // ---- private
     property var _world: Mini.worldBounds(null, null, null, false)
     readonly property var _fit: Mini.fit(root._world, root.width, root.height, Mini.MAP_PAD)
-    readonly property bool _frozen: area.pressed || root._pinDrag > 0 || burst.running || pinch.active
+    readonly property bool _frozen: area.pressed || root._pinDrag > 0
     property real _s: root._fit.s
     property real _ox: root._fit.ox
     property real _oy: root._fit.oy
-    readonly property bool _animateFit: root.animMs > 0 && !root.moving && !root._frozen
+    readonly property bool _animateFit: root.animMs > 0 && !root._frozen
+    // While the camera moves: follow toile's 33 ms steps smoothly; at rest: the fit's animation.
+    readonly property int _fitMs: root.moving ? Mini.VIEW_MS : root.animMs
+    readonly property int _fitEasing: root.moving ? Easing.Linear : Easing.OutCubic
     property var _glideTarget: null         // {x, y, zoom} of a glide we asked for
     property bool _sceneWhileMoving: false
     property int _pinDrag: 0                // the place whose pin is dragged, 0 = none
@@ -72,10 +88,14 @@ Item {
     property bool _pinAwaitScene: false
     property var _pending: null             // the next camera command: {kind, x, y, f}
     property real _lastSendMs: NaN
-    property var _panAt: null               // the scroll's target so far, in this burst
     property real _wheelAcc: 0
+    property var _dragStart: null           // the camera centre (canvas) at the press
+    property var _heldCentre: null          // a dragged camera's centre (canvas), until toile shows it
+    // The window a click would glide to, lit while the pointer is over the map (not over a pin:
+    // a pin takes the hover).
+    readonly property int _hoverWin: area.containsMouse && !area.pressed && root.scene && Array.isArray(root.scene.windows) ? Mini.hitWindow(root.scene.windows, root.shown, { x: area.mouseX, y: area.mouseY }) : -1
     readonly property var _cameraMini: {
-        const vr = Mini.viewRect(root.view);
+        const vr = Mini.viewRect(root._heldCentre !== null ? Mini.heldView(root.view, root._heldCentre) : root.view);
         return vr === null ? null : Mini.minRect(Mini.miniRect(vr, root.shown), Mini.CAMERA_MIN_W, Mini.CAMERA_MIN_H);
     }
     readonly property var _targetMini: {
@@ -114,10 +134,6 @@ Item {
         root._world = Mini.worldBounds(root.scene, root.view, root._world, root.moving);
     }
 
-    function _clampToMap(x, y) {
-        return { x: Math.max(0, Math.min(root.width, x)), y: Math.max(0, Math.min(root.height, y)) };
-    }
-
     // ---- the 33 ms bound on camera commands (a one-shot timer, only while a gesture sends)
     function _queue(a, last) {
         if (root._pending !== null && root._pending.kind !== a.kind)
@@ -153,6 +169,7 @@ Item {
 
     function _glideTo(c) {
         root._flush();
+        root._clearHeld();      // a glide goes on from toile's camera, not from a drag's last point
         // toile keeps its target's zoom (cameraTarget), not the zoom of a glide's current frame.
         const z = Mini.targetZoom(root.view.zoom, root.moving, root._sceneWhileMoving && root.scene ? root.scene.target : null, root._glideTarget);
         root._glideTarget = Mini.cameraAt(c, z, root.view.w, root.view.h);
@@ -170,29 +187,51 @@ Item {
         }
     }
 
+    // The camera follows the pointer from the press (x, y: the pointer now, map pixels).
     function _dragCamera(x, y, last) {
-        const p = root._clampToMap(x, y);
-        const c = root._canvasAt(p.x, p.y);
+        const c = Mini.dragCentre(root._dragStart, area.start, { x: x, y: y }, root.shown, root.width, root.height);
+        if (c === null)
+            return;
+        settle.stop();
+        root._heldCentre = c;
         root._queue({ kind: "center", x: c.x, y: c.y }, last);
     }
 
+    function _releaseHeld() {
+        if (root._heldCentre !== null)
+            settle.restart();
+    }
+
+    function _clearHeld() {
+        settle.stop();
+        root._heldCentre = null;
+    }
+
+    // The point a zoom keeps fixed: the centre of the camera we drag (toile runs our commands in
+    // order, so it is the centre once the drag's last command is in), else the view's.
+    function _zoomAnchor() {
+        return root._heldCentre !== null ? Mini.canvasPoint(root._heldCentre) : Mini.zoomAnchor(root.view);
+    }
+
+    function _zoom(f) {
+        const c = root._zoomAnchor();
+        if (c !== null)
+            root._queue({ kind: "zoom", f: f, x: c.x, y: c.y }, false);
+    }
+
+    // Vertical scroll zooms (touchpad and wheel alike); nothing else is read.
     function _wheel(w) {
         burst.restart();
+        const inverted = w.inverted === true;
         if (w.pixelDelta.x !== 0 || w.pixelDelta.y !== 0) {
-            const base = root._panAt !== null ? root._panAt : Mini.viewCentre(root.view);
-            const t = Mini.panTarget(base, w.pixelDelta.x, w.pixelDelta.y, root.shown.s);
-            if (t !== null) {
-                root._panAt = Mini.canvasPoint(t);
-                root._queue({ kind: "center", x: root._panAt.x, y: root._panAt.y }, false);
-            }
+            const up = Mini.handDelta(w.pixelDelta.y, inverted);
+            if (up !== 0)
+                root._zoom(Mini.scrollZoomFactor(up));
         } else if (w.angleDelta.y !== 0) {
-            const r = Mini.wheelSteps(root._wheelAcc, w.angleDelta.y);
+            const r = Mini.wheelSteps(root._wheelAcc, Mini.handDelta(w.angleDelta.y, inverted));
             root._wheelAcc = r.acc;
-            if (r.steps !== 0) {
-                const c = Mini.zoomAnchor(root.view);
-                if (c !== null)
-                    root._queue({ kind: "zoom", f: Mini.zoomFactor(r.steps), x: c.x, y: c.y }, false);
-            }
+            if (r.steps !== 0)
+                root._zoom(Mini.zoomFactor(r.steps));
         }
         w.accepted = true;
     }
@@ -200,7 +239,7 @@ Item {
     function _pinch(delta) {
         if (!(delta > 0) || !isFinite(delta) || delta === 1)
             return;
-        const c = Mini.zoomAnchor(root.view);
+        const c = root._zoomAnchor();
         if (c !== null)
             root._queue({ kind: "zoom", f: delta, x: c.x, y: c.y }, false);
     }
@@ -216,6 +255,7 @@ Item {
 
     function _gotoPlace(n) {
         root._flush();
+        root._clearHeld();
         const p = root._placeOf(n);
         root._glideTarget = p ? { x: p.x, y: p.y, zoom: p.zoom } : null;
         root.gotoRequested(n);
@@ -244,11 +284,18 @@ Item {
         }
         root._updateWorld();
     }
-    onViewChanged: root._updateWorld()
+    onViewChanged: {
+        // A dragged camera, released: drawn from toile's view again once the view is there.
+        if (root._heldCentre !== null && !area.pressed && Mini.heldReached(root.view, root._heldCentre, root.shown.s))
+            root._clearHeld();
+        root._updateWorld();
+    }
     onMovingChanged: {
         if (!root.moving) {
             root._glideTarget = null;
             root._sceneWhileMoving = false;
+            if (!area.pressed)
+                root._clearHeld();
         }
         root._updateWorld();
     }
@@ -261,6 +308,7 @@ Item {
             root._pending = null;
             send.stop();
             burst.stop();
+            root._clearHeld();
             root._pinDrag = 0;
         }
     }
@@ -270,8 +318,8 @@ Item {
         enabled: root._animateFit
 
         NumberAnimation {
-            duration: root.animMs
-            easing.type: Easing.OutCubic
+            duration: root._fitMs
+            easing.type: root._fitEasing
         }
     }
 
@@ -279,8 +327,8 @@ Item {
         enabled: root._animateFit
 
         NumberAnimation {
-            duration: root.animMs
-            easing.type: Easing.OutCubic
+            duration: root._fitMs
+            easing.type: root._fitEasing
         }
     }
 
@@ -288,8 +336,8 @@ Item {
         enabled: root._animateFit
 
         NumberAnimation {
-            duration: root.animMs
-            easing.type: Easing.OutCubic
+            duration: root._fitMs
+            easing.type: root._fitEasing
         }
     }
 
@@ -302,40 +350,40 @@ Item {
         id: area
 
         property point start: Qt.point(0, 0)
-        property point grab: Qt.point(0, 0)
         property bool moved: false
-        property bool onCamera: false
-        readonly property bool draggingCamera: area.pressed && area.onCamera && area.moved
+        readonly property bool dragging: area.pressed && area.moved
 
+        objectName: "minimapArea"
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
         preventStealing: true
+        hoverEnabled: true
+        cursorShape: area.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onPressed: (mouse) => {
             area.start = Qt.point(mouse.x, mouse.y);
             area.moved = false;
-            const c = root._cameraMini;
-            area.onCamera = c !== null && Mini.inside(c, { x: mouse.x, y: mouse.y });
-            area.grab = area.onCamera ? Qt.point(mouse.x - (c.x + c.w / 2), mouse.y - (c.y + c.h / 2)) : Qt.point(0, 0);
+            root._dragStart = root._heldCentre !== null ? root._heldCentre : Mini.viewCentre(root.view);
         }
         onPositionChanged: (mouse) => {
+            if (!area.pressed)
+                return;     // a hover
             if (!area.moved && Math.hypot(mouse.x - area.start.x, mouse.y - area.start.y) < root.dragThreshold)
                 return;
             area.moved = true;
-            if (area.onCamera)
-                root._dragCamera(mouse.x - area.grab.x, mouse.y - area.grab.y, false);
+            root._dragCamera(mouse.x, mouse.y, false);
         }
         onReleased: (mouse) => {
-            if (area.moved && area.onCamera)
-                root._dragCamera(mouse.x - area.grab.x, mouse.y - area.grab.y, true);
-            else if (!area.moved)
+            if (area.moved)
+                root._dragCamera(mouse.x, mouse.y, true);
+            else
                 root._click(mouse.x, mouse.y);
             area.moved = false;
-            area.onCamera = false;
+            root._releaseHeld();
         }
         onCanceled: {
             root._flush();
             area.moved = false;
-            area.onCamera = false;
+            root._releaseHeld();
         }
         onWheel: (wheel) => root._wheel(wheel)
     }
@@ -352,7 +400,7 @@ Item {
         }
     }
 
-    // A scroll or pinch burst: the fit stays frozen until 250 ms without an event.
+    // A scroll or pinch burst: its partial wheel notches are kept until 250 ms without an event.
     Timer {
         id: burst
 
@@ -361,9 +409,18 @@ Item {
         repeat: false
         onTriggered: {
             root._flush();
-            root._panAt = null;
             root._wheelAcc = 0;
         }
+    }
+
+    // A released camera drag whose last view never comes (toile kept the camera, or clamped it).
+    Timer {
+        id: settle
+
+        objectName: "minimapSettleTimer"
+        interval: Mini.HELD_SETTLE_MS
+        repeat: false
+        onTriggered: root._heldCentre = null
     }
 
     Timer {
@@ -378,16 +435,35 @@ Item {
         model: root.scene && Array.isArray(root.scene.windows) ? root.scene.windows : []
 
         delegate: Rectangle {
-            required property var modelData
-            readonly property var box: Mini.minRect(Mini.miniRect(modelData, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
+            id: win
 
+            required property var modelData
+            required property int index
+            readonly property var box: Mini.minRect(Mini.miniRect(modelData, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
+            readonly property bool lit: win.index === root._hoverWin
+            readonly property color base: modelData.m ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.3) : root.windowColor
+
+            objectName: "minimapWindow" + win.index
             x: box.x
             y: box.y
             width: box.w
             height: box.h
-            color: modelData.m ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.3) : root.windowColor
+            radius: Math.min(2, width / 3, height / 3)
+            color: win.lit ? Qt.tint(win.base, Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.14)) : win.base
             border.width: 1
-            border.color: modelData.f ? root.accentColor : root.borderColor
+            border.color: modelData.f ? root.accentColor : (win.lit ? Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.6) : root.borderColor)
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: root.fastMs
+                }
+            }
+
+            Behavior on border.color {
+                ColorAnimation {
+                    duration: root.fastMs
+                }
+            }
         }
     }
 
@@ -395,14 +471,51 @@ Item {
         id: camera
 
         objectName: "minimapCamera"
+        readonly property bool glides: root.animMs > 0 && root.moving && root._heldCentre === null
+
         visible: root._cameraMini !== null
         x: root._cameraMini ? root._cameraMini.x : 0
         y: root._cameraMini ? root._cameraMini.y : 0
         width: root._cameraMini ? root._cameraMini.w : 0
         height: root._cameraMini ? root._cameraMini.h : 0
-        color: Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.08)
+        radius: Math.min(3, width / 4, height / 4)
+        color: Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, area.dragging ? 0.14 : 0.08)
         border.width: 1.5
         border.color: root.fgColor
+
+        // toile's 33 ms steps, smoothed while the camera moves; a dragged camera follows the
+        // pointer as is.
+        Behavior on x {
+            enabled: camera.glides
+
+            NumberAnimation {
+                duration: Mini.VIEW_MS
+            }
+        }
+
+        Behavior on y {
+            enabled: camera.glides
+
+            NumberAnimation {
+                duration: Mini.VIEW_MS
+            }
+        }
+
+        Behavior on width {
+            enabled: camera.glides
+
+            NumberAnimation {
+                duration: Mini.VIEW_MS
+            }
+        }
+
+        Behavior on height {
+            enabled: camera.glides
+
+            NumberAnimation {
+                duration: Mini.VIEW_MS
+            }
+        }
     }
 
     // The target of a glide, dashed.
@@ -459,6 +572,8 @@ Item {
             readonly property bool held: root._pinDrag === pin.n
             readonly property var centre: (root._pinOverride && root._pinOverride.n === pin.n) ? root._pinOverride : Mini.placeCentre(modelData, root.view.w, root.view.h)
             readonly property var at: pin.held ? root._pinAt : (pin.centre ? Mini.toMini(pin.centre, root.shown) : null)
+            // The face only (the MouseArea keeps its size: a drag reads its pointer unscaled).
+            property real look: pin.held || (pinArea.containsMouse && !pinArea.pressed) ? 1.2 : (pinArea.pressed ? 0.9 : 1)
 
             objectName: "minimapPin" + pin.n
             visible: pin.at !== null
@@ -471,17 +586,26 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
+                scale: pin.look
                 color: pin.n === root.currentPlace ? root.accentColor : root.mutedColor
             }
 
             Text {
                 anchors.centerIn: parent
+                scale: pin.look
                 text: String(pin.n)
                 textFormat: Text.PlainText
                 color: root.pinTextColor
                 font.family: root.fontFamily
                 font.pixelSize: 9
                 font.bold: true
+            }
+
+            Behavior on look {
+                NumberAnimation {
+                    duration: root.fastMs
+                    easing.type: Easing.OutQuad
+                }
             }
 
             MouseArea {
@@ -494,6 +618,8 @@ Item {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 preventStealing: true
+                hoverEnabled: true
+                cursorShape: pin.held ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                 onPressed: (mouse) => {
                     if (mouse.button !== Qt.LeftButton) {
                         // A right click during a drag cancels it; alone, it is not ours. (Qt 6.12:

@@ -4,10 +4,11 @@ import "../../../config/quickshell/Modules/Toile"
 import "../../../config/quickshell/Modules/Toile/minimap.js" as Mini
 
 // Minimap (the content): what it draws for a scene, and which requests each input gives. A
-// click centres (glide), a window click centres on the window, the camera drag sends at most one
-// command per 33 ms plus a last one at the release, the wheel zooms by 1.1 a notch, a two-finger
-// scroll pans, a pin click goes to the place, a pin drag sends nothing before the release and is
-// cancelled by a right click or a release off the map; nothing runs at rest.
+// click centres (glide), a window click centres on the window, a drag anywhere moves the camera
+// with the pointer (at most one command per 33 ms plus a last one at the release), the wheel zooms
+// by 1.1 a notch, a vertical two-finger scroll zooms and no scroll pans, a pin click goes to the
+// place, a pin drag sends nothing before the release and is cancelled by a right click or a
+// release off the map; nothing runs at rest.
 Item {
     id: bench
 
@@ -66,6 +67,8 @@ Item {
             map.scene = bench.scene0;
             map.currentPlace = 2;
             map._pinOverride = null;     // a drop of an earlier test, never confirmed by a scene
+            map._clearHeld();
+            map.animMs = 0;
             bench.centers = [];
             bench.zooms = [];
             bench.gotos = [];
@@ -271,22 +274,168 @@ Item {
             map.view = bench.view0;
         }
 
-        function test_two_finger_scroll_pans() {
-            const s = map.shown.s;
-            const ev = { pixelDelta: Qt.point(10, -4), angleDelta: Qt.point(0, 0), x: 100, y: 100, accepted: false };
+        function scroll(dx, dy, inverted) {
+            const ev = { pixelDelta: Qt.point(dx, dy), angleDelta: Qt.point(dx, dy), inverted: inverted === true, x: 100, y: 100, accepted: false };
             map._wheel(ev);
+            return ev;
+        }
+
+        function test_two_finger_vertical_scroll_zooms_about_the_centre() {
+            const ev = scroll(0, 20);
             verify(ev.accepted);
-            compare(bench.centers.length, 1);
-            verify(!bench.centers[0].glide);
-            fuzzyCompare(bench.centers[0].x, 960 - 10 / s, 1e-6);
-            fuzzyCompare(bench.centers[0].y, 540 + 4 / s, 1e-6);
-            // The next events of the burst add up from there (the view lags behind).
-            map._wheel({ pixelDelta: Qt.point(10, 0), angleDelta: Qt.point(0, 0), x: 100, y: 100, accepted: false });
-            tryVerify(() => bench.centers.length === 2, 200);
-            fuzzyCompare(bench.centers[1].x, 960 - 20 / s, 1e-6);
-            compare(map.shown.s, s, "frozen during the burst");
+            compare(bench.zooms.length, 1);
+            fuzzyCompare(bench.zooms[0].f, Math.exp(0.1), 1e-9, "as on toile's canvas: exp(0.005 px)");
+            fuzzyCompare(bench.zooms[0].x, 960, 1e-6);
+            fuzzyCompare(bench.zooms[0].y, 540, 1e-6);
+            // Down: farther; the burst's steps add up within 33 ms.
+            scroll(0, -10);
+            scroll(0, -30);
+            tryVerify(() => bench.zooms.length === 2, 200);
+            fuzzyCompare(bench.zooms[1].f, Math.exp(-0.2), 1e-9);
+            compare(bench.centers.length, 0, "no scroll moves the camera");
             tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
+        }
+
+        function test_scroll_follows_the_hand_with_natural_scrolling() {
+            // Natural scrolling: fingers up arrive as a negative delta, `inverted` set.
+            scroll(0, -20, true);
+            compare(bench.zooms.length, 1);
+            fuzzyCompare(bench.zooms[0].f, Math.exp(0.1), 1e-9, "fingers up: closer");
+            wait(40);
+            map._wheel({ pixelDelta: Qt.point(0, 0), angleDelta: Qt.point(0, -120), inverted: true, x: 1, y: 1, accepted: false });
+            tryVerify(() => bench.zooms.length === 2, 200);
+            fuzzyCompare(bench.zooms[1].f, 1.1, 1e-9, "wheel turned away: closer");
+            tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
+        }
+
+        function test_horizontal_scroll_does_nothing() {
+            const ev = scroll(30, 0);
+            verify(ev.accepted, "taken, never passed under the map");
+            scroll(-12, 0);
+            wait(60);
+            compare(bench.zooms.length + bench.centers.length, 0);
+            tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
+        }
+
+        function test_the_map_keeps_fitting_during_a_zoom_burst() {
+            const s0 = map.shown.s;
+            scroll(0, -40);
+            verify(findChild(map, "minimapBurstTimer").running);
+            // toile zooms out: the view grows; the map fits it at once, the burst going on.
+            map.moving = true;
+            map.view = { x: -1920, y: -1080, zoom: 0.25, w: 1920, h: 1080 };
+            verify(map.shown.s < s0, "not frozen by a zoom");
+            const cam = findChild(map, "minimapCamera");
+            verify(cam.x >= 0 && cam.y >= 0 && cam.x + cam.width <= 288.01 && cam.y + cam.height <= 180.01, "the camera stays on the map");
+            map.moving = false;
+            tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
+        }
+
+        function test_drag_anywhere_moves_the_camera_without_a_jump() {
+            const cam = findChild(map, "minimapCamera");
+            const c0 = cameraCentre();
+            // Pressed on the empty map, away from the camera rectangle.
+            const from = mini({ x: 2500, y: 1500 });
+            verify(!Mini.inside({ x: cam.x, y: cam.y, w: cam.width, h: cam.height }, from));
+            mousePress(map, from.x, from.y);
+            mouseMove(map, from.x + 2, from.y, 0);
+            compare(bench.centers.length, 0, "under the threshold: nothing");
+            mouseMove(map, from.x + 6, from.y + 3, 0);
+            compare(bench.centers.length, 1);
+            fuzzyCompare(bench.centers[0].x, 960 + 6 / map.shown.s, 1e-6, "moved by the pointer's travel, no jump");
+            fuzzyCompare(bench.centers[0].y, 540 + 3 / map.shown.s, 1e-6);
+            verify(!bench.centers[0].glide);
+            // The rectangle follows the pointer at once, before toile's view comes back.
+            fuzzyCompare(cameraCentre().x, c0.x + 6, 0.01);
+            fuzzyCompare(cameraCentre().y, c0.y + 3, 0.01);
+            verify(map.dragging);
+            mouseMove(map, from.x + 20, from.y + 10, 0);
+            fuzzyCompare(cameraCentre().x, c0.x + 20, 0.01);
+            mouseRelease(map, from.x + 20, from.y + 10);
+            const last = bench.centers[bench.centers.length - 1];
+            fuzzyCompare(last.x, 960 + 20 / map.shown.s, 1e-6);
             compare(bench.zooms.length, 0);
+            // Still drawn there until toile's view shows it ...
+            fuzzyCompare(cameraCentre().x, c0.x + 20, 0.01);
+            map.moving = true;
+            map.view = { x: last.x - 960, y: last.y - 540, zoom: 1, w: 1920, h: 1080 };
+            compare(map._heldCentre, null, "toile's view is there: drawn from it again");
+            fuzzyCompare(cameraCentre().x, c0.x + 20, 0.01);
+            map.moving = false;
+        }
+
+        function test_released_drag_goes_back_to_toile_view_if_it_never_comes() {
+            const c0 = cameraCentre();
+            mousePress(map, c0.x, c0.y);
+            mouseMove(map, c0.x + 10, c0.y, 0);
+            mouseRelease(map, c0.x + 10, c0.y);
+            fuzzyCompare(cameraCentre().x, c0.x + 10, 0.01);
+            verify(findChild(map, "minimapSettleTimer").running);
+            tryVerify(() => Math.abs(cameraCentre().x - c0.x) < 0.01, 1000, "back on toile's view");
+            verify(!findChild(map, "minimapSettleTimer").running);
+        }
+
+        function test_zoom_while_dragging_keeps_the_dragged_centre() {
+            const c0 = cameraCentre();
+            mousePress(map, c0.x, c0.y);
+            mouseMove(map, c0.x + 10, c0.y + 4, 0);
+            mouseMove(map, c0.x + 12, c0.y + 4, 0);    // pending, within 33 ms
+            mouseWheel(map, c0.x + 12, c0.y + 4, 0, 120);
+            const want = { x: 960 + 12 / map.shown.s, y: 540 + 4 / map.shown.s };
+            const lastCentre = bench.centers[bench.centers.length - 1];
+            fuzzyCompare(lastCentre.x, want.x, 1e-6, "the pending centre goes first");
+            tryVerify(() => bench.zooms.length === 1, 200, "the zoom 33 ms after it");
+            fuzzyCompare(bench.zooms[0].x, want.x, 1e-6, "zoomed about the dragged centre, not toile's last view");
+            fuzzyCompare(bench.zooms[0].y, want.y, 1e-6);
+            verify(lastCentre.t <= bench.zooms[0].t);
+            mouseRelease(map, c0.x + 12, c0.y + 4);
+            tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
+        }
+
+        function test_camera_glides_between_toile_steps() {
+            map.animMs = 250;
+            map.moving = true;
+            const cam = findChild(map, "minimapCamera");
+            const x0 = cam.x;
+            map.view = { x: 400, y: 0, zoom: 1, w: 1920, h: 1080 };
+            verify(cam.x < x0 + 400 * map.shown.s - 0.5, "not at once: " + cam.x);
+            tryVerify(() => Math.abs(cam.x - Mini.toMini({ x: 400, y: 0 }, map.shown).x) < 0.01, 300, "there within a step");
+            map.moving = false;
+            map.view = bench.view0;
+            map.animMs = 0;
+        }
+
+        function test_pointer_feedback() {
+            const area = findChild(map, "minimapArea");
+            compare(area.cursorShape, Qt.OpenHandCursor);
+            // Over the focused window: lit; off every window: none.
+            const w = mini({ x: 300, y: 300 });
+            mouseMove(map, w.x, w.y);
+            tryCompare(map, "_hoverWin", 0, 500);
+            const win0 = findChild(map, "minimapWindow0");
+            const off = mini({ x: 2500, y: 1500 });
+            mouseMove(map, off.x, off.y);
+            tryCompare(map, "_hoverWin", -1, 500);
+            mousePress(map, off.x, off.y);
+            compare(area.cursorShape, Qt.ClosedHandCursor);
+            mouseRelease(map, off.x + 1, off.y);
+            compare(area.cursorShape, Qt.OpenHandCursor);
+            // A pin takes the hover: the window under it is not lit, the pin grows.
+            const sc = JSON.parse(JSON.stringify(bench.scene0));
+            sc.windows.push({ x: 3500, y: 1200, w: 1000, h: 800, f: false, m: false });
+            map.scene = sc;
+            const p = findChild(map, "minimapPin2");
+            const at = map.mapFromItem(p, 7, 7);
+            compare(Mini.hitWindow(sc.windows, map.shown, at), 2, "a window under the pin");
+            const beside = mini({ x: 4400, y: 1900 });
+            mouseMove(map, beside.x, beside.y);
+            tryCompare(map, "_hoverWin", 2, 500);
+            mouseMove(map, at.x, at.y);
+            tryCompare(p, "look", 1.2, 500);
+            compare(map._hoverWin, -1);
+            mouseMove(bench, 5, 5);
+            tryCompare(p, "look", 1, 500);
+            verify(win0 !== null);
         }
 
         function test_pinch_zooms_about_the_centroid() {

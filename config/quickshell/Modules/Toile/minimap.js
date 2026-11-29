@@ -13,6 +13,7 @@ var MAP_H = 180;
 var MAP_PAD = 12;              // inner margin of the map, in map pixels
 var WORLD_MARGIN = 0.08;       // the world is the content plus 8 % of its size on each side
 var SEND_MS = 33;              // at most one camera command per 33 ms (toile's view rate)
+var VIEW_MS = 33;              // toile sends `view` at most every 33 ms while the camera moves
 var WINDOW_MIN_W = 3;
 var WINDOW_MIN_H = 3;
 var CAMERA_MIN_W = 10;
@@ -24,6 +25,8 @@ var ZOOM_STEP = 1.1;           // one wheel notch
 var WHEEL_NOTCH = 120;         // angleDelta of one notch
 var ZOOM_FACTOR_MIN = 0.25;    // toile's bounds for the zoom verb's factor
 var ZOOM_FACTOR_MAX = 4;
+var SCROLL_ZOOM_PER_PX = 0.005;   // a two-finger scroll's zoom, as on toile's canvas (gesture.hpp)
+var HELD_SETTLE_MS = 300;      // a dragged camera waits at most this long for toile's view
 var LEAVE_MS = 400;            // pointer out of a peek -> it folds
 var FLASH_MS = 1200;           // shown after a change of place
 
@@ -215,12 +218,55 @@ function wheelSteps(acc, delta) {
     return { steps: steps, acc: a - steps * WHEEL_NOTCH };
 }
 
-// A two-finger scroll moves the view as in any scroll view: by -pixelDelta, converted from map
-// pixels into canvas units.
-function panTarget(base, dx, dy, s) {
-    if (base === null || !_num(s) || !(s > 0))
+// A delta in the direction the hand moved: up (a wheel turned away, fingers moving up) is
+// positive, whatever the system's natural scrolling (Qt's WheelEvent.inverted).
+function handDelta(delta, inverted) {
+    if (!_num(delta))
+        return 0;
+    return inverted === true ? -delta : delta;
+}
+
+// The zoom factor of a two-finger scroll step, from the fingers' motion UP in pixels (negative:
+// down): exp(SCROLL_ZOOM_PER_PX * px), as toile zooms its canvas, within toile's bounds.
+function scrollZoomFactor(fingersUpPx) {
+    if (!_num(fingersUpPx))
+        return 1;
+    // Bounded before exp: a huge step would overflow to Infinity, not to the bound.
+    var e = Math.max(-10, Math.min(10, SCROLL_ZOOM_PER_PX * fingersUpPx));
+    return clampFactor(Math.exp(e));
+}
+
+// The camera centre (canvas) while dragging the map: the centre at the press, moved by the
+// pointer's travel since the press, read in the fit `f`, the centre kept on the map (w x h). The
+// view follows the pointer from wherever the press was: no jump at the first move.
+function dragCentre(startCentre, from, to, f, w, h) {
+    if (startCentre === null || !_num(startCentre.x) || !_num(startCentre.y) || !f || !_num(f.s) || !(f.s > 0))
         return null;
-    return { x: base.x - (_num(dx) ? dx : 0) / s, y: base.y - (_num(dy) ? dy : 0) / s };
+    var c = toMini(startCentre, f);
+    var x = c.x + ((_num(to.x) ? to.x : 0) - (_num(from.x) ? from.x : 0));
+    var y = c.y + ((_num(to.y) ? to.y : 0) - (_num(from.y) ? from.y : 0));
+    var mw = _num(w) ? w : MAP_W;
+    var mh = _num(h) ? h : MAP_H;
+    x = Math.max(0, Math.min(mw, x));
+    y = Math.max(0, Math.min(mh, y));
+    return canvasPoint(toCanvas({ x: x, y: y }, f));
+}
+
+// The view a dragged camera is drawn with until toile shows it: the view's size, its centre at
+// `centre`. null when the view is unknown.
+function heldView(view, centre) {
+    var r = viewRect(view);
+    if (r === null || centre === null || !_num(centre.x) || !_num(centre.y))
+        return null;
+    return { x: centre.x - r.w / 2, y: centre.y - r.h / 2, zoom: view.zoom, w: view.w, h: view.h };
+}
+
+// Has toile's view caught up with a dragged camera: its centre within one map pixel of `centre`?
+function heldReached(view, centre, s) {
+    var c = viewCentre(view);
+    if (c === null || centre === null || !_num(s) || !(s > 0))
+        return true;
+    return Math.abs(c.x - centre.x) * s < 1 && Math.abs(c.y - centre.y) * s < 1;
 }
 
 // The topmost window under the map point `p` (the scene lists the largest first, the map draws

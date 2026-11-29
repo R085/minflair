@@ -185,11 +185,49 @@ test("wheel_notches_and_zoom_factor", () => {
     assert.equal(M.clampFactor(0.9), 0.9);
 });
 
-test("panTarget_moves_like_a_scroll_view", () => {
-    // 10 map pixels at s = 0.1 are 100 canvas units, against the delta.
-    same(M.panTarget({ x: 0, y: 0 }, 10, -5, 0.1), { x: -100, y: 50 });
-    assert.equal(M.panTarget({ x: 0, y: 0 }, 10, 0, 0), null);
-    assert.equal(M.panTarget(null, 10, 0, 1), null);
+test("scroll_zoom_follows_the_hand_as_on_toile_canvas", () => {
+    // The hand's direction: natural scrolling (inverted) undone.
+    assert.equal(M.handDelta(12, false), 12);
+    assert.equal(M.handDelta(-12, true), 12);
+    assert.equal(M.handDelta(12, undefined), 12);
+    assert.equal(M.handDelta(NaN, false), 0);
+    // exp(0.005 * px), up = closer, within toile's verb bounds.
+    near(M.scrollZoomFactor(100), Math.exp(0.5), 1e-12);
+    near(M.scrollZoomFactor(-100), Math.exp(-0.5), 1e-12);
+    assert.equal(M.scrollZoomFactor(0), 1);
+    assert.equal(M.scrollZoomFactor(1e6), 4);
+    assert.equal(M.scrollZoomFactor(-1e6), 0.25);
+    assert.equal(M.scrollZoomFactor(NaN), 1);
+    // Up then the same down: back where it was.
+    near(M.scrollZoomFactor(37) * M.scrollZoomFactor(-37), 1, 1e-12);
+});
+
+test("dragCentre_follows_the_pointer_from_the_press", () => {
+    const f = { s: 0.1, ox: 10, oy: 20 };
+    const start = { x: 1000, y: 500 };          // at map (110, 70)
+    // No travel: no jump, wherever the press was.
+    same(M.dragCentre(start, { x: 30, y: 40 }, { x: 30, y: 40 }, f, 288, 180), { x: 1000, y: 500 });
+    // 10 map pixels right, 5 up: 100 and -50 canvas units.
+    same(M.dragCentre(start, { x: 30, y: 40 }, { x: 40, y: 35 }, f, 288, 180), { x: 1100, y: 450 });
+    // The centre stays on the map.
+    const far = M.dragCentre(start, { x: 0, y: 0 }, { x: 1000, y: -1000 }, f, 288, 180);
+    same(far, { x: (288 - 10) / 0.1, y: (0 - 20) / 0.1 });
+    assert.equal(M.dragCentre(null, { x: 0, y: 0 }, { x: 1, y: 1 }, f, 288, 180), null);
+    assert.equal(M.dragCentre(start, { x: 0, y: 0 }, { x: 1, y: 1 }, { s: 0, ox: 0, oy: 0 }, 288, 180), null);
+});
+
+test("held_view_and_when_toile_reaches_it", () => {
+    const v = { x: 0, y: 0, zoom: 0.5, w: 1920, h: 1080 };
+    const h = M.heldView(v, { x: 5000, y: 3000 });
+    same(M.viewCentre(h), { x: 5000, y: 3000 });
+    same(M.viewRect(h), { x: 5000 - 1920, y: 3000 - 1080, w: 3840, h: 2160 });
+    assert.equal(M.heldView({ x: 0, y: 0, zoom: 1, w: 0, h: 0 }, { x: 1, y: 1 }), null);
+    assert.equal(M.heldView(v, null), null);
+    // Within one map pixel (s = 0.1: 10 canvas units).
+    assert.equal(M.heldReached(v, { x: 1920, y: 1080 }, 0.1), true);
+    assert.equal(M.heldReached(v, { x: 1925, y: 1084 }, 0.1), true);
+    assert.equal(M.heldReached(v, { x: 1940, y: 1080 }, 0.1), false);
+    assert.equal(M.heldReached(null, { x: 0, y: 0 }, 0.1), true, "no view: nothing to wait for");
 });
 
 test("canvasPoint_stays_within_toile_bounds", () => {
