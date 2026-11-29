@@ -13,7 +13,9 @@ Item {
     property int borderWidth: 0
     property real cornerRadius: Constants.size2Xl
     property int edge: Qt.BottomEdge // Qt.TopEdge, Qt.BottomEdge, Qt.RightEdge, Qt.LeftEdge
-    readonly property real rx: cornerRadius
+    // Bounded by the width, so that the path stays whole while the drawer is born from the band
+    // (EdgeMorph): a top or bottom drawer holds two flares and two corners across its width.
+    readonly property real rx: Math.max(0, Math.min(cornerRadius, (edge === Qt.TopEdge || edge === Qt.BottomEdge) ? width / 4 : width / 2))
     readonly property real ry: Math.max(0.1, Math.min(cornerRadius, height / 2.1))
     readonly property real w: width
     readonly property real h: height

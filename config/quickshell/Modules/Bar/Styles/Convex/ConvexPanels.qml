@@ -66,13 +66,13 @@ Item {
         notificationService: root.notificationService
     }
 
-    // Unified Bottom Drawer: Launcher, Clipboard, Wallpaper, Power Menu & Screen Capture
+    // Unified Bottom Drawer: Launcher, Clipboard, Wallpaper, Power Menu & Screen Capture. Full
+    // size: it places itself on the bottom band and is born from it.
     ConvexBottomHost {
         id: bottomDrawer
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: root.bezelSize
+        anchors.fill: parent
+        bezelSize: root.bezelSize
     }
 
 }

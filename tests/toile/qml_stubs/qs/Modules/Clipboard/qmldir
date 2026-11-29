@@ -1,0 +1,2 @@
+module qs.Modules.Clipboard
+ClipboardContent 1.0 ClipboardContent.qml

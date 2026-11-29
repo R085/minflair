@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -11,11 +10,18 @@ import qs.Modules.Launcher
 import qs.Modules.PowerMenu
 import qs.Modules.ScreenCapture
 import qs.Modules.WallpaperSelector
+import "../../../../Core/Components" as Morphing
 
+// The drawer on the frame's bottom band (launcher, clipboard, wallpapers, power menu, screen
+// capture). It fills its parent and is born from the band, at the middle of its bottom side, and
+// folds back into it, in the minimap's language (EdgeMorph). A switch between two of its panels
+// while it shows glides its size and cross-fades the content. Nothing runs at rest.
 Item {
     id: root
 
     property int edge: Qt.BottomEdge
+    // The frame's band under the drawer.
+    property int bezelSize: Constants.sizeXs
     readonly property bool isBottom: true
     readonly property string activeWidgetId: {
         if (AppState.isWidgetOpen("launcher"))
@@ -37,7 +43,6 @@ Item {
     }
     property string displayedWidgetId: ""
     readonly property bool isOpen: activeWidgetId !== ""
-    property bool isClosing: false
     property bool _visible: false
     readonly property bool isCompactWidget: displayedWidgetId === "powerMenu" || displayedWidgetId === "screenshot"
     property int cornerRadius: isCompactWidget ? Constants.sizeMd : Constants.sizeLg * 2
@@ -47,12 +52,22 @@ Item {
     property real contentHeight: loader.item ? (loader.item.implicitHeight > 0 ? loader.item.implicitHeight : loader.item.height) : 0
     property real safeMarginX: cornerRadius * 2 + (contentPadding * 2)
     property real safeMarginY: isCompactWidget ? 0 : (contentPadding * 2)
-    property real openProgress: 0
     property real contentCrossFade: 1
     property real targetWidth: contentWidth > 0 ? contentWidth + safeMarginX : 0
     property real targetHeight: contentHeight > 0 ? contentHeight + safeMarginY : 0
     property real smoothWidth: targetWidth
     property real smoothHeight: targetHeight
+    readonly property bool animationsOn: Constants.durationFactor > 0
+    // The drawer open, in this item's coordinates: centred, standing on the bottom band.
+    readonly property var openRect: ({
+        "x": Math.round((root.width - root.smoothWidth) / 2),
+        "y": Math.round(root.height - root.bezelSize - root.smoothHeight),
+        "w": Math.round(root.smoothWidth),
+        "h": Math.round(root.smoothHeight),
+        "r": root.cornerRadius
+    })
+    // A switch of panel while the drawer shows glides; sizes known before it shows land at once.
+    readonly property bool _glide: root.animationsOn && root._visible
     readonly property Component activeSourceComponent: {
         switch (displayedWidgetId) {
         case "launcher":
@@ -111,10 +126,6 @@ Item {
         });
     }
 
-    width: Math.round(smoothWidth)
-    height: Math.round(smoothHeight)
-    implicitWidth: Math.round(smoothWidth)
-    implicitHeight: Math.round(smoothHeight)
     visible: _visible
     onActiveWidgetIdChanged: {
         if (activeWidgetId !== "") {
@@ -131,26 +142,14 @@ Item {
     }
     onIsOpenChanged: {
         if (isOpen) {
-            isClosing = false;
-            closeDelayTimer.stop();
-            _visible = true;
+            // The content first, so that its size is known before the surface shows.
             if (activeWidgetId !== "")
                 displayedWidgetId = activeWidgetId;
 
+            _visible = true;
             activateCurrentItem();
-            openProgress = 1;
-        } else {
-            isClosing = true;
-            openProgress = 0;
-            if (!HyprlandService.enableAnimations) {
-                _visible = false;
-                displayedWidgetId = "";
-                isClosing = false;
-                root.fullyClosed();
-            } else {
-                closeDelayTimer.start();
-            }
         }
+        // Closing: the drawer folds; the end of the fold unloads it (at once with animations off).
     }
 
     Timer {
@@ -164,37 +163,36 @@ Item {
         }
     }
 
-    Timer {
-        id: closeDelayTimer
-
-        interval: Math.round(300 * Constants.durationFactor)
-        repeat: false
-        onTriggered: {
-            if (!root.isOpen) {
-                root._visible = false;
-                root.displayedWidgetId = "";
-                root.isClosing = false;
-                root.fullyClosed();
-            }
-        }
-    }
-
-    Item {
+    Morphing.EdgeMorph {
         id: contentContainer
 
-        readonly property real currentWidth: smoothWidth
-        readonly property real currentHeight: Math.max(smoothHeight * openProgress, 0.01)
-
-        clip: true
-        width: Math.round(currentWidth)
-        height: Math.round(currentHeight)
+        objectName: "drawerMorph"
+        open: root.isOpen
+        openRect: root.openRect
+        bounds: ({
+            "x": 0,
+            "y": 0,
+            "w": root.width,
+            "h": root.height
+        })
+        seedDepth: 0
+        seedLength: root.cornerRadius * 2
+        openDuration: Constants.animExpressive
+        closeDuration: Constants.animNormal
+        animationsOn: root.animationsOn
         Keys.forwardTo: (loader.item && loader.item.initialFocusItem) ? [loader.item.initialFocusItem] : []
         Keys.enabled: root.isOpen
         Keys.onEscapePressed: {
             root.close();
         }
-        x: Math.round((root.width - currentWidth) / 2)
-        y: Math.round(smoothHeight - currentHeight)
+        onFoldDone: {
+            if (root.isOpen)
+                return ;
+
+            root._visible = false;
+            root.displayedWidgetId = "";
+            root.fullyClosed();
+        }
 
         ConvexDrawerShape {
             id: bg
@@ -206,7 +204,7 @@ Item {
             enableShadow: false
         }
 
-        Loader {
+        contentData: Loader {
             id: loader
 
             sourceComponent: root.activeSourceComponent
@@ -215,8 +213,7 @@ Item {
             anchors.bottomMargin: Math.round(root.safeMarginY / 2)
             width: root.contentWidth
             height: root.contentHeight
-            opacity: (root.isClosing ? Math.min(1, Math.max(0, (root.openProgress - 0.4) / 0.6)) : Math.min(1, Math.max(0, (root.openProgress - 0.2) / 0.8))) * root.contentCrossFade
-            scale: root.isClosing ? (0.94 + 0.06 * Math.min(1, Math.max(0, (root.openProgress - 0.3) / 0.7))) : (0.94 + 0.06 * Math.min(1, Math.max(0, (root.openProgress - 0.15) / 0.85)))
+            opacity: root.contentCrossFade
             onLoaded: {
                 root.activateCurrentItem();
             }
@@ -229,8 +226,6 @@ Item {
 
         property bool isOpen: root.isOpen
         property int cornerRadius: root.cornerRadius
-        property real openProgress: root.openProgress
-        property real bounceProgress: root.openProgress
         property int preferredWidth: root.contentWidth
         property int preferredHeight: root.contentHeight
 
@@ -296,28 +291,9 @@ Item {
 
     }
 
-    // Island-matched opening/closing physics
-    Behavior on openProgress {
-        enabled: HyprlandService.enableAnimations
-
-        NumberAnimation {
-            duration: root.isClosing ? Constants.animNormal : Constants.animExpressive
-            easing.type: root.isClosing ? Easing.OutCubic : Easing.OutQuint
-            onRunningChanged: {
-                if (!running && root.isClosing) {
-                    root._visible = false;
-                    root.displayedWidgetId = "";
-                    root.isClosing = false;
-                    root.fullyClosed();
-                }
-            }
-        }
-
-    }
-
-    // Island-matched morphing durations
+    // A switch of panel while the drawer shows
     Behavior on smoothHeight {
-        enabled: HyprlandService.enableAnimations && root.isOpen
+        enabled: root._glide
 
         NumberAnimation {
             duration: Constants.animSlow
@@ -327,7 +303,7 @@ Item {
     }
 
     Behavior on smoothWidth {
-        enabled: HyprlandService.enableAnimations && root.isOpen
+        enabled: root._glide
 
         NumberAnimation {
             duration: Constants.animSlow
@@ -337,7 +313,7 @@ Item {
     }
 
     Behavior on cornerRadius {
-        enabled: HyprlandService.enableAnimations && root.isOpen
+        enabled: root._glide
 
         NumberAnimation {
             duration: Constants.animSlow
