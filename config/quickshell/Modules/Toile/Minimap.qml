@@ -85,12 +85,16 @@ Item {
     property int _fitEasing: Easing.OutCubic
     // The camera's canvas rectangle, smoothed over toile's 33 ms steps while moving (in canvas
     // units: drawn through `shown` like the windows, so both follow the fit in the same frame).
-    readonly property var _viewRect: Mini.viewRect(root.view)
-    readonly property bool _camGlides: root.animMs > 0 && root.moving && root._heldCentre === null
-    property real _camX: root._viewRect ? root._viewRect.x : 0
-    property real _camY: root._viewRect ? root._viewRect.y : 0
-    property real _camW: root._viewRect ? root._viewRect.w : 0
-    property real _camH: root._viewRect ? root._viewRect.h : 0
+    // While a dragged camera is held, it is the held one, not smoothed: when toile's view takes
+    // over, within a map pixel of it, there is nothing to jump. Written by _syncCam only, the
+    // smoothing switch before the values, so no order of binding updates can animate a held step
+    // or start the hand-over from a stale view.
+    property bool _camValid: false
+    property bool _camGlides: false
+    property real _camX: 0
+    property real _camY: 0
+    property real _camW: 0
+    property real _camH: 0
     property var _glideTarget: null         // {x, y, zoom} of a glide we asked for
     property bool _sceneWhileMoving: false
     property int _pinDrag: 0                // the place whose pin is dragged, 0 = none
@@ -106,7 +110,7 @@ Item {
     // a pin takes the hover).
     readonly property int _hoverWin: area.containsMouse && !area.pressed && root.scene && Array.isArray(root.scene.windows) ? Mini.hitWindow(root.scene.windows, root.shown, { x: area.mouseX, y: area.mouseY }) : -1
     readonly property var _cameraMini: {
-        const vr = root._heldCentre !== null ? Mini.viewRect(Mini.heldView(root.view, root._heldCentre)) : (root._viewRect === null ? null : { x: root._camX, y: root._camY, w: root._camW, h: root._camH });
+        const vr = root._camValid ? { x: root._camX, y: root._camY, w: root._camW, h: root._camH } : null;
         return vr === null ? null : Mini.minRect(Mini.miniRect(vr, root.shown), Mini.CAMERA_MIN_W, Mini.CAMERA_MIN_H);
     }
     readonly property var _targetMini: {
@@ -137,6 +141,22 @@ Item {
             root._pinAwaitScene = true;
         else
             root._pinOverride = null;
+    }
+
+    function _camShouldGlide() {
+        return root.animMs > 0 && root.moving && root._heldCentre === null;
+    }
+
+    function _syncCam() {
+        root._camGlides = root._camShouldGlide();
+        const r = Mini.viewRect(root._heldCentre !== null ? Mini.heldView(root.view, root._heldCentre) : root.view);
+        root._camValid = r !== null;
+        if (r === null)
+            return;
+        root._camX = r.x;
+        root._camY = r.y;
+        root._camW = r.w;
+        root._camH = r.h;
     }
 
     function _syncFitAnim() {
@@ -304,11 +324,17 @@ Item {
         // A dragged camera, released: drawn from toile's view again once the view is there.
         if (root._heldCentre !== null && !area.pressed && Mini.heldReached(root.view, root._heldCentre, root.shown.s))
             root._clearHeld();
+        root._syncCam();
         root._updateWorld();
     }
-    onAnimMsChanged: root._syncFitAnim()
+    on_HeldCentreChanged: root._syncCam()
+    onAnimMsChanged: {
+        root._syncFitAnim();
+        root._camGlides = root._camShouldGlide();
+    }
     onMovingChanged: {
         root._syncFitAnim();    // first: the refit below starts with the right duration
+        root._camGlides = root._camShouldGlide();
         if (!root.moving) {
             root._glideTarget = null;
             root._sceneWhileMoving = false;
@@ -332,6 +358,7 @@ Item {
     }
     Component.onCompleted: {
         root._syncFitAnim();
+        root._syncCam();
         root._updateWorld();
     }
 

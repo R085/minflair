@@ -405,6 +405,34 @@ Item {
             settleFast();
         }
 
+        // Released while toile reports a move (every drag command gives a moving `view`): the
+        // rectangle stays where the drag put it when toile's view arrives, never a step back.
+        function test_release_while_moving_hands_over_without_a_jump() {
+            map.animMs = 250;
+            map.moving = true;
+            const c0 = cameraCentre();
+            mousePress(map, c0.x, c0.y);
+            mouseMove(map, c0.x + 6, c0.y, 0);
+            fuzzyCompare(cameraCentre().x, c0.x + 6, 0.5, "the drag's first step at once, animations on");
+            const first = bench.centers[bench.centers.length - 1];
+            mouseMove(map, c0.x + 18, c0.y, 0);
+            // toile's view of the first command comes in during the drag.
+            map.view = { x: first.x - 960, y: first.y - 540, zoom: 1, w: 1920, h: 1080 };
+            mouseMove(map, c0.x + 30, c0.y, 0);
+            mouseRelease(map, c0.x + 30, c0.y);
+            const last = bench.centers[bench.centers.length - 1];
+            fuzzyCompare(cameraCentre().x, c0.x + 30, 0.5, "held at the release");
+            // toile's last view: the rectangle hands over where it is.
+            map.view = { x: last.x - 960, y: last.y - 540, zoom: 1, w: 1920, h: 1080 };
+            compare(map._heldCentre, null);
+            fuzzyCompare(cameraCentre().x, c0.x + 30, 0.5, "no step back when the view arrives");
+            for (let i = 0; i < 5; i++) {
+                wait(10);
+                fuzzyCompare(cameraCentre().x, c0.x + 30, 0.5, "nor while it settles");
+            }
+            settleFast();
+        }
+
         function test_released_drag_goes_back_to_toile_view_if_it_never_comes() {
             const c0 = cameraCentre();
             mousePress(map, c0.x, c0.y);
@@ -457,9 +485,11 @@ Item {
             wait(80);
             map.moving = false;     // the rest: the world fits the content again
             verify(Math.abs(map._fit.s - s0) < 1e-9);
-            wait(100);
+            // Sampled early and judged loosely: a 33 ms step is over long before; an OutCubic over
+            // 250 ms is about 60 % there at 50 ms, still under 97 % at 170 ms (a loaded machine).
+            wait(50);
             const mid = map.shown.s;
-            verify(mid > sFar + 1e-6 && mid < s0 - 0.1 * (s0 - sFar), "still on its way 100 ms in: " + sFar + " < " + mid + " < " + s0);
+            verify(mid > sFar + 1e-6 && mid < s0 - 0.03 * (s0 - sFar), "still on its way: " + sFar + " < " + mid + " < " + s0);
             tryVerify(() => Math.abs(map.shown.s - s0) < 1e-9, 1000, "there at the end");
             settleFast();
         }
