@@ -41,6 +41,22 @@ Item {
         hideTimer.restart();
     }
 
+    // A one-line notice (from toile): plain text, no value badge, its own duration.
+    function displayNotice(text, ms) {
+        let duration = Number(ms);
+        if (!isFinite(duration))
+            duration = 3000;
+
+        osdService.title = String(text);
+        osdService.valueText = "";
+        osdService.icon = "info";
+        osdService.showProgress = false;
+        osdService.isMuted = false;
+        osdService.isOpen = true;
+        hideTimer.interval = Math.round(Math.max(1500, Math.min(8000, duration)));
+        hideTimer.restart();
+    }
+
     function displayToggle(title, valText, icon, isActive) {
         let active = (isActive === true || isActive === "true" || isActive === "1" || valText === "ON" || valText === "Enabled");
         let level = active ? 1 : 0;

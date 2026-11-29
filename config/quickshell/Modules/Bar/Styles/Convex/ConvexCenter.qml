@@ -41,12 +41,14 @@ Item {
     readonly property real idleH: BarStyleConfig.barHeight("convex")
     readonly property real notifW: notifLayer.notifW
     readonly property real notifH: notifLayer.notifH
+    // A one-line notice never makes the capsule wider than this (plus its flares): the title elides.
+    readonly property int osdMaxW: 560
     readonly property real dynamicOsdW: {
         if (OsdService.showProgress)
             return 280 + (flareW * 2);
 
         if (discreteRow && discreteRow.implicitWidth > 0) {
-            let w = Math.round(discreteRow.implicitWidth + (Constants.sizeLg * 2) + (flareW * 2));
+            let w = Math.round(Math.min(root.osdMaxW, discreteRow.implicitWidth + (Constants.sizeLg * 2)) + (flareW * 2));
             return (w % 2 === 0) ? w : (w + 1);
         }
         return 180 + (flareW * 2);
@@ -276,6 +278,8 @@ Item {
             visible: !OsdService.showProgress
 
             SvgIcon {
+                id: discreteIcon
+
                 Layout.alignment: Qt.AlignVCenter
                 icon: OsdService.icon
                 iconColor: OsdService.isMuted ? Theme.muted : Theme.accent
@@ -285,14 +289,22 @@ Item {
 
             ThemedText {
                 Layout.alignment: Qt.AlignVCenter
+                Layout.maximumWidth: Math.max(0, root.osdMaxW - root.contentPadding * 2 - discreteIcon.implicitWidth - discreteRow.spacing - (badgeLabel.text !== "" ? valueBadge.implicitWidth + discreteRow.spacing : 0))
                 text: OsdService.title
+                // Notices may hold any text: never markup, never an image.
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                maximumLineCount: 1
                 customSize: Constants.sizeSm
                 font.weight: Font.Medium
                 color: OsdService.isMuted ? Theme.muted : Theme.fg
             }
 
             Rectangle {
+                id: valueBadge
+
                 Layout.alignment: Qt.AlignVCenter
+                visible: badgeLabel.text !== ""
                 height: Constants.sizeLg + 4
                 radius: height / 2
                 color: Theme.bgTertiary
@@ -306,6 +318,7 @@ Item {
 
                     anchors.centerIn: parent
                     text: OsdService.valueText
+                    textFormat: Text.PlainText
                     customSize: Constants.sizeXs + 1
                     font.weight: Font.Bold
                     color: OsdService.isMuted ? Theme.muted : Theme.accent

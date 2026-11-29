@@ -1,0 +1,300 @@
+// Unit tests for config/quickshell/Core/Utils/toile_proto.js, the pure half of ToileService.
+// Run: node --test tests/toile/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadQmlJs } from "./load_qmljs.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const P = loadQmlJs(join(root, "config/quickshell/Core/Utils/toile_proto.js"));
+
+// Objects made inside the vm context have another Object.prototype: compare plain copies.
+const plain = (v) => (v === null || v === undefined ? v : JSON.parse(JSON.stringify(v)));
+const same = (actual, expected, msg) => assert.deepStrictEqual(plain(actual), expected, msg);
+
+test("ready_maximized_overview_events", () => {
+    same(P.parseEvent("ready,1"), { kind: "ready", on: true });
+    same(P.parseEvent("ready,0"), { kind: "ready", on: false });
+    same(P.parseEvent("maximized,1"), { kind: "maximized", on: true });
+    same(P.parseEvent("maximized,0"), { kind: "maximized", on: false });
+    same(P.parseEvent("overview,1"), { kind: "overview", on: true });
+    same(P.parseEvent("overview,0"), { kind: "overview", on: false });
+    for (const bad of ["ready", "ready,", "ready,2", "ready,01", "ready,1,", "ready,1 ", " ready,1", "ready,true",
+                       "READY,1", "maximized,-1", "overview,", "overview,1,0"])
+        assert.equal(P.parseEvent(bad), null, bad);
+});
+
+test("place_event", () => {
+    same(P.parseEvent("place,3,5"), { kind: "place", current: 3, mask: 5 });
+    same(P.parseEvent("place,0,0"), { kind: "place", current: 0, mask: 0 });
+    same(P.parseEvent("place,9,511"), { kind: "place", current: 9, mask: 511 });
+    for (const bad of ["place,3", "place,10,0", "place,-1,0", "place,3,512", "place,3,5,1", "place,a,5", "place,3,0x5",
+                       "place,3,+5", "place,3.0,5", "place,,5", "place,3,"])
+        assert.equal(P.parseEvent(bad), null, bad);
+});
+
+test("notice_event_splits_on_first_three_commas_only", () => {
+    same(P.parseEvent("notice,info,3000,a,b,c"), { kind: "notice", level: "info", ms: 3000, text: "a,b,c" });
+    same(P.parseEvent("notice,warn,1000,Aucun lieu enregistré"),
+         { kind: "notice", level: "warn", ms: 1000, text: "Aucun lieu enregistré" });
+    same(P.parseEvent("notice,error,600000,<b>&amp;</b>"),
+         { kind: "notice", level: "error", ms: 600000, text: "<b>&amp;</b>" });
+    // Out-of-range durations are clamped to toile's own bounds, never refused.
+    same(P.parseEvent("notice,info,5,x"), { kind: "notice", level: "info", ms: 1000, text: "x" });
+    same(P.parseEvent("notice,info,9999999,x"), { kind: "notice", level: "info", ms: 600000, text: "x" });
+    for (const bad of ["notice,info,3000", "notice,info,3000,", "notice,debug,3000,x", "notice,INFO,3000,x",
+                       "notice,info,,x", "notice,info,3e3,x", "notice,info,-5,x", "notice,info,1.5,x",
+                       "notice,info,99999999,x", "notice", "notice,info"])
+        assert.equal(P.parseEvent(bad), null, bad);
+    assert.equal(P.parseEvent("notice,info,3000," + "x".repeat(1100)), null, "over-long line");
+});
+
+test("view_event", () => {
+    same(P.parseEvent("view,-12.3,5.1,0.5000,1920,1080,0"),
+         { kind: "view", x: -12.3, y: 5.1, zoom: 0.5, w: 1920, h: 1080, rest: false });
+    same(P.parseEvent("view,0,0,1,0,0,1"), { kind: "view", x: 0, y: 0, zoom: 1, w: 0, h: 0, rest: true });
+    same(P.parseEvent("view,-10000000.0,10000000.0,0.0500,1,1,1"),
+         { kind: "view", x: -10000000, y: 10000000, zoom: 0.05, w: 1, h: 1, rest: true });
+    for (const bad of ["view,1,2,0.5,1920,1080", "view,1,2,0.5,1920,1080,0,0", "view,1,2,0.5,1920,1080,2",
+                       "view,1e3,2,0.5,1920,1080,0", "view,+1,2,0.5,1920,1080,0", "view,0x10,2,0.5,1920,1080,0",
+                       "view,1,2,-0.5,1920,1080,0", "view,1,2,0.5,-1,1080,0", "view,10000000.1,2,0.5,1,1,0",
+                       "view,1,2,0.5,1920.5,1080,0", "view,NaN,2,0.5,1,1,0", "view,1.,2,0.5,1,1,0",
+                       "view,.5,2,0.5,1,1,0", "view,,2,0.5,1,1,0"])
+        assert.equal(P.parseEvent(bad), null, bad);
+});
+
+test("scene_and_hud_events", () => {
+    same(P.parseEvent("scene,42"), { kind: "scene", serial: 42 });
+    same(P.parseEvent("scene,0"), { kind: "scene", serial: 0 });
+    same(P.parseEvent("hud,minimap"), { kind: "hud", what: "minimap" });
+    for (const bad of ["scene", "scene,", "scene,-1", "scene,1.5", "scene,x", "scene,1,2", "scene," + "9".repeat(21),
+                       "hud,", "hud,other", "hud,minimap,1", "hud,MINIMAP", "hud"])
+        assert.equal(P.parseEvent(bad), null, bad);
+});
+
+test("unknown_or_bad_input_is_null", () => {
+    for (const bad of [null, undefined, 42, {}, "", "nothing", "openwindow,abc", "toile>>ready,1", ",", ",,,"])
+        assert.equal(P.parseEvent(bad), null, String(bad));
+});
+
+test("parseLine_takes_only_toile_lines", () => {
+    same(P.parseLine("toile>>ready,1"), { kind: "ready", on: true });
+    same(P.parseLine("toile>>notice,info,3000,a,b"), { kind: "notice", level: "info", ms: 3000, text: "a,b" });
+    assert.equal(P.parseLine("workspace>>1"), null);
+    assert.equal(P.parseLine("toilex>>ready,1"), null);
+    assert.equal(P.parseLine("toile>ready,1"), null);
+    assert.equal(P.parseLine(""), null);
+    assert.equal(P.parseLine(null), null);
+});
+
+const HELLO = '{"proto":1,"active":true,"maximized":1,"overview":0,"place":3,"places":5,"monitor":"HDMI-A-2"}';
+
+test("parseHello_applies_state", () => {
+    const h = P.parseHello(HELLO + "\n");
+    same(h, { proto: 1, active: true, maximized: true, overview: false, place: 3, places: 5, monitor: "HDMI-A-2" });
+    // A HUD that restarts gets the whole state at once, without waiting for a change.
+    const s = P.applyHello(P.initialState(), h);
+    assert.equal(s.available, true);
+    assert.equal(s.active, true);
+    assert.equal(s.maximized, true);
+    assert.equal(s.overview, false);
+    assert.equal(s.currentPlace, 3);
+    assert.equal(s.placesMask, 5);
+    assert.equal(s.monitor, "HDMI-A-2");
+    // An empty monitor (no canvas view) is valid.
+    const off = P.parseHello('{"proto":1,"active":false,"maximized":0,"overview":0,"place":0,"places":0,"monitor":""}');
+    same(off, { proto: 1, active: false, maximized: false, overview: false, place: 0, places: 0, monitor: "" });
+});
+
+test("parseHello_rejects", () => {
+    const bad = [
+        null, "", "unknown request", "ok", "error: bad request", "nan", "[]", "1",
+        HELLO.replace('"proto":1', '"proto":2'),
+        HELLO.replace('"proto":1', '"proto":"1"'),
+        HELLO.replace('"active":true', '"active":1'),
+        HELLO.replace('"maximized":1', '"maximized":2'),
+        HELLO.replace('"maximized":1', '"maximized":true'),
+        HELLO.replace('"place":3', '"place":10'),
+        HELLO.replace('"place":3', '"place":1.5'),
+        HELLO.replace('"places":5', '"places":512'),
+        HELLO.replace('"monitor":"HDMI-A-2"', '"monitor":5'),
+        HELLO.replace('"monitor":"HDMI-A-2"', '"monitor":"' + "M".repeat(65) + '"'),
+        HELLO.replace('"monitor":"HDMI-A-2"', '"monitor":"a\\u0007b"'),
+        HELLO.replace(',"monitor":"HDMI-A-2"', ""),
+        HELLO + " ".repeat(600),
+    ];
+    for (const b of bad)
+        assert.equal(P.parseHello(b), null, String(b));
+});
+
+test("ready0_resets_service", () => {
+    let s = P.applyHello(P.initialState(), P.parseHello(HELLO));
+    s = P.applyEvent(s, P.parseEvent("view,1,2,0.5000,1920,1080,1"));
+    s = P.applyEvent(s, P.parseEvent("scene,7"));
+    assert.equal(s.available, true);
+    assert.equal(s.maximized, true);
+    s = P.applyEvent(s, P.parseEvent("ready,0"));
+    assert.equal(s.available, false);
+    assert.equal(s.maximized, false);
+    assert.equal(s.overview, false);
+    assert.equal(s.currentPlace, 0);
+    assert.equal(s.placesMask, 0);
+    assert.equal(s.monitor, "");
+    assert.equal(s.sceneSerial, 0);
+    same(s.view, plain(P.initialState().view));
+});
+
+test("applyEvent_reduces_each_kind", () => {
+    const s0 = P.initialState();
+    assert.equal(s0.available, false);
+    const s1 = P.applyEvent(s0, P.parseEvent("maximized,1"));
+    assert.equal(s1.maximized, true);
+    assert.equal(s0.maximized, false, "the reducer is pure");
+    assert.equal(P.applyEvent(s1, P.parseEvent("overview,1")).overview, true);
+    const sp = P.applyEvent(s0, P.parseEvent("place,4,9"));
+    assert.equal(sp.currentPlace, 4);
+    assert.equal(sp.placesMask, 9);
+    const sv = P.applyEvent(s0, P.parseEvent("view,-1.5,2,0.2500,800,600,0"));
+    same(sv.view, { x: -1.5, y: 2, zoom: 0.25, w: 800, h: 600 });
+    assert.equal(P.applyEvent(s0, P.parseEvent("scene,9")).sceneSerial, 9);
+    // ready,1 alone does not make toile available: the hello reply does.
+    assert.equal(P.applyEvent(s0, P.parseEvent("ready,1")).available, false);
+    // Notices and HUD commands carry no state.
+    same(P.applyEvent(s0, P.parseEvent("notice,info,3000,x")), plain(s0));
+    same(P.applyEvent(s0, P.parseEvent("hud,minimap")), plain(s0));
+    same(P.applyEvent(s0, null), plain(s0));
+});
+
+const SCENE = '{"serial":42,"view":{"x":-10.5,"y":20,"zoom":0.5,"w":1920,"h":1080},' +
+    '"target":{"x":1,"y":2,"zoom":1},"current":2,"places":[{"n":2,"x":3,"y":4,"zoom":0.75}],' +
+    '"windows":[{"x":1e+3,"y":-5,"w":800,"h":600,"f":1,"m":0}]}';
+
+test("parseScene_accepts_toile_reply", () => {
+    same(P.parseScene(SCENE + "\n"), {
+        serial: 42,
+        view: { x: -10.5, y: 20, zoom: 0.5, w: 1920, h: 1080 },
+        target: { x: 1, y: 2, zoom: 1 },
+        current: 2,
+        places: [{ n: 2, x: 3, y: 4, zoom: 0.75 }],
+        windows: [{ x: 1000, y: -5, w: 800, h: 600, f: true, m: false }],
+    });
+});
+
+test("parseScene_rejects", () => {
+    const padded = SCENE + " ".repeat(65537 - SCENE.length);
+    assert.equal(padded.length, 65537);
+    assert.equal(P.parseScene(padded), null, "65 537 characters");
+    assert.equal(P.parseScene('{"windows":"x"}'), null);
+    assert.equal(P.parseScene("nan"), null);
+    assert.equal(P.parseScene(null), null);
+    assert.equal(P.parseScene(""), null);
+    assert.equal(P.parseScene("error: canvas off"), null);
+    const bad = [
+        SCENE.replace('"serial":42', '"serial":"42"'),
+        SCENE.replace('"x":-10.5', '"x":"a"'),
+        SCENE.replace('"x":-10.5', '"x":1e400'),
+        SCENE.replace('"current":2', '"current":10'),
+        SCENE.replace('"n":2', '"n":0'),
+        SCENE.replace('"f":1', '"f":2'),
+        SCENE.replace('"w":800', '"w":null'),
+        SCENE.replace(',"target":{"x":1,"y":2,"zoom":1}', ""),
+        SCENE.replace('"places":[', '"places":{'),
+    ];
+    for (const b of bad)
+        assert.equal(P.parseScene(b), null, b);
+    // 65 536 characters is still accepted.
+    assert.notEqual(P.parseScene(SCENE + " ".repeat(65536 - SCENE.length)), null);
+});
+
+test("parseScene_caps_lists", () => {
+    const win = '{"x":0,"y":0,"w":1,"h":1,"f":0,"m":0}';
+    const many = SCENE.replace(/"windows":\[.*\]/, '"windows":[' + Array(257).fill(win).join(",") + "]");
+    assert.equal(P.parseScene(many), null, "more than 256 windows");
+    const ok = SCENE.replace(/"windows":\[.*\]/, '"windows":[' + Array(256).fill(win).join(",") + "]");
+    assert.equal(P.parseScene(ok).windows.length, 256);
+});
+
+test("escapeMarkup", () => {
+    assert.equal(P.escapeMarkup("<b>&"), "&lt;b&gt;&amp;");
+    assert.equal(P.escapeMarkup("&amp;"), "&amp;amp;");
+    assert.equal(P.escapeMarkup('<img src="x">'), '&lt;img src="x"&gt;');
+    assert.equal(P.escapeMarkup("Aucun lieu"), "Aucun lieu");
+    assert.equal(P.escapeMarkup(null), "");
+});
+
+test("isCoord", () => {
+    for (const ok of [0, -0, 1.5, -1e7, 1e7, 12345.678])
+        assert.equal(P.isCoord(ok), true, String(ok));
+    for (const bad of [NaN, Infinity, -Infinity, 1e7 + 1, -1e7 - 0.5, "1", null, undefined, true, [1]])
+        assert.equal(P.isCoord(bad), false, String(bad));
+});
+
+test("pushNotice_drops_the_oldest", () => {
+    let q = [];
+    for (let i = 1; i <= 4; i++)
+        q = P.pushNotice(q, { text: "n" + i, ms: 3000 });
+    assert.equal(q.length, 4);
+    const before = q;
+    q = P.pushNotice(q, { text: "n5", ms: 3000 });
+    same(q.map((x) => x.text), ["n2", "n3", "n4", "n5"]);
+    assert.equal(before.length, 4, "the input queue is not changed");
+    same(P.pushNotice(["a", "b", "c"], "d", 2), ["c", "d"]);
+    same(P.pushNotice(null, "a"), ["a"]);
+});
+
+test("appliesToScreen", () => {
+    assert.equal(P.appliesToScreen("HDMI-A-2", "HDMI-A-2"), true);
+    assert.equal(P.appliesToScreen("DP-1", "HDMI-A-2"), false);
+    assert.equal(P.appliesToScreen("x", ""), false);
+    assert.equal(P.appliesToScreen("", ""), false);
+    assert.equal(P.appliesToScreen("", "x"), false);
+    assert.equal(P.appliesToScreen(null, "x"), false);
+    assert.equal(P.appliesToScreen(undefined, undefined), false);
+});
+
+test("noticeMs_bounds_the_capsule", () => {
+    assert.equal(P.noticeMs(3000), 3000);
+    assert.equal(P.noticeMs(1000), 1500);
+    assert.equal(P.noticeMs(600000), 8000);
+    assert.equal(P.noticeMs(NaN), 3000);
+    assert.equal(P.noticeMs("x"), 3000);
+    assert.equal(P.noticeMs(2500.6), 2501);
+});
+
+test("commands_are_fixed_words_and_strict_decimals", () => {
+    assert.equal(P.cmdHello(), "toile hello 1");
+    assert.equal(P.cmdWatch(true), "toile watch 1");
+    assert.equal(P.cmdWatch(false), "toile watch 0");
+    assert.equal(P.cmdScene(), "toile scene");
+    assert.equal(P.cmdCenter(10, -20.25, true), "toile center 10.000 -20.250 1");
+    assert.equal(P.cmdCenter(-0, 1e-9, false), "toile center 0.000 0.000 0");
+    assert.equal(P.cmdCenter(-0.0001, 0, false), "toile center 0.000 0.000 0");
+    assert.equal(P.cmdCenter(1e-7, -1e7, false), "toile center 0.000 -10000000.000 0");
+    assert.equal(P.cmdZoom(1.25, 3, 4), "toile zoom 1.2500 3.000 4.000");
+    assert.equal(P.cmdZoom(0.25, 0, 0), "toile zoom 0.2500 0.000 0.000");
+    assert.equal(P.cmdZoom(4, 0, 0), "toile zoom 4.0000 0.000 0.000");
+    assert.equal(P.cmdGoto(1), "toile goto 1");
+    assert.equal(P.cmdGoto(9), "toile goto 9");
+    assert.equal(P.cmdPlace(2, 100.5, -3), "toile place 2 100.500 -3.000");
+    // Refused before anything is sent.
+    for (const bad of [P.cmdCenter(NaN, 0, true), P.cmdCenter(0, Infinity, true), P.cmdCenter(1e7 + 1, 0, true),
+                       P.cmdCenter("1", 0, true), P.cmdCenter(0, 0, "yes"),
+                       P.cmdZoom(0.2, 0, 0), P.cmdZoom(4.01, 0, 0), P.cmdZoom(NaN, 0, 0), P.cmdZoom(1, NaN, 0),
+                       P.cmdGoto(0), P.cmdGoto(10), P.cmdGoto(1.5), P.cmdGoto("1"), P.cmdGoto(NaN),
+                       P.cmdPlace(0, 0, 0), P.cmdPlace(1, NaN, 0), P.cmdPlace(1, 0, -1e8)])
+        assert.equal(bad, null);
+    // Every command is printable ASCII, single-spaced, within toile's 128 bytes, with no '+', 'e', 'x' or ','.
+    for (const c of [P.cmdCenter(-1e7, -1e7, true), P.cmdPlace(9, -9999999.9996, 1e7), P.cmdZoom(0.25, -1e7, -1e7)]) {
+        assert.ok(c.length <= 128, c);
+        assert.match(c, /^toile [a-z]+( -?[0-9]+(\.[0-9]+)?)+$/, c);
+    }
+});
+
+test("isBetaShell", () => {
+    assert.equal(P.isBetaShell("/home/r/.config/quickshell", "/home/r"), false);
+    assert.equal(P.isBetaShell("/home/r/.config/quickshell/", "/home/r/"), false);
+    assert.equal(P.isBetaShell("/home/r/Projets/minflair-beta/config/quickshell", "/home/r"), true);
+    assert.equal(P.isBetaShell("/home/r/.config/quickshell", ""), false, "no HOME: say nothing");
+    assert.equal(P.isBetaShell("", "/home/r"), false);
+});

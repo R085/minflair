@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Notifications
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import qs.Core
@@ -9,12 +10,14 @@ import qs.Core.Windows
 import qs.Modules.Bar
 import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Bar.Styles.Gaming
+import "Core/Utils/toile_proto.js" as ToileProto
 
 ShellRoot {
     id: root
 
     readonly property bool isGaming: DisplayProfileService.gameModeActive
     readonly property bool isConvex: SettingsService.barStyle === "convex"
+    readonly property int gamingBarHeight: Constants.gamingBarHeight
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSource, Pipewire.defaultAudioSink]
@@ -61,6 +64,21 @@ ShellRoot {
         id: globalNotificationService
     }
 
+    // toile's notices: info -> one line in the capsule (ToileService queues them while the OSD is
+    // busy); warn / error -> a notification card, its body escaped (the card may render markup).
+    Connections {
+        function onNotice(level, text, ms) {
+            if (level === "info") {
+                OsdService.displayNotice(text, ms);
+                return ;
+            }
+            let urgency = (level === "error") ? NotificationUrgency.Critical : NotificationUrgency.Normal;
+            globalNotificationService.notify("Toile", ToileProto.escapeMarkup(text), "warning", "Toile", urgency);
+        }
+
+        target: ToileService
+    }
+
     PanelWindow {
         id: barSurface
 
@@ -92,10 +110,10 @@ ShellRoot {
         id: gamingBarSurface
 
         WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.exclusiveZone: root.isGaming ? Constants.gamingBarHeight : 0
+        WlrLayershell.exclusiveZone: root.isGaming ? root.gamingBarHeight : 0
         color: root.isGaming ? Theme.bg : "transparent"
         focusable: false
-        implicitHeight: Constants.gamingBarHeight
+        implicitHeight: root.gamingBarHeight
         visible: SettingsService.settingsLoaded
 
         anchors {
@@ -116,7 +134,7 @@ ShellRoot {
                 x: 0
                 y: 0
                 width: root.isGaming ? gamingBarSurface.width : 0
-                height: root.isGaming ? Constants.gamingBarHeight : 0
+                height: root.isGaming ? root.gamingBarHeight : 0
             }
 
         }
