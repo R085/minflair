@@ -18,8 +18,8 @@ import "minimap.js" as Mini
 // what now owns the screen), the corner is inert and nothing reaches the mask: fail closed.
 //
 // When it shows (Mini.nextMode):
-// - peek: the pointer rests 400 ms in the corner (8 x 8); it folds 400 ms after the pointer left the map and the corner, never
-//   during a drag on it;
+// - peek: the pointer rests 400 ms in the corner (8 x 8); it folds 400 ms after the pointer left the
+//   map and the corner, never during a drag on it;
 // - overview: shown while toile's overview is on (`overview,1`), folds at `overview,0` unless
 //   hovered (then a peek) or pinned;
 // - flash: a change of place to n > 0 shows a closed map for 1.2 s (then a peek if hovered);

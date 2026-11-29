@@ -252,6 +252,25 @@ Item {
             tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
         }
 
+        function test_zoom_anchor_follows_an_offset_zoomed_view_for_wheel_and_pinch() {
+            map.view = { x: 5000, y: -3000, zoom: 0.5, w: 1920, h: 1080 };
+            const want = Mini.viewCentre(map.view);
+            bench.zooms = [];
+            map._wheel({ pixelDelta: Qt.point(0, 0), angleDelta: Qt.point(0, 240), x: 1, y: 1, accepted: false });
+            tryVerify(() => bench.zooms.length >= 1, 200);
+            fuzzyCompare(bench.zooms[0].x, want.x, 1e-6);
+            fuzzyCompare(bench.zooms[0].y, want.y, 1e-6);
+            tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
+            wait(40);
+            bench.zooms = [];
+            map._pinch(1.5);
+            tryVerify(() => bench.zooms.length === 1, 200);
+            fuzzyCompare(bench.zooms[0].f, 1.5, 1e-9);
+            fuzzyCompare(bench.zooms[0].x, want.x, 1e-6);
+            fuzzyCompare(bench.zooms[0].y, want.y, 1e-6);
+            map.view = bench.view0;
+        }
+
         function test_two_finger_scroll_pans() {
             const s = map.shown.s;
             const ev = { pixelDelta: Qt.point(10, -4), angleDelta: Qt.point(0, 0), x: 100, y: 100, accepted: false };

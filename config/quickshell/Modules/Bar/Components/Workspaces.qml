@@ -58,11 +58,8 @@ Item {
     // On toile's canvas the dots are its places 1..9 (camera landmarks); fail closed without toile.
     readonly property string focusedName: focusedWs ? focusedWs.name : ""
     readonly property bool showPlaces: toile.available && focusedName === "canvas"
-    // One slot per place (1..9) plus the "here" slot, all kept alive: an absent one only has width 0
-    // and opacity 0, so a dot appears, leaves and changes colour by morphing, never by popping.
+    // The place dots (1..9, then "here"): PlaceDots keeps all slots alive and morphs them.
     readonly property var placePills: ToileProto.placeDots(toile.placesMask, toile.currentPlace)
-    readonly property var slotPills: showPlaces ? placePills : []
-    readonly property int slotCount: showPlaces ? placePills.length : SettingsService.numberOfWorkspaces
     readonly property int visibleWorkspaceCount: Math.min(SettingsService.numberOfWorkspaces, Math.max(Math.max(activeWsId, maxOccupiedWsId) + 1, 5))
 
     function handleWheel(wheel) {
@@ -78,9 +75,7 @@ Item {
     Layout.preferredHeight: customHeight
     Layout.preferredWidth: implicitWidth
     Layout.alignment: Qt.AlignVCenter
-    // On places, each slot carries its own spacing (so its width can morph to 0 without a pop): the
-    // row's outer half-spacings are taken back here.
-    implicitWidth: Math.round(Math.max(0, hLayout.implicitWidth - (root.showPlaces ? root.dotSpacing : 0)) + (root.bgColor === "transparent" ? 0 : (containerPadding * 2)))
+    implicitWidth: Math.round((root.showPlaces ? placeRow.implicitWidth : hLayout.implicitWidth) + (root.bgColor === "transparent" ? 0 : (containerPadding * 2)))
     width: implicitWidth
 
     Rectangle {
@@ -110,14 +105,34 @@ Item {
         }
     }
 
+    // On the canvas: the places' dots (PlaceDots morphs them).
+    PlaceDots {
+        id: placeRow
+
+        anchors.centerIn: parent
+        visible: root.showPlaces
+        dots: root.placePills
+        dotHeight: root.dotHeight
+        activeWidth: root.activePillWidth
+        gap: root.dotSpacing
+        accent: Theme.accent
+        fg: Theme.fg
+        flat: DisplayProfileService.gameModeActive
+        fastMs: Constants.animFast
+        normalMs: Constants.animNormal
+        onGotoRequested: (n) => root.toile.gotoPlace(n)
+        onWheelTurned: (wheel) => root.handleWheel(wheel)
+    }
+
     Row {
         id: hLayout
 
+        visible: !root.showPlaces
         anchors.centerIn: parent
-        spacing: root.showPlaces ? 0 : root.dotSpacing
+        spacing: root.dotSpacing
 
         Repeater {
-            model: root.slotCount
+            model: SettingsService.numberOfWorkspaces
 
             Item {
                 id: wsSlot
@@ -125,13 +140,11 @@ Item {
                 required property int index
 
                 readonly property int wsId: index + 1
-                readonly property var pill: root.slotPills[wsId - 1] || null
-                readonly property bool isVisibleSlot: pill !== null ? pill.shown : wsId <= root.visibleWorkspaceCount
-                readonly property bool clickable: pill === null || pill.saved
+                readonly property bool isVisibleSlot: wsId <= root.visibleWorkspaceCount
                 readonly property var workspace: Hyprland.workspaces.values.find((ws) => {
                     return ws.id === wsId;
                 })
-                readonly property bool isActive: pill !== null ? pill.current : root.activeWsId === wsId
+                readonly property bool isActive: root.activeWsId === wsId
                 readonly property bool hasActualWindows: {
                     if (workspace && workspace.toplevels && workspace.toplevels.values) {
                         if (workspace.toplevels.values.length > 0)
@@ -145,22 +158,20 @@ Item {
 
                     return false;
                 }
-                readonly property bool hasWindows: pill !== null ? pill.saved : hasActualWindows
-                readonly property bool isHovered: clickable && mouseAreaH.containsMouse
+                readonly property bool hasWindows: hasActualWindows
+                readonly property bool isHovered: mouseAreaH.containsMouse
 
                 visible: opacity > 0.001
                 opacity: isVisibleSlot ? 1 : 0
                 height: root.dotHeight
-                // A place slot: the dot plus its spacing, 0 when absent (the width morphs).
-                readonly property real dotWidth: isActive ? root.activePillWidth : root.dotHeight
-                width: pill === null ? dotWidth : (isVisibleSlot ? dotWidth + root.dotSpacing : 0)
+                width: isActive ? root.activePillWidth : root.dotHeight
 
                 Rectangle {
                     id: dotItem
 
                     anchors.centerIn: parent
                     height: root.dotHeight
-                    width: wsSlot.pill === null ? parent.width : parent.width * wsSlot.dotWidth / (wsSlot.dotWidth + root.dotSpacing)
+                    width: parent.width
                     radius: DisplayProfileService.gameModeActive ? 0 : height / 2
                     color: {
                         if (wsSlot.isActive)
@@ -197,15 +208,9 @@ Item {
                     width: Math.max(parent.width, 14)
                     height: Math.max(parent.height, 18)
                     hoverEnabled: true
-                    cursorShape: wsSlot.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (wsSlot.pill !== null) {
-                            if (wsSlot.pill.saved)
-                                root.toile.gotoPlace(wsSlot.pill.n);
-
-                        } else {
-                            Hyprland.dispatch('hl.dsp.focus({workspace=' + wsSlot.wsId + '})');
-                        }
+                        Hyprland.dispatch('hl.dsp.focus({workspace=' + wsSlot.wsId + '})');
                     }
                     onWheel: (wheel) => {
                         return root.handleWheel(wheel);

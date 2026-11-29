@@ -26,6 +26,9 @@ import "minimap.js" as Mini
 // - wheel (angleDelta): zoomRequested(1.1^notches, the view's centre); two-finger scroll (pixelDelta): the
 //   view moves by -delta, converted into canvas units, as in any scroll view; same 33 ms bound;
 // - pinch (PinchHandler, spike S2): zoomRequested(scale, the view's centre), same bound;
+// - the zoom anchor is the last `view` event's centre (at most one frame old); toile zooms the
+//   camera as shown, so a zoom right after a glide or during a pan shifts the centre by a
+//   fraction of that lag. A zoom-about-the-centre verb on toile's side would remove it;
 // - pin: a click is gotoRequested(n); a drag sends nothing until the release, then
 //   placeMoveRequested(n, drop point); a right click during the drag, or a release off the map,
 //   cancels it.
