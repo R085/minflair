@@ -387,6 +387,25 @@ function placesPills(mask, current) {
     return out;
 }
 
+// The bar's place dots: one per saved place in the order of their numbers, then a "here" dot
+// (n 0) when the view is on no saved place. `shown` says which dots are present; the absent ones
+// stay in the list (all PLACE_COUNT + 1 slots, so their delegates live on and can morph out).
+// `current` marks the accented dot: the saved current place, else "here". A malformed mask or
+// current gives no place and the "here" dot (fail closed).
+function placeDots(mask, current) {
+    var pills = placesPills(mask, current);
+    var onPlace = false;
+    var out = [];
+    for (var i = 0; i < pills.length; i++) {
+        var q = pills[i];
+        var cur = q.saved && q.current;
+        onPlace = onPlace || cur;
+        out.push({ n: q.n, here: false, saved: q.saved, shown: q.saved, current: cur });
+    }
+    out.push({ n: 0, here: true, saved: false, shown: !onPlace, current: !onPlace });
+    return out;
+}
+
 function cmdGoto(n) {
     return _place(n) ? "toile goto " + n : null;
 }

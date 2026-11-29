@@ -58,7 +58,9 @@ Item {
     // On toile's canvas the dots are its places 1..9 (camera landmarks); fail closed without toile.
     readonly property string focusedName: focusedWs ? focusedWs.name : ""
     readonly property bool showPlaces: toile.available && focusedName === "canvas"
-    readonly property var placePills: ToileProto.placesPills(toile.placesMask, toile.currentPlace)
+    // One slot per place (1..9) plus the "here" slot, all kept alive: an absent one only has width 0
+    // and opacity 0, so a dot appears, leaves and changes colour by morphing, never by popping.
+    readonly property var placePills: ToileProto.placeDots(toile.placesMask, toile.currentPlace)
     readonly property var slotPills: showPlaces ? placePills : []
     readonly property int slotCount: showPlaces ? placePills.length : SettingsService.numberOfWorkspaces
     readonly property int visibleWorkspaceCount: Math.min(SettingsService.numberOfWorkspaces, Math.max(Math.max(activeWsId, maxOccupiedWsId) + 1, 5))
@@ -76,7 +78,9 @@ Item {
     Layout.preferredHeight: customHeight
     Layout.preferredWidth: implicitWidth
     Layout.alignment: Qt.AlignVCenter
-    implicitWidth: Math.round(hLayout.implicitWidth + (root.bgColor === "transparent" ? 0 : (containerPadding * 2)))
+    // On places, each slot carries its own spacing (so its width can morph to 0 without a pop): the
+    // row's outer half-spacings are taken back here.
+    implicitWidth: Math.round(Math.max(0, hLayout.implicitWidth - (root.showPlaces ? root.dotSpacing : 0)) + (root.bgColor === "transparent" ? 0 : (containerPadding * 2)))
     width: implicitWidth
 
     Rectangle {
@@ -110,7 +114,7 @@ Item {
         id: hLayout
 
         anchors.centerIn: parent
-        spacing: root.dotSpacing
+        spacing: root.showPlaces ? 0 : root.dotSpacing
 
         Repeater {
             model: root.slotCount
@@ -120,9 +124,9 @@ Item {
 
                 required property int index
 
-                                readonly property int wsId: index + 1
+                readonly property int wsId: index + 1
                 readonly property var pill: root.slotPills[wsId - 1] || null
-                readonly property bool isVisibleSlot: pill !== null || wsId <= root.visibleWorkspaceCount
+                readonly property bool isVisibleSlot: pill !== null ? pill.shown : wsId <= root.visibleWorkspaceCount
                 readonly property bool clickable: pill === null || pill.saved
                 readonly property var workspace: Hyprland.workspaces.values.find((ws) => {
                     return ws.id === wsId;
@@ -147,14 +151,16 @@ Item {
                 visible: opacity > 0.001
                 opacity: isVisibleSlot ? 1 : 0
                 height: root.dotHeight
-                width: isActive ? root.activePillWidth : root.dotHeight
+                // A place slot: the dot plus its spacing, 0 when absent (the width morphs).
+                readonly property real dotWidth: isActive ? root.activePillWidth : root.dotHeight
+                width: pill === null ? dotWidth : (isVisibleSlot ? dotWidth + root.dotSpacing : 0)
 
                 Rectangle {
                     id: dotItem
 
                     anchors.centerIn: parent
                     height: root.dotHeight
-                    width: parent.width
+                    width: wsSlot.pill === null ? parent.width : parent.width * wsSlot.dotWidth / (wsSlot.dotWidth + root.dotSpacing)
                     radius: DisplayProfileService.gameModeActive ? 0 : height / 2
                     color: {
                         if (wsSlot.isActive)

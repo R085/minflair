@@ -433,3 +433,37 @@ test("placesPills_invalid_current_keeps_mask", () => {
         assert.equal(q.some((x) => x.current), false, String(c));
     }
 });
+
+test("placeDots_saved_places_then_here", () => {
+    const d = plain(P.placeDots(5, 3));
+    assert.equal(d.length, 10);
+    assert.deepStrictEqual(d.filter((x) => x.shown).map((x) => x.n), [1, 3]);
+    assert.deepStrictEqual(d.filter((x) => x.current).map((x) => x.n), [3]);
+    assert.equal(d[9].here, true);
+    assert.equal(d[9].shown, false, "on a place: no 'here' dot");
+    assert.equal(d[1].shown, false, "an unsaved place keeps its slot, hidden");
+});
+
+test("placeDots_here_when_on_no_place", () => {
+    const d = plain(P.placeDots(5, 0));
+    assert.deepStrictEqual(d.filter((x) => x.shown).map((x) => x.n), [1, 3, 0]);
+    assert.deepStrictEqual(d.filter((x) => x.current).map((x) => x.n), [0]);
+    const none = plain(P.placeDots(0, 0));
+    assert.deepStrictEqual(none.filter((x) => x.shown).map((x) => x.n), [0], "no place: only 'here'");
+    assert.equal(none[9].current, true);
+});
+
+test("placeDots_follows_the_current_place_live", () => {
+    const seq = [[3, 1], [3, 0], [3, 2], [7, 3]].map(([m, c]) => plain(P.placeDots(m, c)).filter((x) => x.current).map((x) => x.n));
+    assert.deepStrictEqual(seq, [[1], [0], [2], [3]]);
+});
+
+test("placeDots_fail_closed", () => {
+    for (const [m, c] of [[-1, 2], [NaN, 2], [1 << 20, 0], ["5", 1], [5, 99], [5, 2], [5, -1]]) {
+        const d = plain(P.placeDots(m, c));
+        assert.equal(d.length, 10);
+        assert.deepStrictEqual(d.filter((x) => x.current).map((x) => x.n), [0], String([m, c]));
+        assert.equal(d[9].shown, true);
+        assert.equal(d.filter((x) => x.current).length, 1);
+    }
+});
