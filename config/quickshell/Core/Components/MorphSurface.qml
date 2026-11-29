@@ -60,6 +60,8 @@ Item {
     }
 
     function _openRect(item) {
+        if (!item)
+            return Morph.copyRect(_seed());     // a source that failed to load: never throw
         return Morph.anchoredRect({ w: item.implicitWidth, h: item.implicitHeight, r: openRadius }, anchorCorner, _seed());
     }
 
@@ -97,7 +99,6 @@ Item {
         }
         if (key === tl.state.key)
             return;
-        const instant = _instant(key);
         // Snapshot before anything moves, and hold it while the slots and the timeline change, so
         // no binding ever sees a half-made state.
         const now = Morph.copyRect(currentRect);
@@ -134,13 +135,30 @@ Item {
             _slot(inSlot).sourceComponent = sources[key];
             _slot(inSlot).active = true;    // synchronous: implicit size known now
         }
+        // A source whose component fails to load leaves a null item: fold instead (as an unknown key).
+        if (inSlot >= 0 && !_slot(inSlot).item) {
+            console.warn("MorphSurface: the source of key", key, "did not load");
+            _unload(inSlot);
+            inSlot = -1;
+            key = "";
+        }
         tl.outSlot = outSlot;
         tl.inSlot = inSlot;
 
         // 2. The timeline, from `now` to the real open rect (the content is loaded).
+        let instant = _instant(key);
+        const from = Object.assign({}, tl.state, { seed: Morph.copyRect(_seed()), rect: now });
+        if (key === tl.state.key) {
+            // Only after a failed load, back on the key already in place: a fold under way starts
+            // again from here (no jump); at rest nothing moves.
+            if (tl.state.busy)
+                from.key = null;
+            else
+                instant = true;
+        }
         const openRect = inSlot >= 0 ? _openRect(_slot(inSlot).item) : null;
         tl.progress = instant ? 1 : 0;
-        tl.state = Morph.stepState(Object.assign({}, tl.state, { seed: Morph.copyRect(_seed()), rect: now }), key, !instant, openRect);
+        tl.state = Morph.stepState(from, key, !instant, openRect);
         if (instant) {
             _settle();
         } else {

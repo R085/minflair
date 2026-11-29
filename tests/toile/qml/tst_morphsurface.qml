@@ -45,6 +45,18 @@ Item {
         }
     }
 
+    // A component that fails to load: its required property is never set, so the Loader's item stays null.
+    Component {
+        id: brokenComponent
+
+        Item {
+            required property int needed
+
+            implicitWidth: needed
+            implicitHeight: needed
+        }
+    }
+
     MorphSurface {
         id: surface
 
@@ -54,7 +66,7 @@ Item {
         property bool tracking: false
 
         seed: scene.seedRect
-        sources: ({ a: componentA, b: contentB, c: componentC })
+        sources: ({ a: componentA, b: contentB, c: componentC, broken: brokenComponent })
         anchorCorner: Qt.BottomRightCorner
         openRadius: 24
         openDuration: 300
@@ -315,6 +327,56 @@ Item {
             compare(s.maskRect, null);
             verify(s.frames > 5, "frames seen: " + s.frames);
             compare(s.outside, 0, "frames outside the mask");
+        }
+
+        function test_failed_load_from_open_folds() {
+            // Carry-over: a source whose component fails to load must not throw (null item).
+            surface.contentKey = "a";
+            tryCompare(surface, "busy", false, 2000);
+            ignoreWarning(/Required property needed was not initialized/);
+            ignoreWarning(/the source of key broken did not load/);
+            surface.contentKey = "broken";
+            verify(surface.busy, "folds by a morph");
+            tryCompare(surface, "busy", false, 2000);
+            compare(surface.settledKey, "");
+            compare(surface.maskRect, null);
+            compare(scene.activeLoaders(surface), 0);
+            verify(scene.sameRect(surface.currentRect, scene.seedRect));
+        }
+
+        function test_failed_load_from_folded_stays_at_rest() {
+            ignoreWarning(/Required property needed was not initialized/);
+            ignoreWarning(/the source of key broken did not load/);
+            surface.contentKey = "broken";
+            compare(surface.busy, false, "nothing moves");
+            compare(surface.settledKey, "");
+            compare(surface.maskRect, null);
+            compare(scene.activeLoaders(surface), 0);
+            surface.contentKey = "a";
+            verify(surface.busy, "a later key still opens");
+            tryCompare(surface, "busy", false, 2000);
+            verify(scene.sameRect(surface.currentRect, scene.openA));
+        }
+
+        function test_failed_load_mid_fold_never_jumps() {
+            surface.closeDuration = 60000;
+            surface.contentKey = "a";
+            tryCompare(surface, "busy", false, 2000);
+            surface.contentKey = "";
+            wait(200);
+            surface.maxJump = 0;
+            surface.lastRect = null;
+            surface.frames = 0;
+            surface.tracking = true;
+            ignoreWarning(/Required property needed was not initialized/);
+            ignoreWarning(/the source of key broken did not load/);
+            surface.contentKey = "broken";
+            verify(surface.busy, "the fold goes on");
+            wait(300);
+            surface.tracking = false;
+            verify(surface.frames > 3, "frames observed: " + surface.frames);
+            verify(surface.maxJump <= 1, "largest step " + surface.maxJump);
+            compare(scene.activeLoaders(surface), 1, "only the outgoing content");
         }
 
         function test_unknown_key_folds() {

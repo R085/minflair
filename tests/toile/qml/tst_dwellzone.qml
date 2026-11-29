@@ -162,6 +162,19 @@ Item {
             compare(under.clicks, before + 1);
         }
 
+        function test_what_lies_under_keeps_its_hover() {
+            // Qt 6: an item holding a HoverHandler takes the hover from the items under it; the
+            // zone's handler lives on its parent so that the bar under it still lights up.
+            under.hoverEnabled = true;
+            enter();
+            verify(under.containsMouse, "the item under the zone is hovered too");
+            spy.wait(1000);
+            compare(spy.count, 1);
+            leave();
+            verify(!under.containsMouse);
+            under.hoverEnabled = false;
+        }
+
         function test_disabled_fires_nothing() {
             zone.enabled = false;
             mouseMove(scene, 200, 125);
