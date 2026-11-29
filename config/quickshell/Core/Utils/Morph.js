@@ -1,7 +1,7 @@
 .pragma library
-// The pure half of MorphSurface: interpolation, the three overlapping phases of a morph, and its
-// timeline as a small reducer, with no Qt and no QML type, so that node can test it
-// (tests/toile/morph.test.mjs).
+// The pure half of MorphSurface and EdgeMorph: interpolation, the three overlapping phases of a
+// morph, its timeline as a small reducer, and where a panel born from the frame's edge starts, with
+// no Qt and no QML type, so that node can test it (tests/toile/morph.test.mjs).
 //
 // A rectangle is {x, y, w, h, r} (r: corner radius). A corner is a Qt.Corner value: 0 top left,
 // 1 top right, 2 bottom left, 3 bottom right (bit 0: right, bit 1: bottom).
@@ -156,4 +156,76 @@ function settle(state, to) {
     var target = copyRect(to || state.to);
     return { seed: state.seed, key: state.key, settledKey: state.key, busy: false, opening: state.opening,
              progress: 1, from: target, to: target, rect: copyRect(target) };
+}
+
+// ---- Edge morphs: a panel born from the frame's edge (EdgeMorph). An edge is a Qt.Edge value:
+// 1 top, 2 left, 4 right, 8 bottom.
+
+var TOP_EDGE = 1;
+var LEFT_EDGE = 2;
+var RIGHT_EDGE = 4;
+var BOTTOM_EDGE = 8;
+
+// The edge of `bounds` (the frame) nearest to `rect`: the smallest gap between a side of the rect
+// and the same side of the bounds. On a tie (a panel that spans the screen touches three sides),
+// the edge along which the rect is the most centred, then bottom, top, left, right.
+function nearestEdge(rect, bounds) {
+    if (!rect || !bounds)
+        return BOTTOM_EDGE;
+    var cx = rect.x + rect.w / 2 - (bounds.x + bounds.w / 2);
+    var cy = rect.y + rect.h / 2 - (bounds.y + bounds.h / 2);
+    var spanX = bounds.w > 0 ? Math.abs(cx) / bounds.w : 0;
+    var spanY = bounds.h > 0 ? Math.abs(cy) / bounds.h : 0;
+    var candidates = [
+        { edge: BOTTOM_EDGE, gap: bounds.y + bounds.h - (rect.y + rect.h), off: spanX },
+        { edge: TOP_EDGE, gap: rect.y - bounds.y, off: spanX },
+        { edge: LEFT_EDGE, gap: rect.x - bounds.x, off: spanY },
+        { edge: RIGHT_EDGE, gap: bounds.x + bounds.w - (rect.x + rect.w), off: spanY }
+    ];
+    var best = candidates[0];
+    for (var i = 1; i < candidates.length; i++) {
+        var c = candidates[i];
+        if (c.gap < best.gap - 0.5 || (Math.abs(c.gap - best.gap) <= 0.5 && c.off < best.off - 1e-9))
+            best = c;
+    }
+    return best.edge;
+}
+
+function isHorizontalEdge(edge) {
+    return edge === TOP_EDGE || edge === BOTTOM_EDGE;
+}
+
+// The point of `rect` that an edge morph keeps fixed, in the rect's coordinates: on its side that
+// faces `edge`, at fraction `along` of that side (0 its left / top end, 1 its right / bottom end).
+function edgeAnchor(rect, edge, along) {
+    var a = clamp01(along);
+    if (isHorizontalEdge(edge))
+        return { x: rect.w * a, y: edge === BOTTOM_EDGE ? rect.h : 0 };
+    return { x: edge === RIGHT_EDGE ? rect.w : 0, y: rect.h * a };
+}
+
+// Where a panel whose open geometry is `open` is born from and folds into: a sliver of the frame
+// on the side of `open` that faces `edge`, `depth` across (the frame's band that the panel's
+// shape starts from) and `length` along, centred on the anchor point at fraction `along` of that
+// side and kept inside it. Both sizes are bounded by the open rect; the radius is `r`.
+function edgeSeed(open, edge, depth, length, along, r) {
+    var horizontal = isHorizontalEdge(edge);
+    var side = horizontal ? open.w : open.h;
+    var across = horizontal ? open.h : open.w;
+    var len = Math.max(0, Math.min(length, side));
+    var dep = Math.max(0, Math.min(depth, across));
+    var start = side * clamp01(along) - len / 2;
+    start = Math.max(0, Math.min(side - len, start));
+    if (horizontal)
+        return rect(open.x + start, edge === BOTTOM_EDGE ? open.y + open.h - dep : open.y, len, dep, r);
+    return rect(edge === RIGHT_EDGE ? open.x + open.w - dep : open.x, open.y + start, dep, len, r);
+}
+
+// The look of a single content during an edge morph's timeline: at rest, shown when open and
+// gone when folded; opening, it grows in over the last 60 %; folding, it fades out over the first
+// 30 %, each from the look it had when the target changed (`start`).
+function edgeLook(state, p, start) {
+    if (!state.busy)
+        return state.key === "" ? { opacity: 0, scale: IN_SCALE } : { opacity: 1, scale: 1 };
+    return state.opening ? incomingFrom(p, start) : outgoingFrom(p, start);
 }

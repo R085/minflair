@@ -210,3 +210,105 @@ test("maskOf_covers_every_frame", () => {
     // The corner seed inside the open rect: exactly the final rect.
     same(M.maskOf(M.stepState(M.initialState(seed), "minimap", true, open)), open);
 });
+
+// ---- Edge morphs (EdgeMorph): which edge, where the seed is, the content's look.
+
+// Qt.Edge values, as QML passes them.
+const TOP = 1, LEFT = 2, RIGHT = 4, BOTTOM = 8;
+const screen = { x: 0, y: 0, w: 1920, h: 1080 };
+
+test("nearestEdge_picks_the_side_the_panel_touches", () => {
+    // A right sidebar, vertically centred: flush with the right side.
+    assert.equal(M.nearestEdge({ x: 1420, y: 240, w: 500, h: 600 }, screen), RIGHT);
+    assert.equal(M.nearestEdge({ x: 0, y: 200, w: 420, h: 680 }, screen), LEFT);
+    // The drawer, on the bottom band (8 px above the screen's bottom).
+    assert.equal(M.nearestEdge({ x: 610, y: 572, w: 700, h: 500 }, screen), BOTTOM);
+    // A tray menu at the top right, 80 px under the top: still the right side.
+    assert.equal(M.nearestEdge({ x: 1620, y: 80, w: 300, h: 340 }, screen), RIGHT);
+    // A panel hanging from the top band.
+    assert.equal(M.nearestEdge({ x: 800, y: 40, w: 320, h: 400 }, screen), TOP);
+    // Bounds that do not start at 0.
+    assert.equal(M.nearestEdge({ x: 2100, y: 300, w: 200, h: 200 }, { x: 1920, y: 0, w: 2560, h: 1440 }), LEFT);
+});
+
+test("nearestEdge_ties_go_to_the_edge_the_panel_is_centred_on", () => {
+    // Full width on the bottom: bottom, left and right all touch; it is centred along the bottom.
+    assert.equal(M.nearestEdge({ x: 8, y: 572, w: 1904, h: 500 }, { x: 0, y: 0, w: 1920, h: 1080 }), BOTTOM);
+    // Full height on the right: top, bottom and right touch; it is centred along the right.
+    assert.equal(M.nearestEdge({ x: 1420, y: 0, w: 500, h: 1080 }, screen), RIGHT);
+    // Full height on the left.
+    assert.equal(M.nearestEdge({ x: 0, y: 0, w: 500, h: 1080 }, screen), LEFT);
+    // Half a pixel is a tie (rounded geometry).
+    assert.equal(M.nearestEdge({ x: 0.4, y: 0, w: 500, h: 1080 }, screen), LEFT);
+    // Everything equal (the whole screen): the fixed order, bottom first.
+    assert.equal(M.nearestEdge(screen, screen), BOTTOM);
+    assert.equal(M.nearestEdge(null, screen), BOTTOM, "nothing known: never throws");
+});
+
+test("edgeSeed_lies_on_the_facing_side", () => {
+    const right = { x: 1420, y: 240, w: 500, h: 600, r: 32 };
+    // Right side, centred, 8 px deep (the band), 64 long.
+    same(M.edgeSeed(right, RIGHT, 8, 64, 0.5, 0), { x: 1912, y: 508, w: 8, h: 64, r: 0 });
+    // Anchored at the top end (a tray menu under the bar): the seed starts at the top.
+    same(M.edgeSeed(right, RIGHT, 8, 64, 0, 0), { x: 1912, y: 240, w: 8, h: 64, r: 0 });
+    same(M.edgeSeed(right, RIGHT, 8, 64, 1, 0), { x: 1912, y: 776, w: 8, h: 64, r: 0 });
+    const left = { x: 0, y: 200, w: 420, h: 680, r: 32 };
+    same(M.edgeSeed(left, LEFT, 8, 64, 0.5, 0), { x: 0, y: 508, w: 8, h: 64, r: 0 });
+    const drawer = { x: 610, y: 572, w: 700, h: 500, r: 32 };
+    // Bottom side, no depth (the drawer stands on the band): a flat sliver at its bottom.
+    same(M.edgeSeed(drawer, BOTTOM, 0, 64, 0.5, 32), { x: 928, y: 1072, w: 64, h: 0, r: 32 });
+    same(M.edgeSeed(drawer, TOP, 0, 64, 0.5, 0), { x: 928, y: 572, w: 64, h: 0, r: 0 });
+});
+
+test("edgeSeed_is_bounded_by_the_open_rect", () => {
+    const small = { x: 100, y: 100, w: 40, h: 20, r: 0 };
+    same(M.edgeSeed(small, BOTTOM, 50, 64, 0.5, 0), { x: 100, y: 100, w: 40, h: 20, r: 0 }, "longer and deeper than the rect");
+    same(M.edgeSeed(small, RIGHT, 8, 64, 0.5, 0), { x: 132, y: 100, w: 8, h: 20, r: 0 });
+    same(M.edgeSeed({ x: 0, y: 0, w: 0, h: 0, r: 0 }, RIGHT, 8, 64, 0.5, 0), { x: 0, y: 0, w: 0, h: 0, r: 0 }, "empty");
+    // `along` out of range is clamped.
+    same(M.edgeSeed({ x: 0, y: 0, w: 100, h: 400, r: 0 }, LEFT, 4, 40, 7, 0), { x: 0, y: 360, w: 4, h: 40, r: 0 });
+});
+
+test("edgeAnchor_is_the_fixed_point", () => {
+    const r = { x: 1420, y: 240, w: 500, h: 600 };
+    same(M.edgeAnchor(r, RIGHT, 0.5), { x: 500, y: 300 });
+    same(M.edgeAnchor(r, RIGHT, 0), { x: 500, y: 0 });
+    same(M.edgeAnchor(r, LEFT, 0.5), { x: 0, y: 300 });
+    same(M.edgeAnchor(r, BOTTOM, 0.5), { x: 250, y: 600 });
+    same(M.edgeAnchor(r, TOP, 1), { x: 500, y: 0 });
+    // The seed and the open rect share it: the morph grows about this point.
+    const open = { x: 1420, y: 240, w: 500, h: 600, r: 0 };
+    const seed = M.edgeSeed(open, RIGHT, 8, 64, 0.5, 0);
+    const a = M.edgeAnchor(open, RIGHT, 0.5);
+    const b = M.edgeAnchor(seed, RIGHT, 0.5);
+    near(open.x + a.x, seed.x + b.x, "anchor x");
+    near(open.y + a.y, seed.y + b.y, "anchor y");
+    for (let i = 0; i <= 10; i++) {
+        const m = M.mixRect(seed, open, i / 10);
+        const c = M.edgeAnchor(m, RIGHT, 0.5);
+        near(m.x + c.x, open.x + a.x, `frame ${i} keeps x`);
+        near(m.y + c.y, open.y + a.y, `frame ${i} keeps y`);
+    }
+});
+
+test("edgeLook_follows_the_timeline", () => {
+    const seedR = { x: 1912, y: 508, w: 8, h: 64, r: 0 };
+    const open = { x: 1420, y: 240, w: 500, h: 600, r: 0 };
+    const folded = M.initialState(seedR);
+    same(M.edgeLook(folded, 1, null), { opacity: 0, scale: M.IN_SCALE }, "folded at rest: gone");
+    let s = M.stepState(folded, "open", true, open);
+    const start = M.edgeLook(folded, 1, null);
+    same(M.edgeLook(s, 0, start), plain(M.incoming(0)), "opening: the incoming phase");
+    same(M.edgeLook(s, 0.7, start), plain(M.incoming(0.7)));
+    s = M.settle(s);
+    same(M.edgeLook(s, 1, null), { opacity: 1, scale: 1 }, "open at rest");
+    const c = M.stepState(s, "", true);
+    same(M.edgeLook(c, 0.15, { opacity: 1, scale: 1 }), plain(M.outgoing(0.15)), "folding: the outgoing phase");
+    // Reopened mid-fold: from the look it had, no flash.
+    const mid = M.edgeLook(c, 0.15, { opacity: 1, scale: 1 });
+    const r = M.stepState(Object.assign({}, c, { rect: M.rectAt(c, 0.15) }), "open", true, open);
+    near(M.edgeLook(r, 0, mid).opacity, mid.opacity, "same opacity at the turn");
+    near(M.edgeLook(r, 0, mid).scale, mid.scale, "same scale at the turn");
+    // Animations off: the final look at once.
+    same(M.edgeLook(M.stepState(folded, "open", false, open), 0, start), { opacity: 1, scale: 1 });
+});
