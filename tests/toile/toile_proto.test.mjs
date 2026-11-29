@@ -419,7 +419,7 @@ test("placesPills", () => {
     assert.equal(p[1].saved, false);
     assert.equal(plain(P.placesPills(511, 9))[8].saved, true);
     // Malformed input fails closed: nothing saved, nothing current.
-    for (const [m, c] of [[-1, 0], [512, 1], [1.5, 1], ["5", "3"], [NaN, 10], [null, undefined]]) {
+    for (const [m, c] of [[-1, 10], [512, 0], [1.5, 0], ["5", "3"], [NaN, 10], [null, undefined]]) {
         const q = plain(P.placesPills(m, c));
         assert.equal(q.length, 9);
         assert.equal(q.some((x) => x.saved || x.current), false, String([m, c]));
