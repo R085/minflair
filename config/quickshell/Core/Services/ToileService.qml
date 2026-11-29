@@ -61,6 +61,8 @@ Item {
     signal notice(string level, string text, int ms)
     signal hudCommand(string what)
     signal viewRest()
+    // A `view` event of a camera in motion (not a hello replay, not the rest).
+    signal viewMoved()
 
     function hello() {
         helloRetryTimer.stop();
@@ -274,6 +276,8 @@ Item {
             break;
         case "view":
             toileService._renewWatch();
+            if (!ev.rest)
+                toileService.viewMoved();
             if (ev.rest) {
                 toileService.viewRest();
                 if (toileService._watchers > 0)

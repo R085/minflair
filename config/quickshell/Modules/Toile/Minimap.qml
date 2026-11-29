@@ -150,7 +150,9 @@ Item {
 
     function _glideTo(c) {
         root._flush();
-        root._glideTarget = Mini.cameraAt(c, root.view.zoom, root.view.w, root.view.h);
+        // toile keeps its target's zoom (cameraTarget), not the zoom of a glide's current frame.
+        const z = Mini.targetZoom(root.view.zoom, root.moving, root._sceneWhileMoving && root.scene ? root.scene.target : null, root._glideTarget);
+        root._glideTarget = Mini.cameraAt(c, z, root.view.w, root.view.h);
         root.centerRequested(c.x, c.y, true);
     }
 
@@ -214,9 +216,10 @@ Item {
         root.gotoRequested(n);
     }
 
-    function _dropPin(n, x, y) {
-        if (!Mini.inside({ x: 0, y: 0, w: root.width, h: root.height }, { x: x, y: y }))
-            return;     // dropped off the map: cancelled
+    // (x, y): the pin's centre, where the place goes; pointer: where the button came up.
+    function _dropPin(n, x, y, pointer) {
+        if (!Mini.inside({ x: 0, y: 0, w: root.width, h: root.height }, pointer))
+            return;     // released off the map: cancelled
         const c = root._canvasAt(x, y);
         root._pinOverride = { n: n, x: c.x, y: c.y };
         root._pinAwaitScene = false;
@@ -519,13 +522,14 @@ Item {
                     const wasDrag = pinArea.moved && !pinArea.cancelled;
                     const wasCancelled = pinArea.cancelled;
                     const p = pinArea.mapToItem(root, mouse.x - pinArea.start.x + Mini.PIN_SIZE / 2, mouse.y - pinArea.start.y + Mini.PIN_SIZE / 2);
+                    const pointer = pinArea.mapToItem(root, mouse.x, mouse.y);
                     pinArea.moved = false;
                     pinArea.cancelled = false;
                     root._pinDrag = 0;
                     if (wasCancelled)
                         return;
                     if (wasDrag)
-                        root._dropPin(pin.n, p.x, p.y);
+                        root._dropPin(pin.n, p.x, p.y, { x: pointer.x, y: pointer.y });
                     else
                         root._gotoPlace(pin.n);
                 }

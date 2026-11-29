@@ -248,3 +248,21 @@ test("modes_peek_pin_overview_flash", () => {
     assert.equal(M.nextMode("pinned", "block", out), "pinned");
     assert.equal(M.nextMode("closed", "nonsense", out), "closed");
 });
+
+test("denied_map_folds_at_once_and_drops_its_mask", () => {
+    assert.equal(M.morphAnimates(1, true), true);
+    assert.equal(M.morphAnimates(1, false), false, "denied: no morph");
+    assert.equal(M.morphAnimates(0, true), false, "animations off");
+    assert.equal(M.morphAnimates(NaN, true), false);
+    const open = { x: 1624, y: 892, w: 288, h: 180 };
+    same(M.liveRegion(open, true), { x: 1624, y: 892, w: 288, h: 180 });
+    assert.equal(M.liveRegion(open, false), null, "denied: no region, at once");
+    assert.equal(M.liveRegion(null, true), null);
+});
+
+test("targetZoom_is_toile_target_not_the_glide_frame", () => {
+    assert.equal(M.targetZoom(0.7, false, { zoom: 0.5 }, { zoom: 0.25 }), 0.7, "at rest: the view's");
+    assert.equal(M.targetZoom(0.7, true, { zoom: 0.5 }, { zoom: 0.25 }), 0.5, "a scene read while moving");
+    assert.equal(M.targetZoom(0.7, true, null, { zoom: 0.25 }), 0.25, "our own glide");
+    assert.equal(M.targetZoom(0.7, true, { zoom: 0 }, null), 0.7, "nothing better known");
+});

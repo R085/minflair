@@ -14,8 +14,8 @@ import "minimap.js" as Mini
 // this item (DwellZone's rule: a full-size parent with nothing hoverable beneath it).
 //
 // Shows only while `allowed`: toile's canvas is on this screen (ToileService.available and
-// appliesToScreen), convex mode, no fullscreen window. Otherwise it folds, the corner is inert
-// and nothing reaches the mask: fail closed.
+// appliesToScreen), convex mode, no fullscreen window. Otherwise it folds AT ONCE (no morph over
+// what now owns the screen), the corner is inert and nothing reaches the mask: fail closed.
 //
 // When it shows (Mini.nextMode):
 // - peek: the pointer rests 400 ms in the corner (8 x 8, 2 x 2 when the frame is melted around an
@@ -40,21 +40,25 @@ import "minimap.js" as Mini
 //
 // Input mask (ConvexDesktop): `maskRegion` is the MorphSurface's mask (the union of where the
 // morph started and where it goes, so every frame lies inside it; nothing when folded) in whole
-// pixels rounded outwards, and `cornerRegion` the active corner while allowed. A click in the map
-// is the HUD's and never reaches the window under it; a click outside reaches the canvas.
+// pixels rounded outwards, while allowed only; `cornerRegion` the active corner while allowed. A
+// click in the map is the HUD's and never reaches the window under it; a click outside reaches
+// the canvas. `moving` follows toile's moving `view` events and its rest (ToileService.viewMoved
+// / viewRest), never a mere change of the property (a hello replay).
 Item {
     id: root
 
     // ---- inputs (ConvexPanels)
     property bool allowed: false
-    property bool frameMelted: false        // ConvexDesktop.toileOpen
+    property bool toileOpen: false          // ConvexDesktop.toileOpen: the frame is melted
     property real bezelProg: 1
     property int bezelSize: Constants.sizeXs
     property bool blocked: false            // a sidebar or drawer is open
 
     // ---- outputs
-    readonly property var maskRegion: Mini.maskRegion(surface.maskRect)
-    readonly property var cornerRegion: root.allowed ? Mini.cornerRect(root.width, root.height, root.frameMelted) : null
+    // Off at once when the map is denied (the fold is then instant too): the mask never outlives
+    // the visible map, leaving convex mode or under a fullscreen window.
+    readonly property var maskRegion: Mini.liveRegion(surface.maskRect, root.allowed)
+    readonly property var cornerRegion: root.allowed ? Mini.cornerRect(root.width, root.height, root.toileOpen) : null
     property string mode: "closed"
     readonly property var map: surface.currentItem
     readonly property bool hovered: zone.hovered || (root.map !== null && root.map.hovered === true)
@@ -113,10 +117,14 @@ Item {
 
     Connections {
         function onViewChanged() {
-            if (!root._watching)
-                return;
-            root._cam = ToileService.view;
-            root._moving = true;
+            if (root._watching)
+                root._cam = ToileService.view;
+        }
+
+        // Motion comes from `view` events only: a hello replay changes the view without a rest.
+        function onViewMoved() {
+            if (root._watching)
+                root._moving = true;
         }
 
         function onViewRest() {
@@ -173,7 +181,9 @@ Item {
         openRadius: Constants.size2Xl
         openDuration: Constants.animExpressive
         closeDuration: Constants.animNormal
-        animationsOn: Constants.durationFactor > 0
+        // Denied (convex mode left, a fullscreen window, toile gone): folded at once, no morph
+        // over what now owns the screen.
+        animationsOn: Mini.morphAnimates(Constants.durationFactor, root.allowed)
 
         // The frame thickening in its corner: the frame's colour, only the inner corner rounded
         // (the others lie against the bands). Nothing drawn when folded.
@@ -216,7 +226,7 @@ Item {
     DwellZone {
         id: zone
 
-        readonly property var corner: Mini.cornerRect(root.width, root.height, root.frameMelted)
+        readonly property var corner: Mini.cornerRect(root.width, root.height, root.toileOpen)
 
         z: 2
         x: zone.corner.x

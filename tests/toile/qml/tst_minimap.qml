@@ -65,6 +65,7 @@ Item {
             map.view = bench.view0;
             map.scene = bench.scene0;
             map.currentPlace = 2;
+            map._pinOverride = null;     // a drop of an earlier test, never confirmed by a scene
             bench.centers = [];
             bench.zooms = [];
             bench.gotos = [];
@@ -360,6 +361,45 @@ Item {
             compare(bench.moves.length, 0);
             compare(bench.gotos.length, 0);
             fuzzyCompare(p.x + 7, from.x, 0.01);
+        }
+
+        // Judged by the pointer: a release just off the map's edge cancels, even though the pin's
+        // centre (held 5 px left of the pointer) is still on the map.
+        function test_pin_release_judged_by_the_pointer() {
+            const p = findChild(map, "minimapPin2");
+            const from = map.mapFromItem(p, 12, 7);
+            mousePress(map, from.x, from.y);
+            mouseMove(map, from.x + 10, from.y, 5);
+            mouseMove(map, 290, from.y, 5);
+            verify(p.x + 7 > 283 && p.x + 7 < 287, "pin centre still on the map: " + (p.x + 7));
+            mouseRelease(map, 290, from.y);
+            compare(bench.moves.length, 0);
+            compare(bench.gotos.length, 0);
+            // And just inside, it moves.
+            const p2 = findChild(map, "minimapPin2");
+            const from2 = map.mapFromItem(p2, 12, 7);
+            mousePress(map, from2.x, from2.y);
+            mouseMove(map, from2.x + 10, from2.y, 5);
+            mouseMove(map, 287, from2.y, 5);
+            mouseRelease(map, 287, from2.y);
+            compare(bench.moves.length, 1);
+        }
+
+        function test_glide_target_keeps_toile_target_zoom() {
+            // A zoom glide under way: the view is at 0.75, toile heads for 0.5 (scene read while moving).
+            map.moving = true;
+            map.view = { x: 0, y: 0, zoom: 0.75, w: 1920, h: 1080 };
+            const sc = JSON.parse(JSON.stringify(bench.scene0));
+            sc.target = { x: 0, y: 0, zoom: 0.5 };
+            map.scene = sc;
+            const c = mini({ x: 2500, y: 1500 });
+            mouseClick(map, c.x, c.y);
+            compare(map._glideTarget.zoom, 0.5);
+            const target = findChild(map, "minimapTarget");
+            verify(target.visible);
+            const r = Mini.miniRect({ x: 0, y: 0, w: 3840, h: 2160 }, map.shown);
+            fuzzyCompare(target.width, r.w, 0.01, "the size of a zoom-0.5 view");
+            map.moving = false;
         }
 
         function test_right_click_alone_does_nothing() {

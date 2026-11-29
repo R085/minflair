@@ -82,6 +82,19 @@ function cameraAt(centre, zoom, viewW, viewH) {
     return { x: centre.x - w / (2 * zoom), y: centre.y - h / (2 * zoom), zoom: zoom };
 }
 
+// The zoom of the camera toile is heading for: a `center` keeps it (cameraTarget().zoom). At rest
+// it is the view's; while moving, the target of a scene read during the move, else the target
+// of the glide we asked for, else (nothing better known) the view's.
+function targetZoom(viewZoom, moving, sceneTarget, glideTarget) {
+    if (moving === true) {
+        if (sceneTarget && _num(sceneTarget.zoom) && sceneTarget.zoom > 0)
+            return sceneTarget.zoom;
+        if (glideTarget && _num(glideTarget.zoom) && glideTarget.zoom > 0)
+            return glideTarget.zoom;
+    }
+    return viewZoom;
+}
+
 // The world shown by the map: the union of the windows, the view and the places' pins, plus
 // WORLD_MARGIN of its size on each side. While `moving`, it never gets smaller than `prev` (else
 // the whole map shakes); at rest it fits the content again. Never null, always finite and at
@@ -224,8 +237,8 @@ function inside(r, p) {
 }
 
 // The active corner of a screen of w x h: 8 x 8, or 2 x 2 while the frame is melted.
-function cornerRect(w, h, frameMelted) {
-    var c = frameMelted === true ? CORNER_OPEN : CORNER;
+function cornerRect(w, h, toileOpen) {
+    var c = toileOpen === true ? CORNER_OPEN : CORNER;
     return { x: w - c, y: h - c, w: c, h: c };
 }
 
@@ -234,6 +247,16 @@ function cornerRect(w, h, frameMelted) {
 function seedRect(w, h, inset, size, r) {
     var e = _num(inset) && inset > 0 ? inset : 0;
     return { x: w - e - size, y: h - e - size, w: size, h: size, r: _num(r) ? r : 0 };
+}
+
+// The morph animates only while the map is allowed: denied, it folds at once.
+function morphAnimates(durationFactor, allowed) {
+    return allowed === true && _num(durationFactor) && durationFactor > 0;
+}
+
+// The mask region of a live surface: nothing at once when it is not allowed any more.
+function liveRegion(r, allowed) {
+    return allowed === true ? maskRegion(r) : null;
 }
 
 // An input-mask region from a rectangle: whole pixels, rounded outwards (every pixel the

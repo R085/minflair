@@ -131,7 +131,7 @@ PanelWindow {
             bezelSize: root.bezelSize
             notificationService: root.notificationService
             minimapAllowed: root.isConvexMode && !root.hasFullscreen && root.toileHere
-            frameMelted: root.toileOpen
+            toileOpen: root.toileOpen
             bezelProg: root.bezelProg
         }
 
@@ -312,9 +312,10 @@ PanelWindow {
 
         // toile's minimap: exactly the surface on every frame of its morph (the union of where it
         // started and where it goes, whole pixels rounded outwards; nothing when folded), so a click
-        // in it never reaches the window under it and a click beside it reaches the canvas.
+        // in it never reaches the window under it and a click beside it reaches the canvas. Convex
+        // mode only, like the bands: leaving it, the map folds at once and its regions go with it.
         Region {
-            readonly property var r: convexPanels.minimapMask
+            readonly property var r: root.isConvexMode ? convexPanels.minimapMask : null
 
             x: r ? r.x : 0
             y: r ? r.y : 0
@@ -325,7 +326,7 @@ PanelWindow {
         // Its active corner, while toile's canvas is on this screen: 8 x 8 (inside the bands
         // already), 2 x 2 when the frame is melted around an anchored window.
         Region {
-            readonly property var r: convexPanels.minimapCorner
+            readonly property var r: root.isConvexMode ? convexPanels.minimapCorner : null
 
             x: r ? r.x : 0
             y: r ? r.y : 0
