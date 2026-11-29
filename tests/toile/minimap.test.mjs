@@ -145,6 +145,22 @@ test("viewRect_and_cameraAt", () => {
     same(M.cameraAt({ x: 480, y: 270 }, 2, 1920, 1080), { x: 0, y: 0, zoom: 2 });
 });
 
+test("zoomAnchor_keeps_the_camera_centre_through_a_zoom", () => {
+    // toile's zoom keeps the anchor fixed on screen: x' = a - (a - x) / f, the zoom times f.
+    const zoomAround = (v, f, a) => ({ x: a.x - (a.x - v.x) / f, y: a.y - (a.y - v.y) / f, zoom: v.zoom * f, w: v.w, h: v.h });
+    for (const v of [{ x: 0, y: 0, zoom: 1, w: 1920, h: 1080 }, { x: -4000.5, y: 730, zoom: 0.4, w: 2560, h: 1440 }]) {
+        const a = M.zoomAnchor(v);
+        const c0 = M.viewCentre(v);
+        same(a, { x: c0.x, y: c0.y });
+        for (const f of [1.1, 1 / 1.1, 4, 0.25]) {
+            const c1 = M.viewCentre(zoomAround(v, f, a));
+            near(c1.x, c0.x, 1e-6);
+            near(c1.y, c0.y, 1e-6);
+        }
+    }
+    assert.equal(M.zoomAnchor({ x: 0, y: 0, zoom: 1, w: 0, h: 0 }), null, "unknown view");
+});
+
 test("wheel_notches_and_zoom_factor", () => {
     same(M.wheelSteps(0, 120), { steps: 1, acc: 0 });
     same(M.wheelSteps(0, -120), { steps: -1, acc: 0 });

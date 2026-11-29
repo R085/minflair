@@ -72,6 +72,14 @@ function viewCentre(view) {
     return r === null ? null : { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }
 
+// The canvas point a wheel or pinch zoom is anchored on: the view's centre, so the camera's
+// centre does not move while zooming (toile's `zoom` keeps the given point fixed on screen).
+// null when the view is unknown.
+function zoomAnchor(view) {
+    var c = viewCentre(view);
+    return c === null ? null : canvasPoint(c);
+}
+
 // The camera a centre command leads to: the same zoom, `centre` in the middle of the view.
 function cameraAt(centre, zoom, viewW, viewH) {
     if (centre === null || !_num(centre.x) || !_num(centre.y) || !_num(zoom) || !(zoom > 0))

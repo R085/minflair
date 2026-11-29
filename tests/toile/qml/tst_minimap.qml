@@ -242,6 +242,16 @@ Item {
             compare(bench.centers.length, 0);
         }
 
+        function test_wheel_zooms_around_the_view_centre_not_the_pointer() {
+            bench.zooms = [];
+            const p = mini({ x: 100, y: 80 });
+            mouseWheel(map, p.x, p.y, 0, 120);
+            compare(bench.zooms.length, 1);
+            fuzzyCompare(bench.zooms[0].x, 960, 1 / map.shown.s);
+            fuzzyCompare(bench.zooms[0].y, 540, 1 / map.shown.s);
+            tryVerify(() => !findChild(map, "minimapBurstTimer").running, 1000);
+        }
+
         function test_two_finger_scroll_pans() {
             const s = map.shown.s;
             const ev = { pixelDelta: Qt.point(10, -4), angleDelta: Qt.point(0, 0), x: 100, y: 100, accepted: false };

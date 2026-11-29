@@ -23,9 +23,9 @@ import "minimap.js" as Mini
 // - click or tap: centerRequested(point, glide); on a window: its centre (focus unchanged);
 // - drag of the camera rectangle: centerRequested(..., false) at most every 33 ms, and a last one
 //   at the release;
-// - wheel (angleDelta): zoomRequested(1.1^notches, pointer); two-finger scroll (pixelDelta): the
+// - wheel (angleDelta): zoomRequested(1.1^notches, the view's centre); two-finger scroll (pixelDelta): the
 //   view moves by -delta, converted into canvas units, as in any scroll view; same 33 ms bound;
-// - pinch (PinchHandler, spike S2): zoomRequested(scale, centroid), same bound;
+// - pinch (PinchHandler, spike S2): zoomRequested(scale, the view's centre), same bound;
 // - pin: a click is gotoRequested(n); a drag sends nothing until the release, then
 //   placeMoveRequested(n, drop point); a right click during the drag, or a release off the map,
 //   cancels it.
@@ -186,18 +186,20 @@ Item {
             const r = Mini.wheelSteps(root._wheelAcc, w.angleDelta.y);
             root._wheelAcc = r.acc;
             if (r.steps !== 0) {
-                const c = root._canvasAt(w.x, w.y);
-                root._queue({ kind: "zoom", f: Mini.zoomFactor(r.steps), x: c.x, y: c.y }, false);
+                const c = Mini.zoomAnchor(root.view);
+                if (c !== null)
+                    root._queue({ kind: "zoom", f: Mini.zoomFactor(r.steps), x: c.x, y: c.y }, false);
             }
         }
         w.accepted = true;
     }
 
-    function _pinch(delta, at) {
+    function _pinch(delta) {
         if (!(delta > 0) || !isFinite(delta) || delta === 1)
             return;
-        const c = root._canvasAt(at.x, at.y);
-        root._queue({ kind: "zoom", f: delta, x: c.x, y: c.y }, false);
+        const c = Mini.zoomAnchor(root.view);
+        if (c !== null)
+            root._queue({ kind: "zoom", f: delta, x: c.x, y: c.y }, false);
     }
 
     function _placeOf(n) {
@@ -340,7 +342,7 @@ Item {
         id: pinch
 
         target: null
-        onScaleChanged: (delta) => root._pinch(delta, pinch.centroid.position)
+        onScaleChanged: (delta) => root._pinch(delta)
         onActiveChanged: {
             if (!pinch.active)
                 root._flush();
