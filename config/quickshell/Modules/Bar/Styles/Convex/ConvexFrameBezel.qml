@@ -17,6 +17,7 @@ Item {
     property bool enableTransitionAnim: false
     property real expandOffset: (hasFrame && isShellReady && fsTransitionProg > 0.01) ? 0 : 28
     property real topBezelProg: 0
+    property real bezelProg: 1
 
     anchors.fill: parent
     anchors.topMargin: barHeight
@@ -38,8 +39,8 @@ Item {
                 path: {
                     let W = Math.round(root.width);
                     let H = Math.round(root.height);
-                    let b = root.bezelSize * root.fsTransitionProg;
-                    let r = root.innerRadius;
+                    let b = root.bezelSize * root.fsTransitionProg * root.bezelProg;
+                    let r = root.innerRadius * root.bezelProg;
                     let off = root.expandOffset;
                     let topBezel = (root.barHeight * root.topBezelProg) * root.fsTransitionProg;
                     let inX = b - off;
