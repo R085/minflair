@@ -1,11 +1,18 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
-import Quickshell
 import qs.Core
-import qs.Core.Components
+import "../Components"
 import qs.Core.Services
 
+// A sidebar against the frame's left or right band (the dashboard, the control centre, the
+// notification centre, a tray menu). It is born from the band, at its anchor point (the middle of
+// its side, or its top end with `alignTop`), and folds back into it, in the minimap's language
+// (EdgeMorph): no slide, no pop. Its size and place glide when its content changes while it shows.
+//
+// `_visible` (the surface is drawn) falls and `fullyClosed` is emitted when the fold ends, or at
+// once with animations off (Constants.durationFactor === 0: power saver, Hyprland's animations
+// off, game mode). Nothing runs at rest.
 Item {
     id: root
 
@@ -32,12 +39,25 @@ Item {
     property real smoothHeight: targetHeight
     property int targetWidth: preferredWidth > 0 ? preferredWidth : widgetWidth
     property real smoothWidth: targetWidth
-    property int animationDuration: HyprlandService.enableAnimations ? Constants.animExpressive : 0
-    readonly property int closeDuration: HyprlandService.enableAnimations ? Constants.animNormal : 0
+    property real smoothY: root.alignTop ? root.topOffset : (root._screenHeight - root.targetHeight) / 2
+    readonly property bool animationsOn: Constants.durationFactor > 0
+    property int animationDuration: Constants.animExpressive
+    readonly property int closeDuration: Constants.animNormal
     property color backgroundColor: Theme.bg
     property bool animateHeight: false
     property bool _visible: false
-    property real bounceProgress: root.isOpen ? 1 : 0
+    // The frame's band the panel's shape starts from (convex: the side bands), and is born from.
+    readonly property int bandDepth: SettingsService.barStyle === "convex" ? 8 : 0
+    // The panel open, in this item's coordinates (it fills the screen).
+    readonly property var openRect: ({
+        "x": root.positionAtLeft ? 0 : Math.round(root._screenWidth - root.smoothWidth),
+        "y": Math.round(root.smoothY),
+        "w": Math.round(root.smoothWidth),
+        "h": Math.round(root.smoothHeight),
+        "r": root.cornerRadius
+    })
+    // A change of content while the panel shows glides; sizes known before it shows land at once.
+    readonly property bool _glide: root.animationsOn && root._visible
 
     signal widgetOpened()
     signal widgetClosed()
@@ -48,6 +68,10 @@ Item {
             AppState.closeWidget(widgetId);
         else
             root.isOpen = false;
+    }
+
+    function _syncOpen() {
+        morph.open = root.isOpen;
     }
 
     onWidthChanged: {
@@ -63,17 +87,20 @@ Item {
     visible: _visible
     onIsOpenChanged: {
         if (isOpen) {
-            closeDelayTimer.stop();
             _visible = true;
+            root._syncOpen();
             root.widgetOpened();
         } else {
             root.widgetClosed();
-            if (!HyprlandService.enableAnimations) {
-                root._visible = false;
-                root.fullyClosed();
-            } else {
-                closeDelayTimer.start();
-            }
+            // Folds; the end of the fold hides the surface (at once with animations off).
+            root._syncOpen();
+        }
+    }
+    Component.onCompleted: {
+        // Created open (a panel loaded to be shown): it opens from the band once laid out.
+        if (root.isOpen) {
+            root._visible = true;
+            Qt.callLater(root._syncOpen);
         }
     }
 
@@ -84,141 +111,117 @@ Item {
         onClicked: root.close()
     }
 
-    Timer {
-        id: closeDelayTimer
+    // Born from the band at its anchor point, folded back into it.
+    EdgeMorph {
+        id: morph
 
-        interval: root.closeDuration + 50
-        repeat: false
-        onTriggered: {
-            if (!root.isOpen) {
-                root._visible = false;
-                root.fullyClosed();
-            }
+        objectName: "sidebarMorph"
+        openRect: root.openRect
+        bounds: ({
+            "x": 0,
+            "y": 0,
+            "w": root._screenWidth,
+            "h": root._screenHeight
+        })
+        along: root.alignTop ? 0 : 0.5
+        seedDepth: root.bandDepth
+        seedLength: root.cornerRadius * 2
+        openDuration: root.animationDuration
+        closeDuration: root.closeDuration
+        animationsOn: root.animationsOn
+        onFoldDone: {
+            if (root.isOpen)
+                return;
+            root._visible = false;
+            root.fullyClosed();
         }
-    }
 
-    Item {
-        anchors.fill: parent
-        clip: true
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
 
-        Item {
-            id: animContainer
+        Shape {
+            id: bg
 
-            readonly property real openX: root.positionAtLeft ? 0 : (_screenWidth - smoothWidth)
-            readonly property real currentWidth: Math.max(smoothWidth * bounceProgress, 0.01)
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            layer.enabled: true
+            layer.smooth: true
+            layer.samples: 4
 
-            width: Math.round(currentWidth)
-            height: Math.round(smoothHeight)
-            clip: true
-            x: Math.round(root.positionAtLeft ? openX : (openX + smoothWidth - currentWidth))
-            y: root.alignTop ? Math.round(root.topOffset) : Math.round((_screenHeight - targetHeight) / 2)
+            ShapePath {
+                strokeWidth: 0
+                strokeColor: "transparent"
+                fillColor: root.backgroundColor
 
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-            }
+                PathSvg {
+                    path: {
+                        let w = bg.width;
+                        let h = bg.height;
+                        let tb = root.bandDepth;
+                        if (w <= tb || h <= 0)
+                            return "";
 
-            Shape {
-                id: bg
-
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                layer.enabled: true
-                layer.smooth: true
-                layer.samples: 4
-
-                ShapePath {
-                    strokeWidth: 0
-                    strokeColor: "transparent"
-                    fillColor: root.backgroundColor
-
-                    PathSvg {
-                        path: {
-                            let w = bg.width;
-                            let h = bg.height;
-                            let tb = (SettingsService.barStyle === "convex") ? 8 : 0;
-                            if (w <= tb || h <= 0)
-                                return "";
-
-                            let maxFw = Math.min(root.flareWidth, Math.max(0, (w - tb) * 0.35));
-                            let maxFh = Math.min(root.flareHeight, Math.max(0, h * 0.25));
-                            let maxR = Math.min(root.cornerRadius, Math.max(0, (w - tb - maxFw) * 0.5));
-                            let k = maxR * 0.552285;
-                            let kf = maxFw * 0.552285;
-                            let kh = maxFh * 0.552285;
-                            if (root.positionAtLeft) {
-                                let p = `M ${tb} 0 `;
-                                p += `C ${tb} ${kh}, ${tb + kf} ${maxFh}, ${tb + maxFw} ${maxFh} `;
-                                p += `L ${w - maxR} ${maxFh} `;
-                                p += `C ${w - maxR + k} ${maxFh}, ${w} ${maxFh + maxR - k}, ${w} ${maxFh + maxR} `;
-                                p += `L ${w} ${h - maxFh - maxR} `;
-                                p += `C ${w} ${h - maxFh - maxR + k}, ${w - maxR + k} ${h - maxFh}, ${w - maxR} ${h - maxFh} `;
-                                p += `L ${tb + maxFw} ${h - maxFh} `;
-                                p += `C ${tb + kf} ${h - maxFh}, ${tb} ${h - kh}, ${tb} ${h} `;
-                                p += `Z`;
-                                return p;
-                            } else {
-                                let p = `M ${w - tb} 0 `;
-                                p += `C ${w - tb} ${kh}, ${w - tb - kf} ${maxFh}, ${w - tb - maxFw} ${maxFh} `;
-                                p += `L ${maxR} ${maxFh} `;
-                                p += `C ${maxR - k} ${maxFh}, 0 ${maxFh + maxR - k}, 0 ${maxFh + maxR} `;
-                                p += `L 0 ${h - maxFh - maxR} `;
-                                p += `C 0 ${h - maxFh - maxR + k}, ${maxR - k} ${h - maxFh}, ${maxR} ${h - maxFh} `;
-                                p += `L ${w - tb - maxFw} ${h - maxFh} `;
-                                p += `C ${w - tb - kf} ${h - maxFh}, ${w - tb} ${h - kh}, ${w - tb} ${h} `;
-                                p += `Z`;
-                                return p;
-                            }
+                        let maxFw = Math.min(root.flareWidth, Math.max(0, (w - tb) * 0.35));
+                        let maxFh = Math.min(root.flareHeight, Math.max(0, h * 0.25));
+                        let maxR = Math.min(root.cornerRadius, Math.max(0, (w - tb - maxFw) * 0.5));
+                        let k = maxR * 0.552285;
+                        let kf = maxFw * 0.552285;
+                        let kh = maxFh * 0.552285;
+                        if (root.positionAtLeft) {
+                            let p = `M ${tb} 0 `;
+                            p += `C ${tb} ${kh}, ${tb + kf} ${maxFh}, ${tb + maxFw} ${maxFh} `;
+                            p += `L ${w - maxR} ${maxFh} `;
+                            p += `C ${w - maxR + k} ${maxFh}, ${w} ${maxFh + maxR - k}, ${w} ${maxFh + maxR} `;
+                            p += `L ${w} ${h - maxFh - maxR} `;
+                            p += `C ${w} ${h - maxFh - maxR + k}, ${w - maxR + k} ${h - maxFh}, ${w - maxR} ${h - maxFh} `;
+                            p += `L ${tb + maxFw} ${h - maxFh} `;
+                            p += `C ${tb + kf} ${h - maxFh}, ${tb} ${h - kh}, ${tb} ${h} `;
+                            p += `Z`;
+                            return p;
+                        } else {
+                            let p = `M ${w - tb} 0 `;
+                            p += `C ${w - tb} ${kh}, ${w - tb - kf} ${maxFh}, ${w - tb - maxFw} ${maxFh} `;
+                            p += `L ${maxR} ${maxFh} `;
+                            p += `C ${maxR - k} ${maxFh}, 0 ${maxFh + maxR - k}, 0 ${maxFh + maxR} `;
+                            p += `L 0 ${h - maxFh - maxR} `;
+                            p += `C 0 ${h - maxFh - maxR + k}, ${maxR - k} ${h - maxFh}, ${maxR} ${h - maxFh} `;
+                            p += `L ${w - tb - maxFw} ${h - maxFh} `;
+                            p += `C ${w - tb - kf} ${h - maxFh}, ${w - tb} ${h - kh}, ${w - tb} ${h} `;
+                            p += `Z`;
+                            return p;
                         }
                     }
-
-                }
-
-            }
-
-            ColumnLayout {
-                id: innerLayout
-
-                x: root.positionAtLeft ? root.contentPadding : (animContainer.width - smoothWidth + root.contentPadding)
-                y: root.verticalPadding
-                width: smoothWidth - root.contentPadding * 2
-                height: smoothHeight - (root.verticalPadding * 2)
-            }
-
-            Behavior on y {
-                enabled: HyprlandService.enableAnimations && root.isOpen && root.bounceProgress >= 0.99
-
-                NumberAnimation {
-                    duration: Constants.animSlow
-                    easing.type: Easing.OutQuint
                 }
 
             }
 
         }
 
+        contentData: ColumnLayout {
+            id: innerLayout
+
+            x: root.contentPadding
+            y: root.verticalPadding
+            width: root.smoothWidth - root.contentPadding * 2
+            height: root.smoothHeight - (root.verticalPadding * 2)
+        }
+
     }
 
-    Behavior on bounceProgress {
-        enabled: HyprlandService.enableAnimations
+    Behavior on smoothY {
+        enabled: root._glide
 
         NumberAnimation {
-            duration: root.isOpen ? root.animationDuration : root.closeDuration
-            easing.type: root.isOpen ? Easing.OutQuint : Easing.OutCubic
-            easing.overshoot: 0
-            onRunningChanged: {
-                if (!running && !root.isOpen) {
-                    closeDelayTimer.stop();
-                    root._visible = false;
-                    root.fullyClosed();
-                }
-            }
+            duration: Constants.animSlow
+            easing.type: Easing.OutQuint
         }
 
     }
 
     Behavior on smoothHeight {
-        enabled: HyprlandService.enableAnimations && root.isOpen && root.bounceProgress >= 0.99
+        enabled: root._glide
 
         NumberAnimation {
             duration: Constants.animSlow
@@ -228,7 +231,7 @@ Item {
     }
 
     Behavior on smoothWidth {
-        enabled: HyprlandService.enableAnimations && root.isOpen && root.bounceProgress >= 0.99
+        enabled: root._glide
 
         NumberAnimation {
             duration: Constants.animSlow
