@@ -6,6 +6,7 @@ import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 import qs.Core.Utils
+import "../../../Core/Utils/toile_proto.js" as ToileProto
 
 Item {
     id: root
@@ -17,7 +18,9 @@ Item {
     property int dotSpacing: compact ? 5 : 6
     readonly property int dotHeight: compact ? 6 : 8
     readonly property int activePillWidth: compact ? 18 : 24
-    readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property var focusedWs: Hyprland.focusedWorkspace
+    readonly property var toile: ToileService
+    readonly property int activeWsId: focusedWs ? focusedWs.id : 1
     readonly property int maxOccupiedWsId: {
         let maxId = 1;
         if (Hyprland.workspaces && Hyprland.workspaces.values) {
@@ -51,6 +54,10 @@ Item {
         }
         return maxId;
     }
+    // On toile's canvas the dots are its places 1..9 (camera landmarks); fail closed without toile.
+    readonly property string focusedName: focusedWs ? focusedWs.name : ""
+    readonly property bool showPlaces: toile.available && focusedName === "canvas"
+    readonly property var placePills: ToileProto.placesPills(toile.placesMask, toile.currentPlace)
     readonly property int visibleWorkspaceCount: Math.min(SettingsService.numberOfWorkspaces, Math.max(Math.max(activeWsId, maxOccupiedWsId) + 1, 5))
 
     function handleWheel(wheel) {
@@ -103,17 +110,21 @@ Item {
         spacing: root.dotSpacing
 
         Repeater {
-            model: SettingsService.numberOfWorkspaces
+            model: root.showPlaces ? root.placePills : SettingsService.numberOfWorkspaces
 
             Item {
                 id: wsSlot
 
-                readonly property int wsId: index + 1
-                readonly property bool isVisibleSlot: wsId <= root.visibleWorkspaceCount
+                required property var modelData
+
+                readonly property int wsId: pill !== null ? pill.n : (typeof modelData === "number" ? modelData + 1 : 1)
+                readonly property var pill: typeof modelData === "object" ? modelData : null
+                readonly property bool isVisibleSlot: pill !== null || wsId <= root.visibleWorkspaceCount
+                readonly property bool clickable: pill === null || pill.saved
                 readonly property var workspace: Hyprland.workspaces.values.find((ws) => {
                     return ws.id === wsId;
                 })
-                readonly property bool isActive: root.activeWsId === wsId
+                readonly property bool isActive: pill !== null ? pill.current : root.activeWsId === wsId
                 readonly property bool hasActualWindows: {
                     if (workspace && workspace.toplevels && workspace.toplevels.values) {
                         if (workspace.toplevels.values.length > 0)
@@ -127,8 +138,8 @@ Item {
 
                     return false;
                 }
-                readonly property bool hasWindows: hasActualWindows
-                readonly property bool isHovered: mouseAreaH.containsMouse
+                readonly property bool hasWindows: pill !== null ? pill.saved : hasActualWindows
+                readonly property bool isHovered: clickable && mouseAreaH.containsMouse
 
                 visible: opacity > 0.001
                 opacity: isVisibleSlot ? 1 : 0
@@ -177,8 +188,16 @@ Item {
                     width: Math.max(parent.width, 14)
                     height: Math.max(parent.height, 18)
                     hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Hyprland.dispatch('hl.dsp.focus({workspace=' + wsSlot.wsId + '})')
+                    cursorShape: wsSlot.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        if (wsSlot.pill !== null) {
+                            if (wsSlot.pill.saved)
+                                root.toile.gotoPlace(wsSlot.pill.n);
+
+                        } else {
+                            Hyprland.dispatch('hl.dsp.focus({workspace=' + wsSlot.wsId + '})');
+                        }
+                    }
                     onWheel: (wheel) => {
                         return root.handleWheel(wheel);
                     }

@@ -376,6 +376,17 @@ function cmdZoom(f, cx, cy) {
     return "toile zoom " + _fixed(f, 4) + " " + _fixed(cx, 3) + " " + _fixed(cy, 3);
 }
 
+// The bar's place pills: 9 entries, `saved` from the mask's bit n-1, `current` for place `current`.
+// A malformed mask or current gives no saved and no current place (fail closed).
+function placesPills(mask, current) {
+    var m = (typeof mask === "number" && Number.isInteger(mask) && mask >= 0 && mask <= PLACES_MASK_MAX) ? mask : 0;
+    var c = _place(current) ? current : 0;
+    var out = [];
+    for (var n = 1; n <= PLACE_COUNT; n++)
+        out.push({ n: n, saved: (m & (1 << (n - 1))) !== 0, current: n === c });
+    return out;
+}
+
 function cmdGoto(n) {
     return _place(n) ? "toile goto " + n : null;
 }

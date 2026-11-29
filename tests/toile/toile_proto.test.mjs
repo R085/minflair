@@ -409,3 +409,19 @@ test("bounded_backoff_and_retry_reasons", () => {
     for (const r of ["closed", "refused", "", null, undefined])
         assert.equal(P.isTransient(r), false, String(r));
 });
+
+test("placesPills", () => {
+    const p = plain(P.placesPills(5, 3));
+    assert.equal(p.length, 9);
+    assert.deepStrictEqual(p.map((x) => x.n), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert.deepStrictEqual(p.filter((x) => x.saved).map((x) => x.n), [1, 3]);
+    assert.deepStrictEqual(p.filter((x) => x.current).map((x) => x.n), [3]);
+    assert.equal(p[1].saved, false);
+    assert.equal(plain(P.placesPills(511, 9))[8].saved, true);
+    // Malformed input fails closed: nothing saved, nothing current.
+    for (const [m, c] of [[-1, 0], [512, 1], [1.5, 1], ["5", "3"], [NaN, 10], [null, undefined]]) {
+        const q = plain(P.placesPills(m, c));
+        assert.equal(q.length, 9);
+        assert.equal(q.some((x) => x.saved || x.current), false, String([m, c]));
+    }
+});
