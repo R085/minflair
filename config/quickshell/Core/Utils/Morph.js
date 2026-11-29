@@ -124,18 +124,36 @@ function stepState(state, targetKey, animationsOn, openRect) {
              progress: 0, from: now, to: to, rect: now };
 }
 
+// The single geometry of a timeline: at linear progress p, toward `to` (default state.to; the
+// surface passes its live target, which may move while the morph runs). At rest: `to` itself.
+function rectAt(state, p, to) {
+    var target = to || state.to;
+    if (!state.busy)
+        return copyRect(target);
+    return mixRect(state.from, target, ease(clamp01(p), state.opening));
+}
+
+// The window mask of a timeline: while busy, the union of where it started and where it goes (so
+// every frame lies inside it); settled, the target; folded at rest, null.
+function maskOf(state, to) {
+    var target = to || state.to;
+    return maskRect(state.busy ? unionRect(state.from, target) : copyRect(target), state.key, state.busy);
+}
+
 // The state at linear progress p (0..1); at 1 the morph settles.
-function advance(state, p) {
+function advance(state, p, to) {
     if (!state.busy)
         return state;
     var q = clamp01(p);
     if (q >= 1)
-        return settle(state);
+        return settle(state, to);
     return { seed: state.seed, key: state.key, settledKey: state.settledKey, busy: true, opening: state.opening,
-             progress: q, from: state.from, to: state.to, rect: mixRect(state.from, state.to, ease(q, state.opening)) };
+             progress: q, from: state.from, to: copyRect(to || state.to), rect: rectAt(state, q, to) };
 }
 
-function settle(state) {
+// The end of a timeline, on `to` (default state.to).
+function settle(state, to) {
+    var target = copyRect(to || state.to);
     return { seed: state.seed, key: state.key, settledKey: state.key, busy: false, opening: state.opening,
-             progress: 1, from: state.to, to: state.to, rect: copyRect(state.to) };
+             progress: 1, from: target, to: target, rect: copyRect(target) };
 }

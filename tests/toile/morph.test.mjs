@@ -175,3 +175,38 @@ test("timeline_retarget_starts_from_current_geometry", () => {
     assert.equal(s.opening, false);
     same(s.to, seed);
 });
+
+test("rectAt_is_the_one_geometry", () => {
+    const s = M.stepState(M.initialState(seed), "minimap", true, open);
+    same(M.rectAt(s, 0), seed);
+    same(M.rectAt(s, 0.5), plain(M.mixRect(seed, open, M.ease(0.5, true))));
+    same(M.rectAt(s, 0.5), plain(M.advance(s, 0.5).rect), "advance uses rectAt");
+    same(M.rectAt(s, 1), open);
+    // A live target (content resized mid-morph) replaces state.to.
+    const bigger = { x: 1500, y: 880, w: 420, h: 200, r: 24 };
+    same(M.rectAt(s, 1, bigger), bigger);
+    same(M.settle(s, bigger).rect, bigger);
+    same(M.settle(s).rect, open);
+    same(M.rectAt(M.settle(s), 0.3, bigger), bigger, "at rest: the live target");
+});
+
+test("maskOf_covers_every_frame", () => {
+    // A seed wider than the content: it sticks out of the open rect on the anchored corner's side.
+    const wide = { x: 1600, y: 1060, w: 320, h: 20, r: 10 };
+    const narrow = M.anchoredRect({ w: 120, h: 260, r: 24 }, BOTTOM_RIGHT, wide);
+    let s = M.stepState(M.initialState(wide), "c", true, narrow);
+    const mask = M.maskOf(s);
+    same(mask, plain(M.unionRect(wide, narrow)), "the union from the first frame");
+    for (let i = 0; i <= 100; i++) {
+        const r = M.rectAt(s, i / 100);
+        assert.ok(r.x >= mask.x - 1e-9 && r.y >= mask.y - 1e-9 && r.x + r.w <= mask.x + mask.w + 1e-9
+                  && r.y + r.h <= mask.y + mask.h + 1e-9, `frame ${i} outside the mask`);
+    }
+    s = M.settle(s);
+    same(M.maskOf(s), plain(narrow), "settled: the open rect");
+    s = M.stepState(s, "", true);
+    same(M.maskOf(s), plain(M.unionRect(narrow, wide)), "closing: open rect and seed");
+    assert.equal(M.maskOf(M.settle(s)), null, "folded at rest");
+    // The corner seed inside the open rect: exactly the final rect.
+    same(M.maskOf(M.stepState(M.initialState(seed), "minimap", true, open)), open);
+});

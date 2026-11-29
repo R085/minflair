@@ -20,6 +20,9 @@ import "../Utils/Morph.js" as Morph
 // Drawing: the surface draws nothing of its own. The host's children (a background using `radius`,
 // a shape) are drawn under the content, which sits at z 1, anchored to `anchorCorner`.
 //
+// One implementation: the timeline is Morph.js's reducer (stepState / rectAt / maskOf / settle),
+// tested by node; this file only feeds it the live target and drives `progress`.
+//
 // Nothing at rest: folded, no Loader is active and no layer exists; the timeline runs only while
 // `busy`. With `animationsOn` false (Constants.durationFactor === 0) or a zero duration, every
 // change lands on its final state at once, never busy.
@@ -41,19 +44,23 @@ Item {
     readonly property string settledKey: tl.state.settledKey
     readonly property real progress: tl.progress
     // The rectangle the host puts in its window mask (parent coordinates), or null when folded at
-    // rest: the target from the first frame of an opening, the open one until a closing ends.
-    readonly property var maskRect: Morph.maskRect(tl.state.busy ? Morph.unionRect(tl.fromOpen ? tl.state.from : null, tl.state.key !== "" ? targetRect : null) : targetRect, tl.state.key, tl.state.busy)
+    // rest. While busy: the union of where the morph started and where it goes, so every frame lies
+    // inside it (with a corner seed inside the open rect: the final rect from the first frame, the
+    // open one until a closing ends).
+    readonly property var maskRect: tl.hold ? tl.holdMask : Morph.maskOf(tl.state, targetRect)
     readonly property var currentItem: tl.inSlot === 0 ? slotA.item : (tl.inSlot === 1 ? slotB.item : null)
-    readonly property var currentRect: tl.hold ? tl.hold : (tl.state.busy ? Morph.mixRect(tl.state.from, targetRect, Morph.ease(tl.progress, tl.state.opening)) : targetRect)
+    readonly property var currentRect: tl.hold ? tl.hold : Morph.rectAt(tl.state, tl.progress, targetRect)
     readonly property real radius: currentRect.r
 
     // Where the surface goes: the seed when folded, else the incoming content's size at the corner.
-    readonly property var targetRect: {
-        const s = seed || ({ x: 0, y: 0, w: 0, h: 0, r: 0 });
-        const item = currentItem;
-        if (tl.state.key === "" || !item)
-            return Morph.copyRect(s);
-        return Morph.anchoredRect({ w: item.implicitWidth, h: item.implicitHeight, r: openRadius }, anchorCorner, s);
+    readonly property var targetRect: tl.state.key === "" || !currentItem ? Morph.copyRect(_seed()) : _openRect(currentItem)
+
+    function _seed() {
+        return seed || ({ x: 0, y: 0, w: 0, h: 0, r: 0 });
+    }
+
+    function _openRect(item) {
+        return Morph.anchoredRect({ w: item.implicitWidth, h: item.implicitHeight, r: openRadius }, anchorCorner, _seed());
     }
 
     function _slot(i) {
@@ -91,20 +98,15 @@ Item {
         if (key === tl.state.key)
             return;
         const instant = _instant(key);
-        // Snapshot before anything moves.
+        // Snapshot before anything moves, and hold it while the slots and the timeline change, so
+        // no binding ever sees a half-made state.
         const now = Morph.copyRect(currentRect);
         const looks = [_look(0), _look(1)];
-        const wasOpen = tl.state.busy || tl.state.key !== "";
-        // Held while the timeline and the slots change, so no binding ever sees a half-made state.
+        tl.holdMask = maskRect;
         tl.hold = now;
-
-        // 1. The timeline first: at progress 0 the geometry stays `now` whatever the slots do next.
         timeline.stop();
-        tl.progress = instant ? 1 : 0;
-        tl.fromOpen = wasOpen;
-        tl.state = Morph.stepState(Object.assign({}, tl.state, { rect: now }), key, !instant, now);
 
-        // 2. The slots. The one already holding `key` comes back; else the more visible one goes out
+        // 1. The slots. The one already holding `key` comes back; else the more visible one goes out
         //    and the other is (re)loaded with `key`.
         let inSlot = -1;
         let outSlot = -1;
@@ -135,16 +137,20 @@ Item {
         tl.outSlot = outSlot;
         tl.inSlot = inSlot;
 
+        // 2. The timeline, from `now` to the real open rect (the content is loaded).
+        const openRect = inSlot >= 0 ? _openRect(_slot(inSlot).item) : null;
+        tl.progress = instant ? 1 : 0;
+        tl.state = Morph.stepState(Object.assign({}, tl.state, { seed: Morph.copyRect(_seed()), rect: now }), key, !instant, openRect);
         if (instant) {
             _settle();
-            tl.hold = null;
-            return;
+        } else {
+            timeline.duration = key === "" ? closeDuration : openDuration;
+            timeline.start();
         }
-        // The open geometry is only known once the content is loaded: complete the reducer's target.
-        tl.state = Object.assign({}, tl.state, { to: Morph.copyRect(targetRect) });
-        timeline.duration = key === "" ? closeDuration : openDuration;
-        timeline.start();
+        // Release: the new mask first, so that the geometry never meets a stale mask.
+        tl.holdMask = Morph.maskOf(tl.state, targetRect);
         tl.hold = null;
+        tl.holdMask = null;
     }
 
     function _settle() {
@@ -156,7 +162,7 @@ Item {
         if (tl.state.key === "")
             tl.inSlot = -1;
         tl.progress = 1;
-        tl.state = Morph.settle(Object.assign({}, tl.state, { to: Morph.copyRect(targetRect) }));
+        tl.state = Morph.settle(tl.state, targetRect);
     }
 
     x: currentRect.x
@@ -165,7 +171,11 @@ Item {
     height: currentRect.h
     clip: tl.state.busy
 
-    onContentKeyChanged: _retarget()
+    onContentKeyChanged: {
+        // Before completion the inputs may come in any order: Component.onCompleted handles it.
+        if (tl.ready)
+            _retarget();
+    }
     onAnimationsOnChanged: {
         // Cut mid-course (game mode, power saver): the final state at once, never stuck busy.
         if (!animationsOn && tl.state.busy) {
@@ -174,7 +184,8 @@ Item {
         }
     }
     Component.onCompleted: {
-        tl.state = Morph.initialState(seed || { x: 0, y: 0, w: 0, h: 0, r: 0 });
+        tl.state = Morph.initialState(_seed());
+        tl.ready = true;
         if (contentKey !== "") {
             tl.bornOpen = true;     // born open: no morph from nothing
             _retarget();
@@ -182,14 +193,33 @@ Item {
         }
     }
 
+    // One content slot, at `corner` of the surface, scaled about that corner.
+    component Slot: Loader {
+        property var look: ({ opacity: 1, scale: 1 })
+        property int corner: Qt.TopLeftCorner
+        property bool morphing: false
+
+        active: false
+        asynchronous: false
+        visible: active
+        z: 1
+        x: (corner & 1) && parent ? parent.width - width : 0
+        y: (corner & 2) && parent ? parent.height - height : 0
+        opacity: look.opacity
+        scale: look.scale
+        transformOrigin: (corner & 1) ? ((corner & 2) ? Item.BottomRight : Item.TopRight) : ((corner & 2) ? Item.BottomLeft : Item.TopLeft)
+        layer.enabled: morphing && active
+    }
+
     QtObject {
         id: tl
 
         property var state: Morph.initialState({ x: 0, y: 0, w: 0, h: 0, r: 0 })
         property real progress: 1
-        property bool fromOpen: false
+        property bool ready: false
         property bool bornOpen: false
         property var hold: null
+        property var holdMask: null
         property int inSlot: -1
         property int outSlot: -1
         property var keys: ["", ""]
@@ -207,39 +237,21 @@ Item {
         onFinished: root._settle()
     }
 
-    Loader {
+    Slot {
         id: slotA
 
-        readonly property var look: root._look(0)
-
         objectName: "morphSlotA"
-        active: false
-        asynchronous: false
-        visible: active
-        z: 1
-        x: (root.anchorCorner & 1) ? root.width - width : 0
-        y: (root.anchorCorner & 2) ? root.height - height : 0
-        opacity: look.opacity
-        scale: look.scale
-        transformOrigin: (root.anchorCorner & 1) ? ((root.anchorCorner & 2) ? Item.BottomRight : Item.TopRight) : ((root.anchorCorner & 2) ? Item.BottomLeft : Item.TopLeft)
-        layer.enabled: root.busy && active
+        look: root._look(0)
+        corner: root.anchorCorner
+        morphing: root.busy
     }
 
-    Loader {
+    Slot {
         id: slotB
 
-        readonly property var look: root._look(1)
-
         objectName: "morphSlotB"
-        active: false
-        asynchronous: false
-        visible: active
-        z: 1
-        x: (root.anchorCorner & 1) ? root.width - width : 0
-        y: (root.anchorCorner & 2) ? root.height - height : 0
-        opacity: look.opacity
-        scale: look.scale
-        transformOrigin: (root.anchorCorner & 1) ? ((root.anchorCorner & 2) ? Item.BottomRight : Item.TopRight) : ((root.anchorCorner & 2) ? Item.BottomLeft : Item.TopLeft)
-        layer.enabled: root.busy && active
+        look: root._look(1)
+        corner: root.anchorCorner
+        morphing: root.busy
     }
 }

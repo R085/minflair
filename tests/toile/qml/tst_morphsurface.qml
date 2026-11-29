@@ -16,7 +16,7 @@ Item {
     height: 600
 
     Component {
-        id: contentA
+        id: componentA
 
         Rectangle {
             implicitWidth: 300
@@ -36,7 +36,7 @@ Item {
     }
 
     Component {
-        id: contentC
+        id: componentC
 
         Rectangle {
             implicitWidth: 120
@@ -54,7 +54,7 @@ Item {
         property bool tracking: false
 
         seed: scene.seedRect
-        sources: ({ a: contentA, b: contentB, c: contentC })
+        sources: ({ a: componentA, b: contentB, c: componentC })
         anchorCorner: Qt.BottomRightCorner
         openRadius: 24
         openDuration: 300
@@ -80,13 +80,39 @@ Item {
         }
     }
 
+    // Built per test: born open (contentKey given before sources), or with a seed wider than its content.
+    Component {
+        id: factory
+
+        MorphSurface {
+            property int outside: 0
+            property int frames: 0
+
+            anchorCorner: Qt.BottomRightCorner
+            openRadius: 24
+            openDuration: 300
+            closeDuration: 200
+
+            // Every geometry the surface takes must lie inside the mask it reports at that moment.
+            onCurrentRectChanged: {
+                frames++;
+                const r = currentRect;
+                const m = maskRect;
+                if (!busy && settledKey === "")
+                    return;     // folded at rest: the host's own seed, no mask from the surface
+                if (!m || r.x < m.x - 1e-6 || r.y < m.y - 1e-6 || r.x + r.w > m.x + m.w + 1e-6 || r.y + r.h > m.y + m.h + 1e-6)
+                    outside++;
+            }
+        }
+    }
+
     MorphSurface {
         id: still
 
         property var seen: []
 
         seed: scene.seedRect
-        sources: ({ a: contentA, b: contentB })
+        sources: ({ a: componentA, b: contentB })
         anchorCorner: Qt.BottomRightCorner
         openRadius: 24
         openDuration: 500
@@ -251,6 +277,44 @@ Item {
             compare(surface.settledKey, "a");
             verify(scene.sameRect(surface.currentRect, scene.openA));
             verify(scene.sameRect(surface.maskRect, scene.openA));
+        }
+
+        function test_born_open_lands_at_once() {
+            const s = createTemporaryObject(factory, scene, { contentKey: "a", seed: scene.seedRect, sources: { a: componentA } });
+            verify(s);
+            compare(s.busy, false, "born open: no morph from nothing");
+            compare(s.settledKey, "a");
+            compare(s.progress, 1);
+            verify(scene.sameRect(s.currentRect, scene.openA));
+            verify(scene.sameRect(s.maskRect, scene.openA));
+            compare(scene.activeLoaders(s), 1);
+            verify(!scene.anyLayer(s));
+            s.contentKey = "";
+            verify(s.busy, "later changes morph as usual");
+            tryCompare(s, "busy", false, 2000);
+            compare(scene.activeLoaders(s), 0);
+            compare(s.maskRect, null);
+        }
+
+        function test_seed_outside_the_open_rect_stays_masked() {
+            // A wide seed and a narrow content: the seed sticks out on the left of the open rect.
+            const wide = { x: 600, y: 560, w: 180, h: 20, r: 10 };
+            const openC = { x: 660, y: 320, w: 120, h: 260, r: 24 };
+            const s = createTemporaryObject(factory, scene, { seed: wide, sources: { c: componentC } });
+            verify(s);
+            s.contentKey = "c";
+            verify(s.busy);
+            verify(scene.sameRect(s.maskRect, { x: 600, y: 320, w: 180, h: 260, r: 24 }),
+                   "the union from the first frame: " + JSON.stringify(s.maskRect));
+            verify(scene.sameRect(s.currentRect, wide), "the first frame is the seed");
+            tryCompare(s, "busy", false, 2000);
+            verify(scene.sameRect(s.maskRect, openC), "settled: the open rect");
+            s.contentKey = "";
+            verify(scene.sameRect(s.maskRect, { x: 600, y: 320, w: 180, h: 260, r: 24 }), "closing: open rect and seed");
+            tryCompare(s, "busy", false, 2000);
+            compare(s.maskRect, null);
+            verify(s.frames > 5, "frames seen: " + s.frames);
+            compare(s.outside, 0, "frames outside the mask");
         }
 
         function test_unknown_key_folds() {
