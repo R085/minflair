@@ -40,7 +40,7 @@ PanelWindow {
     focusable: needsFocus
     color: "transparent"
     Component.onCompleted: {
-        triggerStyleSwitch();
+        activeBarStyle = SettingsService.barStyle;
         Qt.callLater(() => {
             isShellReady = true;
         });
@@ -58,7 +58,7 @@ PanelWindow {
     Connections {
         function onSettingsLoadedChanged() {
             if (SettingsService.settingsLoaded)
-                root.triggerStyleSwitch();
+                root.activeBarStyle = SettingsService.barStyle;
 
         }
 
@@ -74,10 +74,11 @@ PanelWindow {
 
         command: ["sh", "-c", "pidof slurp"]
         onExited: {
-            // Writing the same value emits no change.
-            if (exitCode !== 0)
-                AppState.activeWidget = "";
+            if (exitCode !== 0) {
+                if (AppState.activeWidget !== "")
+                    AppState.activeWidget = "";
 
+            }
         }
     }
 
@@ -201,12 +202,13 @@ PanelWindow {
 
     }
 
-    // Resting the pointer at the top centre peeks the capsule's panel (AppState.peekCenter). Above
-    // the bar so that a press on the bar under it cancels the stay; passive, the bar keeps its
-    // clicks and its hover. Only when nothing else is open: no peek over a panel, a drawer or a
-    // fullscreen window. While the capsule's panel is open the zone stays enabled (it then does
-    // nothing), so that a peek which folds back under a still pointer never opens again before the
-    // pointer leaves the zone.
+    // Resting the pointer at the top centre peeks the capsule's panel (AppState.peekCenter). A
+    // direct child of the window (DwellZone's placement rule), above the bar so that a press on the
+    // bar under it cancels the stay; passive, the bar keeps its clicks and its hover. Disabled over
+    // a sidebar, a drawer or a fullscreen window. DwellZone re-arms only when the pointer leaves the
+    // zone, also across a disable/enable: a peek that folds back, or a sidebar closed by keyboard,
+    // under a still pointer never opens a peek before the pointer leaves and comes back. While the
+    // capsule's panel is open the zone stays enabled and does nothing.
     ConvexPeekZone {
         z: 100
         capsuleWidth: notchRegion.cW

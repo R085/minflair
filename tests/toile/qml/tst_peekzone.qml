@@ -104,6 +104,11 @@ Item {
             mouseMove(scene, 700, 0);
             wait(50);
             verify(!zone.hovered, "left of the zone");
+            mouseMove(scene, 1199, 1);
+            tryCompare(zone, "hovered", true, 1000);
+            mouseMove(scene, 1200, 1);
+            wait(50);
+            verify(!zone.hovered, "right of the zone");
             mouseMove(scene, 960, 3);
             wait(50);
             verify(!zone.hovered, "below the 2 px");
@@ -130,6 +135,17 @@ Item {
             wait(700);
             compare(spy.count, 0);
             mouseRelease(scene, 961, 1, Qt.LeftButton);
+        }
+
+        function test_drag_from_outside_the_bar_button_never_dwells() {
+            // A press on an area nothing grabs (empty bar), dragged to the top edge and held there.
+            mouseMove(scene, 750, 30);
+            mousePress(scene, 750, 30, Qt.LeftButton);
+            mouseMove(scene, 750, 10, -1, Qt.LeftButton);
+            mouseMove(scene, 750, 1, -1, Qt.LeftButton);
+            wait(700);
+            compare(spy.count, 0);
+            mouseRelease(scene, 750, 1, Qt.LeftButton);
         }
 
         function test_disabled_never_dwells() {

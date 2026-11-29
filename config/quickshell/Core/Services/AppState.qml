@@ -81,9 +81,12 @@ Item {
             return ;
 
         _peeking = true;
-        centerPeek = true;
-        openWidgetInternal(lastCenterWidget);
-        _peeking = false;
+        try {
+            centerPeek = true;
+            openWidgetInternal(lastCenterWidget);
+        } finally {
+            _peeking = false;
+        }
     }
 
     function closeCenterWidgets() {

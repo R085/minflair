@@ -71,6 +71,7 @@ Item {
         }
 
         function cleanup() {
+            under.hoverEnabled = false;
             leave();
         }
 
@@ -172,7 +173,55 @@ Item {
             compare(spy.count, 1);
             leave();
             verify(!under.containsMouse);
-            under.hoverEnabled = false;
+        }
+
+        function test_drag_from_an_ungrabbed_area_fires_nothing() {
+            // A press where no item grabs (hover is still delivered while the button is held).
+            mouseMove(scene, 350, 20);
+            mousePress(scene, 350, 20, Qt.LeftButton);
+            mouseMove(scene, 300, 80, -1, Qt.LeftButton);
+            mouseMove(scene, 200, 125, -1, Qt.LeftButton);
+            wait(700);
+            compare(spy.count, 0);
+            mouseRelease(scene, 200, 125, Qt.LeftButton);
+            wait(600);
+            compare(spy.count, 0, "released inside: still waits for a leave");
+            leave();
+            enter();
+            spy.wait(1000);
+            compare(spy.count, 1);
+        }
+
+        function test_reenabled_under_a_still_pointer_waits_for_a_leave() {
+            enter();
+            spy.wait(1000);
+            compare(spy.count, 1);
+            zone.enabled = false;
+            wait(50);
+            zone.enabled = true;
+            wait(700);
+            compare(spy.count, 1, "no fire after a toggle under a still pointer");
+            enter();
+            wait(50);
+            zone.enabled = false;
+            zone.enabled = true;
+            leave();
+            enter();
+            spy.wait(1000);
+            compare(spy.count, 2, "a leave re-arms");
+        }
+
+        function test_enabled_while_already_inside_waits_for_a_leave() {
+            zone.enabled = false;
+            mouseMove(scene, 200, 125);
+            wait(50);
+            zone.enabled = true;
+            wait(700);
+            compare(spy.count, 0);
+            leave();
+            enter();
+            spy.wait(1000);
+            compare(spy.count, 1);
         }
 
         function test_disabled_fires_nothing() {
