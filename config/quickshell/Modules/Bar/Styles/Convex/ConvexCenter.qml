@@ -25,9 +25,13 @@ Item {
     property real notifProgress: (hasActiveNotifications && !notifLayer.isRemovingNotif) ? 1 : 0
     readonly property bool hasActiveOsd: OsdService.isOpen && !hasActiveNotifications && !isOpen
     property real osdProgress: hasActiveOsd ? 1 : 0
-    readonly property bool isCenterExpanded: SettingsService.barConvexMode && (AppState.isWidgetOpen("music") || AppState.isWidgetOpen("calendar") || AppState.isWidgetOpen("systemUsage"))
-    readonly property string activeContentType: AppState.isWidgetOpen("music") ? "music" : (AppState.isWidgetOpen("calendar") ? "calendar" : (AppState.isWidgetOpen("systemUsage") ? "systemUsage" : ""))
+    readonly property string activeContentType: AppState.openCenterWidget
+    readonly property bool isCenterExpanded: SettingsService.barConvexMode && activeContentType !== ""
     property bool isOpen: false
+    // Peek (AppState.centerPeek): once the capsule is fully open, a one-shot timer of this length
+    // runs while the pointer is outside it, then the panel folds back if it is still a peek.
+    readonly property int peekLeaveMs: 400
+    readonly property bool isPeekOutside: isOpen && openProgress >= 0.999 && AppState.centerPeek && !peekHover.hovered
     property bool isClosing: false
     property real openProgress: 0
     readonly property bool isOverlayActive: isOpen || (openProgress > 0.001) || isClosing
@@ -118,15 +122,7 @@ Item {
         if (isClosing) {
             isClosing = false;
             AppState.isConvexOpen = false;
-            if (AppState.isWidgetOpen("music"))
-                AppState.closeWidget("music");
-
-            if (AppState.isWidgetOpen("calendar"))
-                AppState.closeWidget("calendar");
-
-            if (AppState.isWidgetOpen("systemUsage"))
-                AppState.closeWidget("systemUsage");
-
+            AppState.closeCenterWidgets();
         }
     }
 
@@ -143,6 +139,12 @@ Item {
             root.openCenter();
         else if (root.isOpen)
             root.closeCenter();
+    }
+    onIsPeekOutsideChanged: {
+        if (isPeekOutside)
+            peekLeave.restart();
+        else
+            peekLeave.stop();
     }
 
     // Prevent clicks on the expanded center notch from reaching the global
@@ -329,6 +331,46 @@ Item {
 
         }
 
+    }
+
+    // PEEK: above every layer of the capsule, passive (the panel keeps its clicks and its hover).
+    // - The HoverHandler is on the capsule itself (parents are hovered along with their children):
+    //   the pointer outside the capsule starts `peekLeave`.
+    // - A press anywhere inside (a click, a tap on the touchpad) makes the peek a normal open panel.
+    //   The passive PointHandler sits on the topmost item so that the panel's buttons cannot take
+    //   the press before it.
+    HoverHandler {
+        id: peekHover
+
+        enabled: root.isOpen
+    }
+
+    Item {
+        anchors.fill: parent
+        z: 100
+        enabled: root.isOpen
+
+        PointHandler {
+            acceptedButtons: Qt.AllButtons
+            onActiveChanged: {
+                if (active && AppState.centerPeek)
+                    AppState.centerPeek = false;
+
+            }
+        }
+
+    }
+
+    Timer {
+        id: peekLeave
+
+        interval: root.peekLeaveMs
+        repeat: false
+        onTriggered: {
+            if (root.isPeekOutside)
+                AppState.closeCenterWidgets();
+
+        }
     }
 
     // ANIMATIONS & BEHAVIORS

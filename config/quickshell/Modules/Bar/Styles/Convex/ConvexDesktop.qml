@@ -27,6 +27,8 @@ PanelWindow {
     property bool hasFullscreen: (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen) ? HyprlandService.isTrueFullscreen : false
     property real fsTransitionProg: hasFullscreen ? 0 : 1
     readonly property bool needsFocus: root.isConvexMode && AppState.isFocusWidgetOpen && convexPanels.hasAnyDrawerOpen
+    // The capsule's panel is open as a peek and nothing else is open: only the capsule takes clicks.
+    readonly property bool isPeekAlone: convexPanels.isConvexCenterOpen && !convexPanels.hasAnyPanelOpen && AppState.centerPeek
 
     function triggerStyleSwitch() {
         root.activeBarStyle = SettingsService.barStyle;
@@ -38,7 +40,7 @@ PanelWindow {
     focusable: needsFocus
     color: "transparent"
     Component.onCompleted: {
-        activeBarStyle = SettingsService.barStyle;
+        triggerStyleSwitch();
         Qt.callLater(() => {
             isShellReady = true;
         });
@@ -56,7 +58,7 @@ PanelWindow {
     Connections {
         function onSettingsLoadedChanged() {
             if (SettingsService.settingsLoaded)
-                root.activeBarStyle = SettingsService.barStyle;
+                root.triggerStyleSwitch();
 
         }
 
@@ -72,11 +74,10 @@ PanelWindow {
 
         command: ["sh", "-c", "pidof slurp"]
         onExited: {
-            if (exitCode !== 0) {
-                if (AppState.activeWidget !== "")
-                    AppState.activeWidget = "";
+            // Writing the same value emits no change.
+            if (exitCode !== 0)
+                AppState.activeWidget = "";
 
-            }
         }
     }
 
@@ -200,6 +201,24 @@ PanelWindow {
 
     }
 
+    // Resting the pointer at the top centre peeks the capsule's panel (AppState.peekCenter). Above
+    // the bar so that a press on the bar under it cancels the stay; passive, the bar keeps its
+    // clicks and its hover. Only when nothing else is open: no peek over a panel, a drawer or a
+    // fullscreen window. While the capsule's panel is open the zone stays enabled (it then does
+    // nothing), so that a peek which folds back under a still pointer never opens again before the
+    // pointer leaves the zone.
+    ConvexPeekZone {
+        z: 100
+        capsuleWidth: notchRegion.cW
+        dwellMs: ToileService.dwellMs
+        enabled: root.isConvexMode && !root.hasFullscreen && !convexPanels.hasAnyPanelOpen
+        onDwelled: {
+            if (!convexPanels.isConvexCenterOpen)
+                AppState.peekCenter();
+
+        }
+    }
+
     Behavior on fsTransitionProg {
         NumberAnimation {
             duration: Constants.animNormal
@@ -241,9 +260,10 @@ PanelWindow {
             height: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg) : 0
         }
 
-        // Active Panels Overlay (Full Screen for Clicks/Focus)
+        // Active Panels Overlay (Full Screen for Clicks/Focus). Not for a peek of the capsule's
+        // panel alone: then only the capsule takes clicks, a click on a window reaches it.
         Region {
-            property bool isActive: root.isConvexMode && (convexPanels.hasAnyPanelOpen || convexPanels.isConvexCenterOpen)
+            property bool isActive: root.isConvexMode && (convexPanels.hasAnyPanelOpen || convexPanels.isConvexCenterOpen) && !root.isPeekAlone
 
             x: 0
             y: 0
@@ -251,17 +271,21 @@ PanelWindow {
             height: isActive ? root.height : 0
         }
 
-        // Convex Center Notch Expanded Region
+        // Convex Center Notch Expanded Region (exact during a peek alone: a click beside the capsule
+        // reaches the window there)
         Region {
+            id: notchRegion
+
+            readonly property int pad: root.isPeekAlone ? 0 : 8
             readonly property bool isConvexExpanded: root.activeBarStyle === "convex" && barContainer.activeItem && (barContainer.activeItem.centerHeight > root.barHeight)
             readonly property real cX: (root.activeBarStyle === "convex" && barContainer.activeItem) ? (barContainer.activeItem.centerX || 0) : 0
             readonly property real cW: (root.activeBarStyle === "convex" && barContainer.activeItem) ? (barContainer.activeItem.centerWidth || 0) : 0
             readonly property real cH: (root.activeBarStyle === "convex" && barContainer.activeItem) ? (barContainer.activeItem.centerHeight || 0) : 0
 
-            x: isConvexExpanded ? (cX - 8) : 0
+            x: isConvexExpanded ? (cX - pad) : 0
             y: 0
-            width: isConvexExpanded ? (cW + 16) : 0
-            height: isConvexExpanded ? (cH + 16) : 0
+            width: isConvexExpanded ? (cW + 2 * pad) : 0
+            height: isConvexExpanded ? (cH + 2 * pad) : 0
         }
 
     }

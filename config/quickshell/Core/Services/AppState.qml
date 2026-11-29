@@ -30,6 +30,17 @@ Item {
     property real activeNotificationWidth: 0
     property real activeNotificationHeight: 0
     readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "screenshot", "powerMenu"]
+    // The capsule's panels (convex style: the "center" slot), in the capsule's order of precedence.
+    readonly property var centerWidgets: ["music", "calendar", "systemUsage"]
+    // The capsule's panel open now, "" when none.
+    readonly property string openCenterWidget: isWidgetOpen("music") ? "music" : (isWidgetOpen("calendar") ? "calendar" : (isWidgetOpen("systemUsage") ? "systemUsage" : ""))
+    // The capsule's panel opened last (in memory only): the one a peek shows.
+    property string lastCenterWidget: "calendar"
+    // The capsule's panel is open as a peek (the pointer rested at the top centre): it closes when
+    // the pointer leaves it and takes no click outside it. A click inside, or any other opening
+    // (bar button, CTRL + ALT + C / F / M), makes it a normal open panel.
+    property bool centerPeek: false
+    property bool _peeking: false
     readonly property var standaloneWindows: ["minflair_settings", "minflair_keybinds", "packagemanager", "pomodoro"]
     readonly property int activeTrayIndex: {
         if (!activeWidget || !activeWidget.startsWith("systemTray_"))
@@ -58,6 +69,29 @@ Item {
             return false;
 
         return id === "dashboard" || id === "controlCenter" || id === "notificationsCenter" || id === "music" || id === "calendar" || id === "systemUsage" || id.startsWith("systemTray_");
+    }
+
+    function isCenterWidget(id) {
+        return centerWidgets.indexOf(id) !== -1;
+    }
+
+    // Opens the last capsule panel as a peek. Nothing when one is already open.
+    function peekCenter() {
+        if (openCenterWidget !== "")
+            return ;
+
+        _peeking = true;
+        centerPeek = true;
+        openWidgetInternal(lastCenterWidget);
+        _peeking = false;
+    }
+
+    function closeCenterWidgets() {
+        for (let i = 0; i < centerWidgets.length; i++) {
+            if (isWidgetOpen(centerWidgets[i]))
+                closeWidget(centerWidgets[i]);
+
+        }
     }
 
     function isFocusWidget(id) {
@@ -241,6 +275,12 @@ Item {
                 activeTrayItem = item;
 
         }
+        if (isCenterWidget(widgetId)) {
+            lastCenterWidget = widgetId;
+            if (!_peeking)
+                centerPeek = false;
+
+        }
         let slot = getSlot(widgetId);
         // Rule 1: Focus widgets close each other, but do NOT close bar widgets
         if (slot === "focus") {
@@ -287,6 +327,11 @@ Item {
             openWidgetInternal(widgetId);
     }
 
+    onOpenCenterWidgetChanged: {
+        if (openCenterWidget === "")
+            centerPeek = false;
+
+    }
     onActiveTrayItemChanged: {
         if (isTrayItemValid(activeTrayItem))
             activeTrayItemPinned = true;
