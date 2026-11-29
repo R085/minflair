@@ -58,8 +58,9 @@ Item {
     // On toile's canvas the dots are its places 1..9 (camera landmarks); fail closed without toile.
     readonly property string focusedName: focusedWs ? focusedWs.name : ""
     readonly property bool showPlaces: toile.available && focusedName === "canvas"
-    // The place dots (1..9, then "here"): PlaceDots keeps all slots alive and morphs them.
-    readonly property var placePills: ToileProto.placeDots(toile.placesMask, toile.currentPlace)
+    // The place dots (1..9, then "here"): PlaceDots keeps all slots alive and morphs them. toile's
+    // overview is not a place: no "here", none accented.
+    readonly property var placePills: ToileProto.placeDots(toile.placesMask, toile.currentPlace, toile.overview)
     readonly property int visibleWorkspaceCount: Math.min(SettingsService.numberOfWorkspaces, Math.max(Math.max(activeWsId, maxOccupiedWsId) + 1, 5))
 
     function handleWheel(wheel) {

@@ -458,6 +458,21 @@ test("placeDots_follows_the_current_place_live", () => {
     assert.deepStrictEqual(seq, [[1], [0], [2], [3]]);
 });
 
+test("placeDots_overview_is_not_a_place", () => {
+    for (const c of [0, 3, 1]) {
+        const d = plain(P.placeDots(5, c, true));
+        assert.equal(d.length, 10, "every slot kept, to morph");
+        assert.deepStrictEqual(d.filter((x) => x.shown).map((x) => x.n), [1, 3], "saved places only, no 'here'");
+        assert.equal(d.some((x) => x.current), false, "none accented");
+    }
+    assert.deepStrictEqual(plain(P.placeDots(0, 0, true)).filter((x) => x.shown), [], "no place: nothing");
+    // Out of the overview: as before (only `true` means the overview).
+    for (const o of [false, undefined, 1, "1", null]) {
+        assert.deepStrictEqual(plain(P.placeDots(5, 3, o)), plain(P.placeDots(5, 3)), String(o));
+        assert.deepStrictEqual(plain(P.placeDots(5, 0, o)).filter((x) => x.current).map((x) => x.n), [0], String(o));
+    }
+});
+
 test("placeDots_fail_closed", () => {
     for (const [m, c] of [[-1, 2], [NaN, 2], [1 << 20, 0], ["5", 1], [5, 99], [5, 2], [5, -1]]) {
         const d = plain(P.placeDots(m, c));

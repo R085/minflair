@@ -392,17 +392,21 @@ function placesPills(mask, current) {
 // stay in the list (all PLACE_COUNT + 1 slots, so their delegates live on and can morph out).
 // `current` marks the accented dot: the saved current place, else "here". A malformed mask or
 // current gives no place and the "here" dot (fail closed).
-function placeDots(mask, current) {
+// During toile's overview (`overview` true) the view is on no place and is not one either: the
+// saved places' dots only, none accented, no "here".
+function placeDots(mask, current, overview) {
+    var inOverview = overview === true;
     var pills = placesPills(mask, current);
     var onPlace = false;
     var out = [];
     for (var i = 0; i < pills.length; i++) {
         var q = pills[i];
-        var cur = q.saved && q.current;
+        var cur = !inOverview && q.saved && q.current;
         onPlace = onPlace || cur;
         out.push({ n: q.n, here: false, saved: q.saved, shown: q.saved, current: cur });
     }
-    out.push({ n: 0, here: true, saved: false, shown: !onPlace, current: !onPlace });
+    var here = !inOverview && !onPlace;
+    out.push({ n: 0, here: true, saved: false, shown: here, current: here });
     return out;
 }
 

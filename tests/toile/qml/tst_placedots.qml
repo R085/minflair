@@ -114,6 +114,37 @@ Item {
             compare(dots.implicitWidth, 24);
         }
 
+        // toile's overview is not a place: no "here" dot, none accented; it all morphs, both ways.
+        function test_overview_adds_no_here_and_accents_none() {
+            dots.dots = P.placeDots(5, 0);
+            settle();
+            compare(dot(0).width, 24, "here, accented, before the overview");
+            dots.dots = P.placeDots(5, 0, true);
+            verify(dot(0).width > 20, "here leaves by shrinking, no pop: " + dot(0).width);
+            settle();
+            compare(slot(0).width, 0, "no here dot");
+            verify(!slot(0).visible);
+            compare(dot(1).width, 8, "saved places kept, neutral");
+            compare(dot(3).width, 8);
+            verify(!Qt.colorEqual(dot(1).color, "#ff0000") && !Qt.colorEqual(dot(3).color, "#ff0000"), "none accented");
+            compare(dots.implicitWidth, 8 + 6 + 8);
+            // Out of the overview onto place 3: its dot grows into the pill, from where it was.
+            dots.dots = P.placeDots(5, 3, false);
+            verify(dot(3).width < 10.5, "no jump at the exit: " + dot(3).width);
+            wait(60);
+            verify(dot(3).width > 8 && dot(3).width < 24, "growing: " + dot(3).width);
+            settle();
+            compare(dot(3).width, 24);
+            compare(slot(0).width, 0);
+            // A place-less view out of the overview: "here" morphs back in.
+            dots.dots = P.placeDots(5, 0, true);
+            settle();
+            dots.dots = P.placeDots(5, 0, false);
+            verify(dot(0).width < 2.5, "here comes back from nothing: " + dot(0).width);
+            settle();
+            compare(dot(0).width, 24);
+        }
+
         function test_instant_without_animations() {
             dots.normalMs = 0;
             dots.fastMs = 0;
