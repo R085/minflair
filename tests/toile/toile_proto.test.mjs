@@ -298,3 +298,114 @@ test("isBetaShell", () => {
     assert.equal(P.isBetaShell("/home/r/.config/quickshell", ""), false, "no HOME: say nothing");
     assert.equal(P.isBetaShell("", "/home/r"), false);
 });
+
+test("view_accepts_the_wire_maximum_size", () => {
+    same(P.parseEvent("view,0,0,1,10000000,10000000,0"),
+         { kind: "view", x: 0, y: 0, zoom: 1, w: 10000000, h: 10000000, rest: false });
+    assert.equal(P.parseEvent("view,0,0,1,10000001,1,0"), null);
+    assert.equal(P.parseEvent("view,0,0,1,100000000,1,0"), null);
+});
+
+test("held_events_replay_over_the_hello_reply", () => {
+    const reply = P.parseHello(HELLO); // maximized 1, place 3, mask 5
+    // A newer event, read before the reply, wins.
+    let held = P.holdEvent([], P.parseEvent("maximized,0"));
+    held = P.holdEvent(held, P.parseEvent("place,7,69"));
+    let s = P.replayHello(P.initialState(), reply, held);
+    assert.equal(s.available, true);
+    assert.equal(s.maximized, false);
+    assert.equal(s.currentPlace, 7);
+    assert.equal(s.placesMask, 69);
+    assert.equal(s.monitor, "HDMI-A-2");
+    // An older event ends on the reply's own value (the reply includes it).
+    s = P.replayHello(P.initialState(), reply, [P.parseEvent("maximized,1")]);
+    assert.equal(s.maximized, true);
+    // The plugin unloaded while the reply was on its way.
+    s = P.replayHello(P.initialState(), reply, [P.parseEvent("ready,0")]);
+    assert.equal(s.available, false);
+    assert.equal(s.maximized, false);
+    // No toile at all.
+    s = P.replayHello(P.initialState(), null, []);
+    assert.equal(s.available, false);
+    // The buffer is bounded: 32, the oldest drops.
+    let many = [];
+    for (let i = 0; i < 40; i++)
+        many = P.holdEvent(many, P.parseEvent("place," + (i % 10) + ",0"));
+    assert.equal(many.length, 32);
+    assert.equal(many[0].current, 8);
+});
+
+test("info_drain_one_at_a_time", () => {
+    let q = P.queueInfo([], "a", 1000);
+    q = P.queueInfo(q, "b", 600000);
+    same(q, [{ text: "a", ms: 1500 }, { text: "b", ms: 8000 }]);
+    // OSD busy: nothing is shown, nothing is lost.
+    let r = P.drainInfo(q, true);
+    assert.equal(r.item, null);
+    assert.equal(r.queue.length, 2);
+    // OSD free: the oldest is shown, one only.
+    r = P.drainInfo(q, false);
+    same(r.item, { text: "a", ms: 1500 });
+    same(r.queue, [{ text: "b", ms: 8000 }]);
+    assert.equal(q.length, 2, "the input queue is not changed");
+    r = P.drainInfo(r.queue, false);
+    assert.equal(r.item.text, "b");
+    r = P.drainInfo(r.queue, false);
+    assert.equal(r.item, null);
+    same(r.queue, []);
+    // Five while busy: the first one drops.
+    let q5 = [];
+    for (const t of ["1", "2", "3", "4", "5"])
+        q5 = P.queueInfo(q5, t, 3000);
+    same(q5.map((x) => x.text), ["2", "3", "4", "5"]);
+});
+
+test("scene_refresh_is_single_flight", () => {
+    let f = P.sceneIdle();
+    let a = P.sceneAsk(f);
+    assert.equal(a.send, true);
+    // Asked twice more while in flight: no send, one refresh afterwards.
+    let b = P.sceneAsk(a.flight);
+    assert.equal(b.send, false);
+    let c = P.sceneAsk(b.flight);
+    assert.equal(c.send, false);
+    let d = P.sceneDone(c.flight);
+    assert.equal(d.again, true);
+    same(d.flight, { busy: false, dirty: false });
+    // Not asked again while in flight: done for good.
+    const e = P.sceneDone(P.sceneAsk(P.sceneIdle()).flight);
+    assert.equal(e.again, false);
+});
+
+test("watch_lease_renewal", () => {
+    // Nobody watches: no timer at all.
+    assert.equal(P.watchRenewDelay(0, true), null);
+    assert.equal(P.watchRenewDelay(0, false), null);
+    // Watched: renew well within toile's 60 s; retry sooner after a failure.
+    assert.equal(P.watchRenewDelay(1, true), 45000);
+    assert.equal(P.watchRenewDelay(2, false), 5000);
+    assert.ok(P.watchRenewDelay(1, true) + P.watchRenewDelay(1, false) < 60000);
+    // Event-driven renewal: only when watched, not pending, and the last ok is over 30 s old.
+    assert.equal(P.watchNeedsRenew(1, 100000, 0, false), true);
+    assert.equal(P.watchNeedsRenew(1, 100000, 80000, false), false);
+    assert.equal(P.watchNeedsRenew(1, 100000, 60000, false), true);
+    assert.equal(P.watchNeedsRenew(1, 100000, 0, true), false, "one renewal at a time");
+    assert.equal(P.watchNeedsRenew(0, 100000, 0, false), false);
+    assert.equal(P.watchNeedsRenew(1, 100000, NaN, false), true);
+});
+
+test("bounded_backoff_and_retry_reasons", () => {
+    same([0, 1, 2, 3, 4, 5, 6, 7].map(P.backoffMs), [250, 500, 1000, 2000, 4000, 8000, 16000, 16000]);
+    assert.equal(P.backoffMs(8), null);
+    assert.equal(P.backoffMs(-1), null);
+    assert.equal(P.backoffMs(NaN), null);
+    // Accept-then-close keeps counting; a connection that stayed up 5 s starts afresh.
+    assert.equal(P.reconnectTries(5, 10), 5);
+    assert.equal(P.reconnectTries(5, 4999), 5);
+    assert.equal(P.reconnectTries(5, 5000), 0);
+    assert.equal(P.reconnectTries(5, NaN), 5);
+    for (const r of ["busy", "timeout", "error"])
+        assert.equal(P.isTransient(r), true, r);
+    for (const r of ["closed", "refused", "", null, undefined])
+        assert.equal(P.isTransient(r), false, String(r));
+});

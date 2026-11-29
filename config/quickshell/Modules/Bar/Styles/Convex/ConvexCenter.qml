@@ -262,6 +262,7 @@ Item {
             ThemedText {
                 Layout.alignment: Qt.AlignVCenter
                 text: OsdService.valueText
+                textFormat: Text.PlainText
                 customSize: Constants.sizeSm
                 font.weight: Font.DemiBold
                 color: OsdService.isMuted ? Theme.muted : Theme.fg

@@ -19,12 +19,15 @@ IslandBackground {
     property real notifProgress: (hasActiveNotifications && !isRemovingNotif) ? 1 : 0
     readonly property bool hasActiveOsd: OsdService.isOpen && !hasActiveNotifications && openProgress === 0
     property real osdProgress: hasActiveOsd ? 1 : 0
+    // A one-line notice never makes the pill wider than this: the title elides.
+    readonly property int osdMaxW: 560
+    readonly property int osdPadding: (Constants.sizeSm + 4) * 2
     readonly property real dynamicOsdW: {
         if (OsdService.showProgress)
             return 260;
 
         if (discreteRow && discreteRow.implicitWidth > 0)
-            return Math.round(discreteRow.implicitWidth + (Constants.sizeSm + 4) * 2);
+            return Math.round(Math.min(root.osdMaxW, discreteRow.implicitWidth + root.osdPadding));
 
         return 175;
     }
@@ -176,6 +179,7 @@ IslandBackground {
             ThemedText {
                 Layout.alignment: Qt.AlignVCenter
                 text: OsdService.valueText
+                textFormat: Text.PlainText
                 customSize: Constants.sizeXs + 1
                 font.weight: Font.DemiBold
                 color: OsdService.isMuted ? Theme.muted : Theme.fg
@@ -192,6 +196,8 @@ IslandBackground {
             visible: !OsdService.showProgress
 
             SvgIcon {
+                id: discreteIcon
+
                 Layout.alignment: Qt.AlignVCenter
                 icon: OsdService.icon
                 iconColor: OsdService.isMuted ? Theme.muted : Theme.accent
@@ -201,14 +207,22 @@ IslandBackground {
 
             ThemedText {
                 Layout.alignment: Qt.AlignVCenter
+                Layout.maximumWidth: Math.max(0, root.osdMaxW - root.osdPadding - discreteIcon.implicitWidth - discreteRow.spacing - (badgeLabel.text !== "" ? valueBadge.implicitWidth + discreteRow.spacing : 0))
                 text: OsdService.title
+                // Notices may hold any text: never markup, never an image.
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                maximumLineCount: 1
                 customSize: Constants.sizeXs + 1
                 font.weight: Font.Medium
                 color: OsdService.isMuted ? Theme.muted : Theme.fg
             }
 
             Rectangle {
+                id: valueBadge
+
                 Layout.alignment: Qt.AlignVCenter
+                visible: badgeLabel.text !== ""
                 height: Constants.sizeLg + 2
                 radius: height / 2
                 color: Theme.bgTertiary
@@ -222,6 +236,7 @@ IslandBackground {
 
                     anchors.centerIn: parent
                     text: OsdService.valueText
+                    textFormat: Text.PlainText
                     customSize: Constants.sizeXs
                     font.weight: Font.Bold
                     color: OsdService.isMuted ? Theme.muted : Theme.accent

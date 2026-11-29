@@ -29,13 +29,22 @@ var CAPSULE_MS_MIN = 1500;
 var CAPSULE_MS_MAX = 8000;
 var CAPSULE_MS_DEFAULT = 3000;
 var NOTICE_QUEUE_MAX = 4;
+var HELD_EVENTS_MAX = 32;
+var WATCH_RENEW_MS = 45000;      // toile's lease lasts 60 s
+var WATCH_RETRY_MS = 5000;       // after a refused or timed-out renewal
+var WATCH_STALE_MS = 30000;      // an event renews a watch older than this
+var BACKOFF_FIRST_MS = 250;
+var BACKOFF_MAX_MS = 16000;
+var BACKOFF_TRIES = 8;
+var STABLE_CONNECTION_MS = 5000;
 
 var RE_DIGITS = /^[0-9]+$/;
 var RE_DECIMAL = /^-?[0-9]+(\.[0-9]+)?$/;
 var RE_PRINTABLE = /^[\x20-\x7e]*$/;
 
+// At most 8 digits: enough for the wire's largest whole number, 10000000 (view w and h).
 function _int(token, min, max) {
-    if (typeof token !== "string" || token.length === 0 || token.length > 7 || !RE_DIGITS.test(token))
+    if (typeof token !== "string" || token.length === 0 || token.length > 8 || !RE_DIGITS.test(token))
         return null;
     var v = Number(token);
     return (v >= min && v <= max) ? v : null;
@@ -375,4 +384,83 @@ function cmdPlace(n, cx, cy) {
     if (!_place(n) || !isCoord(cx) || !isCoord(cy))
         return null;
     return "toile place " + n + " " + _fixed(cx, 3) + " " + _fixed(cy, 3);
+}
+
+// Service logic, kept pure so that node can test it. The QML only does the I/O and the timers.
+
+// Events read while a hello reply is on its way, bounded (the oldest drops).
+function holdEvent(held, ev) {
+    return pushNotice(held, ev, HELD_EVENTS_MAX);
+}
+
+// The hello reply, then the held events in order: a newer event wins over the reply, and an older
+// one ends on the value the reply already holds (the reply includes every event before it).
+function replayHello(state, hello, held) {
+    var s = applyHello(state, hello);
+    if (Array.isArray(held)) {
+        for (var i = 0; i < held.length; i++)
+            s = applyEvent(s, held[i]);
+    }
+    return s;
+}
+
+// Info notices: queued with the capsule's duration, shown one at a time while the OSD is free.
+function queueInfo(queue, text, ms) {
+    return pushNotice(queue, { text: String(text), ms: noticeMs(ms) }, NOTICE_QUEUE_MAX);
+}
+
+// -> {queue, item}: item is the notice to show now, or null (OSD busy, or nothing waiting).
+function drainInfo(queue, osdBusy) {
+    var q = Array.isArray(queue) ? queue.slice() : [];
+    if (osdBusy || q.length === 0)
+        return { queue: q, item: null };
+    var item = q.shift();
+    return { queue: q, item: item };
+}
+
+// Scene refresh, single-flight: at most one request in flight and one more afterwards.
+// flight = {busy, dirty}. sceneAsk -> {flight, send}; sceneDone -> {flight, again}.
+function sceneIdle() {
+    return { busy: false, dirty: false };
+}
+
+function sceneAsk(flight) {
+    if (flight.busy)
+        return { flight: { busy: true, dirty: true }, send: false };
+    return { flight: { busy: true, dirty: false }, send: true };
+}
+
+function sceneDone(flight) {
+    return { flight: sceneIdle(), again: flight.dirty === true };
+}
+
+// Watch lease. A renewal is "done" only once toile answered ok.
+function watchNeedsRenew(watchers, nowMs, lastOkMs, pending) {
+    return watchers > 0 && !pending && !(nowMs - lastOkMs <= WATCH_STALE_MS);
+}
+
+// The delay of the next one-shot renewal: null when nobody watches (no timer at all).
+function watchRenewDelay(watchers, ok) {
+    if (!(watchers > 0))
+        return null;
+    return ok ? WATCH_RENEW_MS : WATCH_RETRY_MS;
+}
+
+// Bounded retry delays (reconnect, hello): 0.25 s doubling to 16 s, 8 tries, then null.
+function backoffMs(tries) {
+    if (typeof tries !== "number" || !(tries >= 0) || tries >= BACKOFF_TRIES)
+        return null;
+    return Math.min(BACKOFF_MAX_MS, BACKOFF_FIRST_MS * Math.pow(2, Math.floor(tries)));
+}
+
+// A connection that stayed up this long earns a fresh set of tries; one that accepts and closes
+// at once does not, so the cap still holds.
+function reconnectTries(tries, upMs) {
+    return (upMs >= STABLE_CONNECTION_MS) ? 0 : tries;
+}
+
+// ToileIpc's failure reasons: only these are worth a retry. "closed" (Hyprland closed without a
+// line, e.g. "unknown request": no toile) is not.
+function isTransient(reason) {
+    return reason === "busy" || reason === "timeout" || reason === "error";
 }

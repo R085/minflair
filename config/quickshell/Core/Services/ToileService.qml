@@ -12,8 +12,13 @@ pragma Singleton
 // `available` stays false and nothing else happens.
 //
 // Nothing at rest: driven by events only. `view` and `scene` exist only while a consumer holds a
-// watch (watch(true) when it shows, watch(false) when it hides). The only timers are one-shot: a
-// reply's 2 s bound (ToileIpc) and a reconnection after Hyprland dropped our event socket.
+// watch (watch(true) when it shows, watch(false) when it hides). Every timer is one-shot:
+// - a reply's 2 s bound (ToileIpc);
+// - the lease renewal, armed only while a consumer watches (45 s, 5 s after a failed renewal);
+// - a hello retry after a transient failure, and a reconnection after Hyprland dropped our
+//   event socket (bounded backoff: 0.25 s doubling, 8 tries).
+// The ordering logic (held events, info queue, scene single-flight, lease, backoff) is pure, in
+// toile_proto.js, tested by node.
 Item {
     id: toileService
 
@@ -41,14 +46,16 @@ Item {
     property var _state: Proto.initialState()
     property int _watchers: 0
     property real _lastWatchMs: 0
+    property bool _watchPending: false
     property int _helloSeq: 0
     property bool _helloInFlight: false
+    property int _helloTries: 0
     property var _heldEvents: []
-    property bool _sceneBusy: false
-    property bool _sceneDirty: false
+    property var _sceneFlight: Proto.sceneIdle()
     property var _infoQueue: []
     property int _reconnects: 0
-    property bool _everConnected: false
+    property real _connectedAt: 0
+    property bool _resetting: false
     property bool _betaAnnounced: false
 
     signal notice(string level, string text, int ms)
@@ -56,23 +63,24 @@ Item {
     signal viewRest()
 
     function hello() {
+        helloRetryTimer.stop();
         let seq = ++toileService._helloSeq;
         toileService._helloInFlight = true;
-        ipc.request(Proto.cmdHello(), function(text) {
+        ipc.request(Proto.cmdHello(), function(text, reason) {
             if (seq !== toileService._helloSeq)
                 return ;
 
             toileService._helloInFlight = false;
-            let h = Proto.parseHello(text);
-            let s = Proto.applyHello(toileService._state, h);
-            // Events read while the reply was on its way may be newer than it: replay them in order.
-            // Older ones end on the value the reply already holds.
             let held = toileService._heldEvents;
             toileService._heldEvents = [];
-            for (let i = 0; i < held.length; i++) {
-                s = Proto.applyEvent(s, held[i]);
+            let h = Proto.parseHello(text);
+            if (h === null && Proto.isTransient(reason)) {
+                // Busy, timed out or not connected: keep what we know and ask again later.
+                toileService._retryHello();
+                return ;
             }
-            toileService._setState(s);
+            toileService._helloTries = 0;
+            toileService._setState(Proto.replayHello(toileService._state, h, held));
             if (toileService.available && toileService._watchers > 0) {
                 toileService._sendWatch(true);
                 toileService.refreshScene();
@@ -81,22 +89,25 @@ Item {
     }
 
     // Reference-counted: each consumer calls watch(true) when it shows and watch(false) when it
-    // hides. toile's lease lasts 60 s; it is renewed by the events it carries (after 30 s).
+    // hides. While anyone watches, the service renews toile's 60 s lease itself.
     function watch(on) {
         if (on) {
             toileService._watchers++;
-            if (toileService._watchers === 1 || Date.now() - toileService._lastWatchMs > 30000) {
+            if (toileService._watchers === 1) {
                 toileService._sendWatch(true);
                 toileService.refreshScene();
+            } else {
+                toileService._renewWatch();
             }
         } else {
             if (toileService._watchers === 0)
                 return ;
 
             toileService._watchers--;
-            if (toileService._watchers === 0)
+            if (toileService._watchers === 0) {
+                renewTimer.stop();
                 toileService._sendWatch(false);
-
+            }
         }
     }
 
@@ -104,26 +115,26 @@ Item {
         if (!toileService.available)
             return ;
 
-        if (toileService._sceneBusy) {
-            toileService._sceneDirty = true;
+        let ask = Proto.sceneAsk(toileService._sceneFlight);
+        toileService._sceneFlight = ask.flight;
+        if (!ask.send)
             return ;
-        }
-        toileService._sceneBusy = true;
+
         ipc.request(Proto.cmdScene(), function(text) {
-            toileService._sceneBusy = false;
+            let done = Proto.sceneDone(toileService._sceneFlight);
+            toileService._sceneFlight = done.flight;
             let sc = Proto.parseScene(text);
             if (sc && toileService.available)
                 toileService.scene = sc;
 
-            if (toileService._sceneDirty) {
-                toileService._sceneDirty = false;
+            if (done.again)
                 toileService.refreshScene();
-            }
+
         });
     }
 
-    // Commands. Each returns false when refused before sending (bad number, toile absent); cb, if
-    // given, gets whether toile answered "ok".
+    // Commands. Each returns false when refused before sending (bad number, toile absent, 4
+    // requests in flight); cb, if given, gets whether toile answered "ok".
     function center(cx, cy, glide, cb) {
         return toileService._command(Proto.cmdCenter(cx, cy, glide === true), cb);
     }
@@ -141,28 +152,71 @@ Item {
     }
 
     function _command(cmd, cb) {
-        if (cmd === null || !toileService.available) {
+        let answer = function(ok) {
             if (typeof cb === "function")
-                cb(false);
+                cb(ok);
 
+        };
+        if (cmd === null || !toileService.available) {
+            answer(false);
             return false;
         }
-        ipc.request(cmd, function(text) {
-            if (typeof cb === "function")
-                cb(text === "ok");
-
+        return ipc.request(cmd, function(text) {
+            answer(text === "ok");
         });
-        return true;
     }
 
+    // watch 1 is stamped only once toile answered ok; a failed one retries on the next one-shot.
     function _sendWatch(on) {
         if (!toileService.available)
             return ;
 
-        if (on)
-            toileService._lastWatchMs = Date.now();
+        if (!on) {
+            toileService._lastWatchMs = 0;
+            ipc.request(Proto.cmdWatch(false), null);
+            return ;
+        }
+        if (toileService._watchPending)
+            return ;
 
-        ipc.request(Proto.cmdWatch(on), null);
+        toileService._watchPending = true;
+        renewTimer.stop();
+        ipc.request(Proto.cmdWatch(true), function(text) {
+            toileService._watchPending = false;
+            let ok = (text === "ok");
+            if (ok)
+                toileService._lastWatchMs = Date.now();
+
+            toileService._armRenew(ok);
+        });
+    }
+
+    function _armRenew(ok) {
+        let delay = toileService.available ? Proto.watchRenewDelay(toileService._watchers, ok) : null;
+        if (delay === null) {
+            renewTimer.stop();
+            return ;
+        }
+        renewTimer.interval = delay;
+        renewTimer.restart();
+    }
+
+    // An event renews a watch whose last ok is over 30 s old (and then re-arms the timer).
+    function _renewWatch() {
+        if (Proto.watchNeedsRenew(toileService._watchers, Date.now(), toileService._lastWatchMs, toileService._watchPending))
+            toileService._sendWatch(true);
+
+    }
+
+    function _retryHello() {
+        let delay = Proto.backoffMs(toileService._helloTries);
+        if (delay === null) {
+            console.warn("ToileService: toile does not answer hello, giving up");
+            return ;
+        }
+        toileService._helloTries++;
+        helloRetryTimer.interval = delay;
+        helloRetryTimer.restart();
     }
 
     function _setState(s) {
@@ -182,7 +236,9 @@ Item {
         toileService.sceneSerial = s.sceneSerial;
         if (wasAvailable && !s.available) {
             toileService.scene = null;
-            toileService._sceneDirty = false;
+            toileService._sceneFlight = Proto.sceneIdle();
+            toileService._lastWatchMs = 0;
+            renewTimer.stop();
         }
     }
 
@@ -196,18 +252,19 @@ Item {
             return ;
 
         if (ev.kind !== "notice" && ev.kind !== "hud") {
-            // Bounded like a notice queue: the oldest drops.
             if (toileService._helloInFlight)
-                toileService._heldEvents = Proto.pushNotice(toileService._heldEvents, ev, 32);
+                toileService._heldEvents = Proto.holdEvent(toileService._heldEvents, ev);
 
             toileService._setState(Proto.applyEvent(toileService._state, ev));
         }
         switch (ev.kind) {
         case "ready":
-            if (ev.on)
+            if (ev.on) {
+                toileService._helloTries = 0;
                 toileService.hello();
-            else
+            } else {
                 toileService._infoQueue = [];
+            }
             break;
         case "notice":
             toileService._deliver(ev.level, ev.text, ev.ms);
@@ -235,20 +292,11 @@ Item {
         }
     }
 
-    function _renewWatch() {
-        if (toileService._watchers > 0 && Date.now() - toileService._lastWatchMs > 30000)
-            toileService._sendWatch(true);
-
-    }
-
     // info -> the capsule (one at a time, at most 4 waiting, the oldest drops);
     // warn / error -> a notification card (shell.qml routes the signal).
     function _deliver(level, text, ms) {
         if (level === "info") {
-            toileService._infoQueue = Proto.pushNotice(toileService._infoQueue, {
-                "text": text,
-                "ms": Proto.noticeMs(ms)
-            });
+            toileService._infoQueue = Proto.queueInfo(toileService._infoQueue, text, ms);
             toileService._drainInfo();
         } else {
             toileService.notice(level, text, ms);
@@ -256,13 +304,11 @@ Item {
     }
 
     function _drainInfo() {
-        if (toileService.osdBusy || toileService._infoQueue.length === 0)
-            return ;
+        let next = Proto.drainInfo(toileService._infoQueue, toileService.osdBusy);
+        toileService._infoQueue = next.queue;
+        if (next.item !== null)
+            toileService.notice("info", next.item.text, next.item.ms);
 
-        let q = toileService._infoQueue.slice();
-        let item = q.shift();
-        toileService._infoQueue = q;
-        toileService.notice("info", item.text, item.ms);
     }
 
     function _announceBeta() {
@@ -277,25 +323,30 @@ Item {
 
     function _connectEvents() {
         let path = Hyprland.eventSocketPath;
-        if (!path)
+        if (!path || eventSocket.connected)
             return ;
 
         eventSocket.path = path;
+        // Cleared first, so that a stale "wanted" flag after a failed connect cannot make the
+        // next `connected = true` a no-op. The state change this may cause is ours: ignored.
+        toileService._resetting = true;
+        eventSocket.connected = false;
+        toileService._resetting = false;
         eventSocket.connected = true;
     }
 
     // Hyprland drops an event-socket client that leaves more than 63 events unread (spike S1b).
-    // Reconnect with a one-shot timer (0.25 s, doubling, 8 tries), then say hello again.
     function _scheduleReconnect() {
         if (reconnectTimer.running || eventSocket.connected)
             return ;
 
-        if (toileService._reconnects >= 8) {
+        let delay = Proto.backoffMs(toileService._reconnects);
+        if (delay === null) {
             console.warn("ToileService: Hyprland event socket lost, giving up");
             return ;
         }
-        reconnectTimer.interval = Math.min(16000, 250 * Math.pow(2, toileService._reconnects));
         toileService._reconnects++;
+        reconnectTimer.interval = delay;
         reconnectTimer.restart();
     }
 
@@ -327,13 +378,18 @@ Item {
         id: eventSocket
 
         onConnectionStateChanged: {
-            if (connected) {
-                toileService._reconnects = 0;
-                if (toileService._everConnected)
-                    toileService.hello();
+            if (toileService._resetting)
+                return ;
 
-                toileService._everConnected = true;
+            if (connected) {
+                // Every connect, the first included: a ready,1 sent before we listened is not lost.
+                toileService._connectedAt = Date.now();
+                toileService.hello();
             } else {
+                // Accept-then-close keeps counting towards the 8 tries; 5 s up starts afresh.
+                let up = toileService._connectedAt > 0 ? Date.now() - toileService._connectedAt : 0;
+                toileService._reconnects = Proto.reconnectTries(toileService._reconnects, up);
+                toileService._connectedAt = 0;
                 toileService._scheduleReconnect();
             }
         }
@@ -354,6 +410,20 @@ Item {
 
         repeat: false
         onTriggered: toileService._connectEvents()
+    }
+
+    Timer {
+        id: helloRetryTimer
+
+        repeat: false
+        onTriggered: toileService.hello()
+    }
+
+    Timer {
+        id: renewTimer
+
+        repeat: false
+        onTriggered: toileService._sendWatch(true)
     }
 
 }

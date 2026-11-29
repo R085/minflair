@@ -7,8 +7,8 @@ import Quickshell.Io
 // one Socket per request, written once connected (spike S1), with no "\n" (toile's parser would
 // accept one, Hyprland does not need one). Hyprland answers one line ending in "\n", then closes.
 //
-// Bounded: at most 4 requests in flight (beyond that, cb(null) at once) and a one-shot 2 s timer
-// per request. Commands come from toile_proto.js (fixed words and validated numbers); they are
+// Bounded: at most 4 requests in flight (beyond that, cb(null, "busy") at once) and a one-shot 2 s
+// timer per request. Commands come from toile_proto.js (fixed words and validated numbers); they are
 // checked again here, so that nothing else can ever be written to the socket.
 Item {
     id: ipc
@@ -17,18 +17,25 @@ Item {
     readonly property int timeoutMs: 2000
     property int inFlight: 0
 
-    // cb(text | null): the reply line without its "\n", or null on any failure.
+    // cb(text, reason): text is the reply line without its "\n", or null on a failure; reason is
+    // then "refused" (bad command, no Hyprland), "busy" (4 in flight), "timeout", "error" (could
+    // not connect) or "closed" (Hyprland closed without a line: "unknown request", no toile).
+    // Returns false when the request was refused at once (cb has already run).
     function request(cmd, cb) {
-        let done = (typeof cb === "function") ? cb : function(text) {
+        let done = (typeof cb === "function") ? cb : function(text, reason) {
         };
         if (typeof cmd !== "string" || cmd.length === 0 || cmd.length > 128 || !/^toile( [a-z0-9.-]+)+$/.test(cmd)) {
-            done(null);
-            return ;
+            done(null, "refused");
+            return false;
         }
         let path = Hyprland.requestSocketPath;
-        if (!path || ipc.inFlight >= ipc.maxInFlight) {
-            done(null);
-            return ;
+        if (!path) {
+            done(null, "refused");
+            return false;
+        }
+        if (ipc.inFlight >= ipc.maxInFlight) {
+            done(null, "busy");
+            return false;
         }
         // Counted first: a request can finish while it is being created.
         ipc.inFlight++;
@@ -39,8 +46,10 @@ Item {
         });
         if (!req) {
             ipc.inFlight = Math.max(0, ipc.inFlight - 1);
-            done(null);
+            done(null, "error");
+            return false;
         }
+        return true;
     }
 
     Component {
@@ -59,7 +68,7 @@ Item {
             property Timer timer: Timer {
                 interval: ipc.timeoutMs
                 repeat: false
-                onTriggered: req.finish(false)
+                onTriggered: req.finish("timeout")
             }
             property Socket socket: Socket {
                 parser: SplitParser {
@@ -68,7 +77,7 @@ Item {
                         if (!req.hasReply) {
                             req.reply = data;
                             req.hasReply = true;
-                            req.finish(true);
+                            req.finish("");
                         }
                     }
                 }
@@ -83,15 +92,18 @@ Item {
                     } else if (req.wasConnected) {
                         // Closed without a full line ("unknown request" has no "\n"). The bytes
                         // before the close were already parsed: readyRead comes before it.
-                        req.finish(false);
+                        req.finish("closed");
                     }
                 }
                 onError: function(error) {
-                    req.finish(false);
+                    // Once connected, an error is Hyprland closing (PeerClosedError), not a failure
+                    // worth a retry.
+                    req.finish(req.wasConnected ? "closed" : "error");
                 }
             }
 
-            function finish(ok) {
+            // reason: "" for a reply, else why there is none.
+            function finish(reason) {
                 if (finished)
                     return ;
 
@@ -99,14 +111,16 @@ Item {
                 timer.stop();
                 ipc.inFlight = Math.max(0, ipc.inFlight - 1);
                 let cb = callback;
-                let result = (ok && hasReply) ? reply : null;
+                let ok = (reason === "" && hasReply);
+                let result = ok ? reply : null;
+                let why = ok ? "" : (reason || "error");
                 callback = null;
                 if (socket.connected)
                     socket.connected = false;
 
                 req.destroy();
                 try {
-                    cb(result);
+                    cb(result, why);
                 } catch (e) {
                     console.warn("ToileIpc: callback failed: " + e);
                 }
