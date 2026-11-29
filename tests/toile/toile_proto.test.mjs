@@ -425,3 +425,11 @@ test("placesPills", () => {
         assert.equal(q.some((x) => x.saved || x.current), false, String([m, c]));
     }
 });
+
+test("placesPills_invalid_current_keeps_mask", () => {
+    for (const c of [-1, 0, 10, 1.5, NaN, "3", null, undefined]) {
+        const q = plain(P.placesPills(5, c));
+        assert.deepStrictEqual(q.filter((x) => x.saved).map((x) => x.n), [1, 3], String(c));
+        assert.equal(q.some((x) => x.current), false, String(c));
+    }
+});

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -58,6 +59,8 @@ Item {
     readonly property string focusedName: focusedWs ? focusedWs.name : ""
     readonly property bool showPlaces: toile.available && focusedName === "canvas"
     readonly property var placePills: ToileProto.placesPills(toile.placesMask, toile.currentPlace)
+    readonly property var slotPills: showPlaces ? placePills : []
+    readonly property int slotCount: showPlaces ? placePills.length : SettingsService.numberOfWorkspaces
     readonly property int visibleWorkspaceCount: Math.min(SettingsService.numberOfWorkspaces, Math.max(Math.max(activeWsId, maxOccupiedWsId) + 1, 5))
 
     function handleWheel(wheel) {
@@ -110,15 +113,15 @@ Item {
         spacing: root.dotSpacing
 
         Repeater {
-            model: root.showPlaces ? root.placePills : SettingsService.numberOfWorkspaces
+            model: root.slotCount
 
             Item {
                 id: wsSlot
 
-                required property var modelData
+                required property int index
 
-                readonly property int wsId: pill !== null ? pill.n : (typeof modelData === "number" ? modelData + 1 : 1)
-                readonly property var pill: typeof modelData === "object" ? modelData : null
+                                readonly property int wsId: index + 1
+                readonly property var pill: root.slotPills[wsId - 1] || null
                 readonly property bool isVisibleSlot: pill !== null || wsId <= root.visibleWorkspaceCount
                 readonly property bool clickable: pill === null || pill.saved
                 readonly property var workspace: Hyprland.workspaces.values.find((ws) => {
