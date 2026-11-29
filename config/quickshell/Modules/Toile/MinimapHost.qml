@@ -18,8 +18,7 @@ import "minimap.js" as Mini
 // what now owns the screen), the corner is inert and nothing reaches the mask: fail closed.
 //
 // When it shows (Mini.nextMode):
-// - peek: the pointer rests 400 ms in the corner (8 x 8, 2 x 2 when the frame is melted around an
-//   anchored window); it folds 400 ms after the pointer left the map and the corner, never
+// - peek: the pointer rests 400 ms in the corner (8 x 8); it folds 400 ms after the pointer left the map and the corner, never
 //   during a drag on it;
 // - overview: shown while toile's overview is on (`overview,1`), folds at `overview,0` unless
 //   hovered (then a peek) or pinned;
@@ -49,8 +48,6 @@ Item {
 
     // ---- inputs (ConvexPanels)
     property bool allowed: false
-    property bool toileOpen: false          // ConvexDesktop.toileOpen: the frame is melted
-    property real bezelProg: 1
     property int bezelSize: Constants.sizeXs
     property bool blocked: false            // a sidebar or drawer is open
 
@@ -58,7 +55,7 @@ Item {
     // Off at once when the map is denied (the fold is then instant too): the mask never outlives
     // the visible map, leaving convex mode or under a fullscreen window.
     readonly property var maskRegion: Mini.liveRegion(surface.maskRect, root.allowed)
-    readonly property var cornerRegion: root.allowed ? Mini.cornerRect(root.width, root.height, root.toileOpen) : null
+    readonly property var cornerRegion: root.allowed ? Mini.cornerRect(root.width, root.height) : null
     property string mode: "closed"
     readonly property var map: surface.currentItem
     readonly property bool hovered: zone.hovered || (root.map !== null && root.map.hovered === true)
@@ -172,7 +169,7 @@ Item {
     MorphSurface {
         id: surface
 
-        seed: Mini.seedRect(root.width, root.height, root.bezelSize * root.bezelProg, root.bezelSize, Constants.size2Xl)
+        seed: Mini.seedRect(root.width, root.height, root.bezelSize, root.bezelSize, Constants.size2Xl)
         contentKey: root.mode !== "closed" && root.allowed ? "minimap" : ""
         sources: ({
             "minimap": mapComponent
@@ -226,7 +223,7 @@ Item {
     DwellZone {
         id: zone
 
-        readonly property var corner: Mini.cornerRect(root.width, root.height, root.toileOpen)
+        readonly property var corner: Mini.cornerRect(root.width, root.height)
 
         z: 2
         x: zone.corner.x

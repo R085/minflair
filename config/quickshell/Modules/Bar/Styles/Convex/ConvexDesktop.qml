@@ -30,10 +30,6 @@ PanelWindow {
     // toile's canvas is on this screen (both names known; never without toile).
     readonly property var toile: ToileService
     readonly property bool toileHere: toile.available && Proto.appliesToScreen(root.screen ? root.screen.name : "", toile.monitor)
-    // toile keeps a maximized window anchored on this screen's canvas: the side and bottom bands melt
-    // away (visually and in the input mask), and come back with ToileService losing toile.
-    readonly property bool toileOpen: root.toileHere && toile.maximized
-    property real bezelProg: toileOpen ? 0 : 1
     readonly property bool needsFocus: root.isConvexMode && AppState.isFocusWidgetOpen && convexPanels.hasAnyDrawerOpen
     // The capsule's panel is open as a peek and nothing else is open: only the capsule takes clicks.
     readonly property bool isPeekAlone: convexPanels.isConvexCenterOpen && !convexPanels.hasAnyPanelOpen && AppState.centerPeek
@@ -131,8 +127,6 @@ PanelWindow {
             bezelSize: root.bezelSize
             notificationService: root.notificationService
             minimapAllowed: root.isConvexMode && !root.hasFullscreen && root.toileHere
-            toileOpen: root.toileOpen
-            bezelProg: root.bezelProg
         }
 
         ConvexFrameBezel {
@@ -145,7 +139,6 @@ PanelWindow {
             activeBarStyle: root.activeBarStyle
             bezelSize: root.bezelSize
             fsTransitionProg: root.fsTransitionProg
-            bezelProg: root.bezelProg
         }
 
         Item {
@@ -241,14 +234,6 @@ PanelWindow {
 
     }
 
-    Behavior on bezelProg {
-        NumberAnimation {
-            duration: Constants.animNormal
-            easing.type: Easing.InOutCubic
-        }
-
-    }
-
     mask: Region {
         // Top border + Bar
         Region {
@@ -262,24 +247,24 @@ PanelWindow {
         Region {
             x: 0
             y: root.barHeight * root.fsTransitionProg
-            width: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg * root.bezelProg) : 0
+            width: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg) : 0
             height: root.isConvexMode ? root.height : 0
         }
 
         // Right border
         Region {
-            x: root.width - (root.bezelSize * root.fsTransitionProg * root.bezelProg)
+            x: root.width - (root.bezelSize * root.fsTransitionProg)
             y: root.barHeight * root.fsTransitionProg
-            width: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg * root.bezelProg) : 0
+            width: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg) : 0
             height: root.isConvexMode ? root.height : 0
         }
 
         // Bottom border
         Region {
-            x: root.bezelSize * root.fsTransitionProg * root.bezelProg
-            y: root.height - (root.bezelSize * root.fsTransitionProg * root.bezelProg)
-            width: root.isConvexMode ? (root.width - (2 * root.bezelSize * root.fsTransitionProg * root.bezelProg)) : 0
-            height: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg * root.bezelProg) : 0
+            x: root.bezelSize * root.fsTransitionProg
+            y: root.height - (root.bezelSize * root.fsTransitionProg)
+            width: root.isConvexMode ? (root.width - (2 * root.bezelSize * root.fsTransitionProg)) : 0
+            height: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg) : 0
         }
 
         // Active Panels Overlay (Full Screen for Clicks/Focus). Not for a peek of the capsule's
@@ -324,7 +309,7 @@ PanelWindow {
         }
 
         // Its active corner, while toile's canvas is on this screen: 8 x 8 (inside the bands
-        // already), 2 x 2 when the frame is melted around an anchored window.
+        // already).
         Region {
             readonly property var r: root.isConvexMode ? convexPanels.minimapCorner : null
 

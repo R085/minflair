@@ -14,11 +14,8 @@ Item {
     required property int barHeight
     required property int bezelSize
     required property var notificationService
-    // toile's minimap (MinimapHost): may it show on this screen, is the frame melted around an
-    // anchored window, and the frame bands' live thickness (0..1 of bezelSize).
+    // toile's minimap (MinimapHost): may it show on this screen.
     property bool minimapAllowed: false
-    property bool toileOpen: false
-    property real bezelProg: 1
     // Its input regions, for ConvexDesktop's mask: {x, y, w, h} in whole pixels, or null.
     readonly property var minimapMask: minimapHost.maskRegion
     readonly property var minimapCorner: minimapHost.cornerRegion
@@ -49,8 +46,6 @@ Item {
 
         anchors.fill: parent
         allowed: root.minimapAllowed
-        toileOpen: root.toileOpen
-        bezelProg: root.bezelProg
         bezelSize: root.bezelSize
         blocked: root.hasAnyPanelOpen
     }

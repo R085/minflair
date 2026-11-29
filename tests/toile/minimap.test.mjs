@@ -196,8 +196,7 @@ test("hitWindow_finds_the_topmost", () => {
 });
 
 test("corner_seed_and_mask_region", () => {
-    same(M.cornerRect(1920, 1080, false), { x: 1912, y: 1072, w: 8, h: 8 });
-    same(M.cornerRect(1920, 1080, true), { x: 1918, y: 1078, w: 2, h: 2 });
+    same(M.cornerRect(1920, 1080), { x: 1912, y: 1072, w: 8, h: 8 });
     same(M.seedRect(1920, 1080, 8, 8, 24), { x: 1904, y: 1064, w: 8, h: 8, r: 24 });
     same(M.seedRect(1920, 1080, 0, 8, 24), { x: 1912, y: 1072, w: 8, h: 8, r: 24 });
     // Outward rounding: every touched pixel, never one more.

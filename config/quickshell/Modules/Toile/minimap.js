@@ -18,8 +18,7 @@ var WINDOW_MIN_H = 3;
 var CAMERA_MIN_W = 10;
 var CAMERA_MIN_H = 6;
 var PIN_SIZE = 14;
-var CORNER = 8;                // the active corner, frame shown
-var CORNER_OPEN = 2;           // the active corner, frame melted around an anchored window
+var CORNER = 8;                // the active corner
 var COORD_MAX = 1e7;           // toile refuses any coordinate beyond
 var ZOOM_STEP = 1.1;           // one wheel notch
 var WHEEL_NOTCH = 120;         // angleDelta of one notch
@@ -236,10 +235,9 @@ function inside(r, p) {
     return r !== null && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }
 
-// The active corner of a screen of w x h: 8 x 8, or 2 x 2 while the frame is melted.
-function cornerRect(w, h, toileOpen) {
-    var c = toileOpen === true ? CORNER_OPEN : CORNER;
-    return { x: w - c, y: h - c, w: c, h: c };
+// The active corner of a screen of w x h: 8 x 8 (the frame is always shown).
+function cornerRect(w, h) {
+    return { x: w - CORNER, y: h - CORNER, w: CORNER, h: CORNER };
 }
 
 // The seed of the morph: the frame's inner bottom-right corner, a `size` x `size` square
