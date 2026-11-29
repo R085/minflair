@@ -1,0 +1,141 @@
+.pragma library
+// The pure half of MorphSurface: interpolation, the three overlapping phases of a morph, and its
+// timeline as a small reducer, with no Qt and no QML type, so that node can test it
+// (tests/toile/morph.test.mjs).
+//
+// A rectangle is {x, y, w, h, r} (r: corner radius). A corner is a Qt.Corner value: 0 top left,
+// 1 top right, 2 bottom left, 3 bottom right (bit 0: right, bit 1: bottom).
+//
+// Top-level declarations are `var` and `function` only: tests/toile/load_qmljs.mjs reads them as
+// properties of a vm context.
+
+var OUT_END = 0.3;          // the outgoing content is gone after the first 30 % of the timeline
+var OUT_SCALE = 0.96;
+var IN_START = 0.4;         // the incoming content shows during the last 60 %
+var IN_SCALE = 0.94;
+
+function clamp01(v) {
+    return v > 0 ? (v < 1 ? v : 1) : 0;     // NaN -> 0
+}
+
+function lerp(a, b, t) {
+    return a + (b - a) * t;
+}
+
+// Where p is inside [from, to], as a fraction bounded to [0, 1]. An empty window is a step.
+function phase(p, from, to) {
+    if (!(to > from))
+        return p >= to ? 1 : 0;
+    return clamp01((p - from) / (to - from));
+}
+
+function rect(x, y, w, h, r) {
+    return { x: x, y: y, w: w, h: h, r: r || 0 };
+}
+
+function copyRect(a) {
+    return a ? rect(a.x, a.y, a.w, a.h, a.r) : null;
+}
+
+function mixRect(a, b, t) {
+    return rect(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.w, b.w, t), lerp(a.h, b.h, t),
+                lerp(a.r || 0, b.r || 0, t));
+}
+
+// The smallest rectangle holding both (either may be null); the larger radius.
+function unionRect(a, b) {
+    if (!a)
+        return copyRect(b);
+    if (!b)
+        return copyRect(a);
+    var x = Math.min(a.x, b.x);
+    var y = Math.min(a.y, b.y);
+    return rect(x, y, Math.max(a.x + a.w, b.x + b.w) - x, Math.max(a.y + a.h, b.y + b.h) - y,
+                Math.max(a.r || 0, b.r || 0));
+}
+
+// The look of the content leaving: faded and shrunk to 0.96 over the first 30 %.
+function outgoing(p) {
+    var q = phase(p, 0, OUT_END);
+    return { opacity: 1 - q, scale: 1 - (1 - OUT_SCALE) * q };
+}
+
+// The look of the content arriving: from nothing at 0.94 to full size over the last 60 %.
+function incoming(p) {
+    var q = phase(p, IN_START, 1);
+    return { opacity: q, scale: IN_SCALE + (1 - IN_SCALE) * q };
+}
+
+// The same phases, starting from the look a slot had when the target changed mid-course (so a
+// retarget never makes a content flash). With {1, 1} and {0, 0.94} they equal outgoing / incoming.
+function outgoingFrom(p, start) {
+    var q = phase(p, 0, OUT_END);
+    return { opacity: start.opacity * (1 - q), scale: lerp(start.scale, OUT_SCALE, q) };
+}
+
+function incomingFrom(p, start) {
+    var q = phase(p, IN_START, 1);
+    return { opacity: lerp(start.opacity, 1, q), scale: lerp(start.scale, 1, q) };
+}
+
+// The rectangle of this size ({w, h[, r]}) whose corner `corner` stays where outer's is.
+function anchoredRect(size, corner, outer) {
+    var right = (corner & 1) !== 0;
+    var bottom = (corner & 2) !== 0;
+    return rect(right ? outer.x + outer.w - size.w : outer.x,
+                bottom ? outer.y + outer.h - size.h : outer.y,
+                size.w, size.h, size.r !== undefined ? size.r : outer.r);
+}
+
+// What the host puts in its window mask: the open rectangle from the start of an opening to the
+// end of a closing, nothing when folded at rest.
+function maskRect(openRect, key, busy) {
+    return key !== "" || busy ? openRect : null;
+}
+
+// Qt's Easing.OutQuint (opening, switching) and Easing.OutCubic (closing into the seed).
+function ease(p, opening) {
+    var t = 1 - clamp01(p);
+    return opening ? 1 - t * t * t * t * t : 1 - t * t * t;
+}
+
+// ---- The timeline, as a reducer. State: {seed, key, settledKey, busy, opening, progress (linear,
+// 0..1), from, to, rect}. MorphSurface keeps one and feeds it the live geometry.
+
+function initialState(seed) {
+    var s = copyRect(seed);
+    return { seed: s, key: "", settledKey: "", busy: false, opening: false, progress: 1,
+             from: s, to: s, rect: s };
+}
+
+// The target becomes `targetKey`, whose open geometry is `openRect` (ignored for "", which folds
+// into the seed). The new timeline starts from the current geometry; with animations off the final
+// state comes at once, never busy.
+function stepState(state, targetKey, animationsOn, openRect) {
+    if (targetKey === state.key)
+        return state;
+    var to = copyRect(targetKey === "" ? state.seed : openRect);
+    var opening = targetKey !== "";
+    if (!animationsOn)
+        return { seed: state.seed, key: targetKey, settledKey: targetKey, busy: false, opening: opening,
+                 progress: 1, from: to, to: to, rect: to };
+    var now = copyRect(state.rect);
+    return { seed: state.seed, key: targetKey, settledKey: state.settledKey, busy: true, opening: opening,
+             progress: 0, from: now, to: to, rect: now };
+}
+
+// The state at linear progress p (0..1); at 1 the morph settles.
+function advance(state, p) {
+    if (!state.busy)
+        return state;
+    var q = clamp01(p);
+    if (q >= 1)
+        return settle(state);
+    return { seed: state.seed, key: state.key, settledKey: state.settledKey, busy: true, opening: state.opening,
+             progress: q, from: state.from, to: state.to, rect: mixRect(state.from, state.to, ease(q, state.opening)) };
+}
+
+function settle(state) {
+    return { seed: state.seed, key: state.key, settledKey: state.key, busy: false, opening: state.opening,
+             progress: 1, from: state.to, to: state.to, rect: copyRect(state.to) };
+}
