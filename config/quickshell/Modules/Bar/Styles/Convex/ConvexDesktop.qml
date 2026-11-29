@@ -27,10 +27,12 @@ PanelWindow {
     property int bezelSize: Constants.sizeXs
     property bool hasFullscreen: (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen) ? HyprlandService.isTrueFullscreen : false
     property real fsTransitionProg: hasFullscreen ? 0 : 1
+    // toile's canvas is on this screen (both names known; never without toile).
+    readonly property var toile: ToileService
+    readonly property bool toileHere: toile.available && Proto.appliesToScreen(root.screen ? root.screen.name : "", toile.monitor)
     // toile keeps a maximized window anchored on this screen's canvas: the side and bottom bands melt
     // away (visually and in the input mask), and come back with ToileService losing toile.
-    readonly property var toile: ToileService
-    readonly property bool toileOpen: toile.available && toile.maximized && Proto.appliesToScreen(root.screen ? root.screen.name : "", toile.monitor)
+    readonly property bool toileOpen: root.toileHere && toile.maximized
     property real bezelProg: toileOpen ? 0 : 1
     readonly property bool needsFocus: root.isConvexMode && AppState.isFocusWidgetOpen && convexPanels.hasAnyDrawerOpen
     // The capsule's panel is open as a peek and nothing else is open: only the capsule takes clicks.
@@ -128,6 +130,9 @@ PanelWindow {
             barHeight: root.barHeight
             bezelSize: root.bezelSize
             notificationService: root.notificationService
+            minimapAllowed: root.isConvexMode && !root.hasFullscreen && root.toileHere
+            frameMelted: root.toileOpen
+            bezelProg: root.bezelProg
         }
 
         ConvexFrameBezel {
@@ -303,6 +308,29 @@ PanelWindow {
             y: 0
             width: isConvexExpanded ? (cW + 2 * pad) : 0
             height: isConvexExpanded ? (cH + 2 * pad) : 0
+        }
+
+        // toile's minimap: exactly the surface on every frame of its morph (the union of where it
+        // started and where it goes, whole pixels rounded outwards; nothing when folded), so a click
+        // in it never reaches the window under it and a click beside it reaches the canvas.
+        Region {
+            readonly property var r: convexPanels.minimapMask
+
+            x: r ? r.x : 0
+            y: r ? r.y : 0
+            width: r ? r.w : 0
+            height: r ? r.h : 0
+        }
+
+        // Its active corner, while toile's canvas is on this screen: 8 x 8 (inside the bands
+        // already), 2 x 2 when the frame is melted around an anchored window.
+        Region {
+            readonly property var r: convexPanels.minimapCorner
+
+            x: r ? r.x : 0
+            y: r ? r.y : 0
+            width: r ? r.w : 0
+            height: r ? r.h : 0
         }
 
     }

@@ -6,6 +6,7 @@ import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Dashboard
+import "../../../Toile"
 
 Item {
     id: root
@@ -13,6 +14,14 @@ Item {
     required property int barHeight
     required property int bezelSize
     required property var notificationService
+    // toile's minimap (MinimapHost): may it show on this screen, is the frame melted around an
+    // anchored window, and the frame bands' live thickness (0..1 of bezelSize).
+    property bool minimapAllowed: false
+    property bool frameMelted: false
+    property real bezelProg: 1
+    // Its input regions, for ConvexDesktop's mask: {x, y, w, h} in whole pixels, or null.
+    readonly property var minimapMask: minimapHost.maskRegion
+    readonly property var minimapCorner: minimapHost.cornerRegion
     property alias dashboardWidget: sidebarDashboard
     property alias controlCenterWidget: rightHost.controlCenterWidget
     property alias notificationsCenterWidget: rightHost.notificationsCenterWidget
@@ -31,6 +40,19 @@ Item {
         onClicked: {
             AppState.closeAllWidgets();
         }
+    }
+
+    // toile's minimap, out of the frame's bottom-right corner. Here, below the sidebars and the
+    // drawer, which take the screen when open (an open one folds a map that is not pinned).
+    MinimapHost {
+        id: minimapHost
+
+        anchors.fill: parent
+        allowed: root.minimapAllowed
+        frameMelted: root.frameMelted
+        bezelProg: root.bezelProg
+        bezelSize: root.bezelSize
+        blocked: root.hasAnyPanelOpen
     }
 
     // Left Sidebar: Dashboard

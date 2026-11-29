@@ -1,0 +1,250 @@
+// Unit tests for config/quickshell/Modules/Toile/minimap.js, the pure half of toile's minimap.
+// Run: node --test tests/toile/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadQmlJs } from "./load_qmljs.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const M = loadQmlJs(join(root, "config/quickshell/Modules/Toile/minimap.js"));
+
+const plain = (v) => (v === null || v === undefined ? v : JSON.parse(JSON.stringify(v)));
+const same = (actual, expected, msg) => assert.deepStrictEqual(plain(actual), expected, msg);
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ""} ${a} != ${b} (±${tol})`);
+const finite = (r) => ["x", "y", "w", "h"].every((k) => Number.isFinite(r[k]));
+
+const view = { x: 0, y: 0, zoom: 1, w: 1920, h: 1080 };
+
+test("world_empty_is_the_view_alone", () => {
+    const w = M.worldBounds(null, view, null, false);
+    near(w.x, -0.08 * 1920, 1e-9, "x");
+    near(w.y, -0.08 * 1080, 1e-9, "y");
+    near(w.w, 1920 * 1.16, 1e-9, "w");
+    near(w.h, 1080 * 1.16, 1e-9, "h");
+    const empty = M.worldBounds({ windows: [], places: [] }, view, null, false);
+    same(empty, plain(w), "an empty scene adds nothing");
+    // No view yet, no scene: still a usable world, never null.
+    const none = M.worldBounds(null, { x: 0, y: 0, zoom: 1, w: 0, h: 0 }, null, false);
+    assert.ok(finite(none) && none.w >= 1 && none.h >= 1, JSON.stringify(none));
+});
+
+test("world_one_window", () => {
+    const scene = { windows: [{ x: 3000, y: 0, w: 1000, h: 1080, f: false, m: false }], places: [] };
+    const w = M.worldBounds(scene, view, null, false);
+    // content: x 0..4000, y 0..1080
+    near(w.x, -0.08 * 4000, 1e-9);
+    near(w.w, 4000 * 1.16, 1e-9);
+    near(w.y, -0.08 * 1080, 1e-9);
+    near(w.h, 1080 * 1.16, 1e-9);
+    // Broken boxes are left out.
+    const bad = { windows: [{ x: NaN, y: 0, w: 10, h: 10 }, { x: 0, y: 0, w: -5, h: 10 }, { x: 0, y: 0, w: 0, h: 0 }] };
+    same(M.worldBounds(bad, view, null, false), plain(M.worldBounds(null, view, null, false)));
+});
+
+test("world_window_far_away_stays_finite", () => {
+    const scene = { windows: [{ x: 1e7, y: -1e7, w: 1e7, h: 1e7 }], places: [{ n: 1, x: -1e7, y: 1e7, zoom: 0.05 }] };
+    const w = M.worldBounds(scene, view, null, false);
+    assert.ok(finite(w), JSON.stringify(w));
+    const f = M.fit(w, 288, 180, 12);
+    assert.ok(Number.isFinite(f.s) && f.s > 0 && Number.isFinite(f.ox) && Number.isFinite(f.oy), JSON.stringify(f));
+    const m = M.toMini({ x: 1e7, y: -1e7 }, f);
+    assert.ok(Number.isFinite(m.x) && Number.isFinite(m.y));
+    assert.ok(m.x >= 0 && m.x <= 288 && m.y >= 0 && m.y <= 180, JSON.stringify(m));
+    // Even absurd values give a finite fit.
+    const huge = M.worldBounds({ windows: [{ x: 1e308, y: 0, w: 1e308, h: 1 }] }, view, null, false);
+    assert.ok(finite(huge));
+    const hf = M.fit(huge, 288, 180, 12);
+    assert.ok(Number.isFinite(hf.s) && hf.s > 0);
+});
+
+test("world_includes_the_pins", () => {
+    const scene = { windows: [], places: [{ n: 2, x: 5000, y: 5000, zoom: 1 }] };
+    const w = M.worldBounds(scene, view, null, false);
+    // the pin is the centre of place 2's view: (5960, 5540)
+    assert.ok(w.x + w.w >= 5960 && w.y + w.h >= 5540, JSON.stringify(w));
+});
+
+test("fit_centres_and_keeps_the_padding", () => {
+    const world = { x: 0, y: 0, w: 1000, h: 100 };
+    const f = M.fit(world, 288, 180, 12);
+    near(f.s, 264 / 1000, 1e-12);
+    const tl = M.toMini({ x: 0, y: 0 }, f);
+    const br = M.toMini({ x: 1000, y: 100 }, f);
+    near(tl.x, 12, 1e-9, "left at the padding");
+    near(br.x, 276, 1e-9, "right at the padding");
+    near((tl.y + br.y) / 2, 90, 1e-9, "centred vertically");
+});
+
+test("toMini_toCanvas_round_trip_within_one_pixel", () => {
+    const worlds = [
+        { x: -500, y: -300, w: 4000, h: 2500 },
+        { x: -1e7, y: -1e7, w: 2e7, h: 2e7 },
+        { x: 0.25, y: 0.5, w: 1, h: 1 },
+    ];
+    for (const world of worlds) {
+        const f = M.fit(world, 288, 180, 12);
+        for (let mx = 0; mx <= 288; mx += 37) {
+            for (let my = 0; my <= 180; my += 23) {
+                const c = M.toCanvas({ x: mx, y: my }, f);
+                const back = M.toMini(c, f);
+                near(back.x, mx, 1, "map x");
+                near(back.y, my, 1, "map y");
+            }
+        }
+        const p = { x: world.x + world.w / 3, y: world.y + world.h / 5 };
+        const again = M.toCanvas(M.toMini(p, f), f);
+        near(again.x, p.x, 1, "canvas x");
+        near(again.y, p.y, 1, "canvas y");
+    }
+});
+
+test("world_only_grows_while_moving", () => {
+    const prev = M.worldBounds({ windows: [{ x: -5000, y: -5000, w: 10000, h: 10000 }] }, view, null, false);
+    // The window is gone and the view is small: at rest the world shrinks ...
+    const rest = M.worldBounds(null, view, prev, false);
+    assert.ok(rest.w < prev.w && rest.h < prev.h);
+    // ... while moving it keeps at least prev ...
+    const moving = M.worldBounds(null, view, prev, true);
+    same(moving, plain(prev));
+    // ... and still grows to what is new.
+    const far = { x: 20000, y: 0, zoom: 1, w: 1920, h: 1080 };
+    const grown = M.worldBounds(null, far, prev, true);
+    assert.ok(grown.x <= prev.x && grown.y <= prev.y);
+    assert.ok(grown.x + grown.w >= 20000 + 1920 && grown.x + grown.w > prev.x + prev.w);
+    // A broken prev is ignored.
+    same(M.worldBounds(null, view, { x: NaN, y: 0, w: 1, h: 1 }, true), plain(M.worldBounds(null, view, null, false)));
+});
+
+test("placeCentre_at_zoom_half", () => {
+    same(M.placeCentre({ x: 100, y: 200, zoom: 0.5 }, 1920, 1080), { x: 100 + 1920, y: 200 + 1080 });
+    same(M.placeCentre({ x: 0, y: 0, zoom: 1 }, 1920, 1080), { x: 960, y: 540 });
+    assert.equal(M.placeCentre({ x: 0, y: 0, zoom: 0 }, 1920, 1080), null);
+    assert.equal(M.placeCentre(null, 1920, 1080), null);
+});
+
+test("due_at_32_and_34_ms", () => {
+    assert.equal(M.due(0, 32, 33), false);
+    assert.equal(M.due(0, 34, 33), true);
+    assert.equal(M.due(1000, 1033, 33), true, "exactly 33 ms");
+    assert.equal(M.due(NaN, 5, 33), true, "never sent");
+    assert.equal(M.due(0, 20), false, "default 33");
+});
+
+test("minRect_keeps_the_centre", () => {
+    same(M.minRect({ x: 10, y: 10, w: 1, h: 1 }, 3, 3), { x: 9, y: 9, w: 3, h: 3 });
+    same(M.minRect({ x: 10, y: 10, w: 2, h: 40 }, 10, 6), { x: 6, y: 10, w: 10, h: 40 });
+    same(M.minRect({ x: 0, y: 0, w: 50, h: 20 }, 10, 6), { x: 0, y: 0, w: 50, h: 20 });
+});
+
+test("viewRect_and_cameraAt", () => {
+    same(M.viewRect({ x: 10, y: 20, zoom: 0.5, w: 1920, h: 1080 }), { x: 10, y: 20, w: 3840, h: 2160 });
+    assert.equal(M.viewRect({ x: 0, y: 0, zoom: 1, w: 0, h: 0 }), null);
+    assert.equal(M.viewRect({ x: 0, y: 0, zoom: -1, w: 10, h: 10 }), null);
+    same(M.viewCentre({ x: 0, y: 0, zoom: 2, w: 1920, h: 1080 }), { x: 480, y: 270 });
+    same(M.cameraAt({ x: 480, y: 270 }, 2, 1920, 1080), { x: 0, y: 0, zoom: 2 });
+});
+
+test("wheel_notches_and_zoom_factor", () => {
+    same(M.wheelSteps(0, 120), { steps: 1, acc: 0 });
+    same(M.wheelSteps(0, -120), { steps: -1, acc: 0 });
+    // A high-resolution wheel: 1/8 notches add up to one.
+    let acc = 0;
+    let total = 0;
+    for (let i = 0; i < 8; i++) {
+        const r = M.wheelSteps(acc, 15);
+        acc = r.acc;
+        total += r.steps;
+    }
+    assert.equal(total, 1);
+    assert.equal(acc, 0);
+    same(M.wheelSteps(100, -15), { steps: 0, acc: 85 });
+    near(M.zoomFactor(1), 1.1, 1e-12);
+    near(M.zoomFactor(-1), 1 / 1.1, 1e-12);
+    assert.equal(M.zoomFactor(100), 4, "toile's upper bound");
+    assert.equal(M.zoomFactor(-100), 0.25, "toile's lower bound");
+    assert.equal(M.zoomFactor(NaN), 1);
+    assert.equal(M.clampFactor(10), 4);
+    assert.equal(M.clampFactor(0), 1);
+    assert.equal(M.clampFactor(0.9), 0.9);
+});
+
+test("panTarget_moves_like_a_scroll_view", () => {
+    // 10 map pixels at s = 0.1 are 100 canvas units, against the delta.
+    same(M.panTarget({ x: 0, y: 0 }, 10, -5, 0.1), { x: -100, y: 50 });
+    assert.equal(M.panTarget({ x: 0, y: 0 }, 10, 0, 0), null);
+    assert.equal(M.panTarget(null, 10, 0, 1), null);
+});
+
+test("canvasPoint_stays_within_toile_bounds", () => {
+    same(M.canvasPoint({ x: 2e7, y: -3e7 }), { x: 1e7, y: -1e7 });
+    same(M.canvasPoint({ x: NaN, y: 5 }), { x: 0, y: 5 });
+});
+
+test("hitWindow_finds_the_topmost", () => {
+    const f = { s: 0.1, ox: 0, oy: 0 };
+    const windows = [
+        { x: 0, y: 0, w: 1000, h: 1000 },   // large, drawn first
+        { x: 200, y: 200, w: 100, h: 100 }, // small, on top
+        { x: 5000, y: 5000, w: 1, h: 1 },   // tiny: grown to 3 x 3 map pixels
+    ];
+    assert.equal(M.hitWindow(windows, f, { x: 25, y: 25 }), 1);
+    assert.equal(M.hitWindow(windows, f, { x: 5, y: 5 }), 0);
+    assert.equal(M.hitWindow(windows, f, { x: 501, y: 501 }), 2, "the 3 x 3 minimum takes clicks");
+    assert.equal(M.hitWindow(windows, f, { x: 200, y: 5 }), -1);
+    assert.equal(M.hitWindow(null, f, { x: 0, y: 0 }), -1);
+});
+
+test("corner_seed_and_mask_region", () => {
+    same(M.cornerRect(1920, 1080, false), { x: 1912, y: 1072, w: 8, h: 8 });
+    same(M.cornerRect(1920, 1080, true), { x: 1918, y: 1078, w: 2, h: 2 });
+    same(M.seedRect(1920, 1080, 8, 8, 24), { x: 1904, y: 1064, w: 8, h: 8, r: 24 });
+    same(M.seedRect(1920, 1080, 0, 8, 24), { x: 1912, y: 1072, w: 8, h: 8, r: 24 });
+    // Outward rounding: every touched pixel, never one more.
+    same(M.maskRegion({ x: 1624, y: 892, w: 288, h: 180 }), { x: 1624, y: 892, w: 288, h: 180 });
+    same(M.maskRegion({ x: 10.4, y: 20.6, w: 5.2, h: 0.2 }), { x: 10, y: 20, w: 6, h: 1 });
+    assert.equal(M.maskRegion(null), null);
+    assert.equal(M.maskRegion({ x: 0, y: 0, w: 0, h: 10 }), null);
+    assert.equal(M.maskRegion({ x: NaN, y: 0, w: 1, h: 1 }), null);
+});
+
+test("modes_peek_pin_overview_flash", () => {
+    const out = { hovered: false, blocked: false };
+    const over = { hovered: true, blocked: false };
+    const busy = { hovered: false, blocked: true };
+    // Peek: a dwell opens it, a leave closes it unless the pointer came back.
+    assert.equal(M.nextMode("closed", "dwell", out), "peek");
+    assert.equal(M.nextMode("peek", "leave", out), "closed");
+    assert.equal(M.nextMode("peek", "leave", over), "peek");
+    assert.equal(M.nextMode("closed", "dwell", busy), "closed", "a sidebar is open");
+    // MOD + X toggles pinned / closed, from any state.
+    for (const m of ["closed", "peek", "overview", "flash"])
+        assert.equal(M.nextMode(m, "toggle", out), "pinned", m);
+    assert.equal(M.nextMode("pinned", "toggle", over), "closed");
+    assert.equal(M.nextMode("pinned", "leave", out), "pinned");
+    assert.equal(M.nextMode("pinned", "dwell", out), "pinned");
+    // Overview: opens, closes when it ends unless hovered or pinned.
+    assert.equal(M.nextMode("closed", "overview1", out), "overview");
+    assert.equal(M.nextMode("peek", "overview1", out), "overview");
+    assert.equal(M.nextMode("pinned", "overview1", out), "pinned");
+    assert.equal(M.nextMode("overview", "overview0", out), "closed");
+    assert.equal(M.nextMode("overview", "overview0", over), "peek");
+    assert.equal(M.nextMode("pinned", "overview0", out), "pinned");
+    assert.equal(M.nextMode("overview", "leave", out), "overview", "no leave timer in overview");
+    // A change of place flashes a closed map only.
+    assert.equal(M.nextMode("closed", "place", out), "flash");
+    assert.equal(M.nextMode("peek", "place", out), "peek");
+    assert.equal(M.nextMode("pinned", "place", out), "pinned");
+    assert.equal(M.nextMode("closed", "place", busy), "closed");
+    assert.equal(M.nextMode("flash", "flashEnd", out), "closed");
+    assert.equal(M.nextMode("flash", "flashEnd", over), "peek");
+    assert.equal(M.nextMode("flash", "dwell", out), "peek");
+    assert.equal(M.nextMode("peek", "flashEnd", out), "peek", "a late flash end changes nothing");
+    // Fail closed.
+    for (const m of ["peek", "overview", "flash", "pinned"])
+        assert.equal(M.nextMode(m, "deny", over), "closed", m);
+    // A sidebar or drawer takes the screen; a pinned map stays.
+    assert.equal(M.nextMode("peek", "block", over), "closed");
+    assert.equal(M.nextMode("pinned", "block", out), "pinned");
+    assert.equal(M.nextMode("closed", "nonsense", out), "closed");
+});
