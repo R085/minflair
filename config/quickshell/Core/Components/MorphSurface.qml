@@ -3,7 +3,8 @@ import "../Utils/Morph.js" as Morph
 
 // A surface that morphs: it is born from a seed (an element of the HUD already on screen), changes
 // shape, size and content, and folds back into the seed. A panel never just disappears while
-// another appears. The pattern of ConvexBottomHost / ConvexCenter, taken out once.
+// another appears. The pattern of ConvexCenter, taken out once. Its sibling EdgeMorph runs the
+// same timeline for a panel whose content its host already holds (the sidebars, the drawer).
 //
 // One morph, three overlapping times on one linear `progress` (0..1):
 //   1. the outgoing content fades and shrinks to 0.96 (first 30 %);
