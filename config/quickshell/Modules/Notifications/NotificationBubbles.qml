@@ -14,6 +14,33 @@ NotificationBubbleStack {
     // This bar style is the one on screen: the service sends it the bursts.
     property bool active: true
 
+    // The capsule's cleanup (BaseNotifLayer.dismissActiveNotifications): a notification that was
+    // closed, or a transient one, leaves the history and is destroyed. After the current turn: the
+    // stack is still changing.
+    function _cleanUp(nd) {
+        if (!nd || !notificationService || !(nd.closed || nd.isTransient))
+            return;
+        const service = notificationService;
+        const id = nd.notificationId;
+        Qt.callLater(() => service.dismissNotification(id));
+    }
+
+    // Hovering the bubbles pauses the capsule's notification too (hovering the capsule already
+    // pauses the bubbles).
+    property var _capsuleLocked: null
+    readonly property var capsuleNotifData: (notificationService && notificationService.activeList && notificationService.activeList.count > 0) ? notificationService.activeList.get(0).notifData : null
+
+    function _syncCapsuleLock() {
+        const want = root.hovered ? root.capsuleNotifData : null;
+        if (want === root._capsuleLocked)
+            return;
+        if (root._capsuleLocked)
+            root._capsuleLocked.unlock(root.lockScope);
+        root._capsuleLocked = want;
+        if (want)
+            want.lock(root.lockScope);
+    }
+
     function _register() {
         if (!notificationService)
             return;
@@ -49,14 +76,16 @@ NotificationBubbleStack {
     onNotificationServiceChanged: _register()
     Component.onCompleted: _register()
     Component.onDestruction: {
+        if (_capsuleLocked)
+            _capsuleLocked.unlock(lockScope);
         if (notificationService && notificationService.bubbleHost === root)
             notificationService.bubbleHost = null;
     }
-    onDismissed: (nd) => {
-        // As a click on the capsule: a closed or transient one leaves the history too.
-        if (nd && notificationService && (nd.closed || nd.isTransient))
-            notificationService.dismissNotification(nd.notificationId);
-    }
+    // As on the capsule, whether the user dismissed it or it left on its own.
+    onDismissed: (nd) => _cleanUp(nd)
+    onGone: (nd) => _cleanUp(nd)
+    onHoveredChanged: _syncCapsuleLock()
+    onCapsuleNotifDataChanged: _syncCapsuleLock()
     onOverflowActivated: AppState.openWidget("notificationsCenter")
 
     Component {

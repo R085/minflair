@@ -284,7 +284,7 @@ PanelWindow {
             id: notchRegion
 
             readonly property int pad: root.isPeekAlone ? 0 : 8
-            readonly property bool isConvexExpanded: root.activeBarStyle === "convex" && barContainer.activeItem && (barContainer.activeItem.centerHeight > root.barHeight)
+            readonly property bool isConvexExpanded: root.activeBarStyle === "convex" && !root.hasFullscreen && barContainer.activeItem && (barContainer.activeItem.centerHeight > root.barHeight)
             readonly property real cX: (root.activeBarStyle === "convex" && barContainer.activeItem) ? (barContainer.activeItem.centerX || 0) : 0
             readonly property real cW: (root.activeBarStyle === "convex" && barContainer.activeItem) ? (barContainer.activeItem.centerWidth || 0) : 0
             readonly property real cH: (root.activeBarStyle === "convex" && barContainer.activeItem) ? (barContainer.activeItem.centerHeight || 0) : 0
@@ -296,10 +296,11 @@ PanelWindow {
         }
 
         // Notification bubbles under the notch: the band they cover at rest (whole pixels, rounded
-        // outwards); nothing when there is none, or the notch's panel is open.
+        // outwards); nothing when there is none, the notch's panel is open, or a fullscreen window
+        // hides the bar.
         Region {
             readonly property var bar: barContainer.activeItem
-            readonly property var r: (root.isConvexMode && bar && bar.bubbleMask) ? bar.bubbleMask : null
+            readonly property var r: (root.isConvexMode && !root.hasFullscreen && bar && bar.bubbleMask) ? bar.bubbleMask : null
 
             x: r ? Math.floor(r.x) : 0
             y: r ? Math.floor(r.y) : 0

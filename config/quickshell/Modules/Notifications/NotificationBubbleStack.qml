@@ -89,6 +89,10 @@ Item {
     signal overflowActivated()
     // A bubble's turn came: it leaves (its time was up).
     signal departed(string id)
+    // A notification left the stack on its own (its time was up, or its app closed it), shown or
+    // hidden: the host cleans it up as the capsule would (a closed or transient one leaves the
+    // history). Never for remove / clear / a dismissal by the user.
+    signal gone(var notifData)
 
     // ---- state (changes only on events)
     property var _q: Bubbles.initialState()
@@ -106,6 +110,7 @@ Item {
     property bool _hovered: false
     property double _lastDeparture: 0
     property var _folded: []
+    property bool _removing: false
     property int _lastHidden: 1
 
     function keyOf(nd) {
@@ -151,7 +156,9 @@ Item {
         const key = String(id);
         if (!has(key))
             return;
+        _removing = true;
         _apply(Bubbles.remove(_q, key));
+        _removing = false;
         _fill();
     }
 
@@ -161,7 +168,9 @@ Item {
         _q.items.forEach((it) => {
             s = Bubbles.remove(s, it.id);
         });
+        _removing = true;
         _apply(s);
+        _removing = false;
     }
 
     // The user dismissed a bubble (click, drag): out now, the notification stays in the history.
@@ -219,6 +228,8 @@ Item {
         if (removed.length > 0) {
             const nds = Object.assign({}, _nds);
             for (const id of removed) {
+                if (!_removing && nds[id])
+                    stack.gone(nds[id]);
                 _unwatch(id);
                 if (nds[id])
                     nds[id].unlock(lockScope);

@@ -347,7 +347,7 @@ Item {
             width: islandContainer.width
             height: islandContainer.height
             notificationService: islandBar.notificationService
-            active: SettingsService.barIslandMode
+            active: SettingsService.barIslandMode && !DisplayProfileService.gameModeActive
             capsuleRect: ({
                 "x": centerPill.x,
                 "y": centerPill.y + (centerPill.isTranslated ? 4 : 0),

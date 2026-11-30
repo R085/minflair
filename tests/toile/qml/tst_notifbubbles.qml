@@ -59,6 +59,7 @@ Item {
 
         property var departures: []
         property var dismissedIds: []
+        property var goneIds: []
         property int overflowClicks: 0
 
         width: scene.width
@@ -74,6 +75,7 @@ Item {
         onDeparted: (id) => departures = departures.concat([id])
         onDismissed: (nd) => dismissedIds = dismissedIds.concat([nd.notificationId])
         onOverflowActivated: overflowClicks++
+        onGone: (nd) => goneIds = goneIds.concat([nd.notificationId])
     }
 
     TestCase {
@@ -124,6 +126,7 @@ Item {
             stack.externalHover = false;
             stack.departures = [];
             stack.dismissedIds = [];
+            stack.goneIds = [];
             stack.overflowClicks = 0;
         }
 
@@ -338,6 +341,32 @@ Item {
             stack.remove("b");
             compare(stack.count, 1);
             verify(stack.has("a") && !stack.has("b"));
+        }
+
+        function test_leaving_on_its_own_is_told_to_the_host() {
+            // Shown and timed out, hidden and timed out, evicted by a critical one once timed out:
+            // the host cleans each up as the capsule would. Removed or dismissed: never.
+            const items = ["a", "b", "c", "d", "e"].map((id) => nd(id));
+            for (const o of items)
+                stack.push(o);
+            items[4].popup = false;
+            compare(stack.goneIds, ["e"], "a hidden one that times out");
+            items[0].popup = false;
+            tryCompare(stack, "goneIds", ["e", "a"], 1000, "a shown one when its turn comes");
+            stack.push(nd("crit", { urgency: 2 }));
+            compare(stack.shownCount, 3);
+            items[1].popup = false;
+            items[2].popup = false;
+            stack.push(nd("crit2", { urgency: 2 }));
+            verify(stack.goneIds.indexOf("b") >= 0, "evicted once timed out: b");
+            stack.remove("d");
+            settle();
+            mouseClick(bubble("crit"));
+            compare(stack.dismissedIds, ["crit"]);
+            verify(stack.goneIds.indexOf("d") < 0 && stack.goneIds.indexOf("crit") < 0, "removed or dismissed: not told");
+            const before = stack.goneIds.length;
+            stack.clear();
+            compare(stack.goneIds.length, before, "cleared: not told");
         }
 
         function test_born_and_gone_in_one_turn() {
