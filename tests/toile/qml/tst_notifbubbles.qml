@@ -264,17 +264,31 @@ Item {
             compare(stack.hiddenCount, 0, "it times out in the counter");
         }
 
-        function test_critical_ones_first_and_flagged() {
+        function test_a_critical_one_always_gets_a_bubble() {
             const items = ["a", "b", "c", "d"].map((id) => nd(id));
             for (const o of items)
                 stack.push(o);
-            const crit = nd("crit", { urgency: 2 });
-            stack.push(crit);
-            compare(stack.hiddenCount, 2);
+            settle();
+            stack.push(nd("crit", { urgency: 2 }));
+            verify(bubble("crit") !== null, "the critical one shows at once");
+            verify(bubble("a") === null, "the oldest normal one gives its place");
+            compare(stack.shownCount, 3);
+            compare(stack.hiddenCount, 2, "a goes back into the counter with d");
+            verify(!stack.hiddenCritical);
+            settle();
+            const rc = bubble("c").currentRect;
+            compare(bubble("crit").currentRect.y, rc.y + rc.h + stack.gap, "at the bottom of the stack");
+        }
+
+        function test_critical_ones_wait_only_behind_critical_ones() {
+            for (const id of ["c1", "c2", "c3"])
+                stack.push(nd(id, { urgency: 2 }));
+            stack.push(nd("c4", { urgency: 2 }));
+            compare(stack.shownCount, 3);
+            compare(stack.hiddenCount, 1);
             verify(stack.hiddenCritical, "the counter tells a critical one waits");
-            items[0].popup = false;
-            tryVerify(() => bubble("crit") !== null, 1000, "the critical one before d");
-            verify(bubble("d") === null);
+            stack.remove("c2");
+            tryVerify(() => bubble("c4") !== null, 1000);
             verify(!stack.hiddenCritical);
         }
 

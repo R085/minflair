@@ -97,21 +97,52 @@ test("a_departure_frees_a_place_for_the_next_hidden_one", () => {
 test("critical_items_take_a_free_place_first", () => {
     // The view fills after every arrival.
     let s = B.initialState();
-    for (const id of ["a", "b", "c", "d", "crit"])
-        s = B.fill(B.arrive(s, id, id === "crit"));
-    assert.deepEqual(view(s), { shown: ["a", "b", "c"], hidden: 2, hiddenCritical: true, count: 5 },
-                     "a full stack is never reshuffled: the critical one waits in the counter");
+    for (const id of ["a", "b", "c", "d"])
+        s = B.fill(B.arrive(s, id, false));
     s = B.fill(B.depart(B.expire(s, "a")));
-    assert.deepEqual(view(s).shown, ["b", "c", "crit"], "the critical one before d, though d came first");
-    assert.equal(view(s).hiddenCritical, false);
+    assert.deepEqual(view(s).shown, ["b", "c", "d"]);
+    s = B.fill(B.arrive(s, "e", false));
+    s = B.fill(B.arrive(B.remove(s, "e"), "crit", true));
+    assert.deepEqual(view(s).shown, ["c", "d", "crit"], "full: the oldest normal one gives its place");
+    assert.deepEqual(view(s), { shown: ["c", "d", "crit"], hidden: 1, hiddenCritical: false, count: 4 });
 });
 
-test("critical_items_never_time_out_and_are_capped_too", () => {
-    let s = B.fill(burst(["c1", "c2", "c3", "c4"], ["c1", "c2", "c3", "c4"]));
+test("a_critical_one_always_gets_a_bubble", () => {
+    let s = B.initialState();
+    for (const id of ["a", "b", "c", "d", "crit"])
+        s = B.fill(B.arrive(s, id, id === "crit"));
+    assert.deepEqual(view(s), { shown: ["b", "c", "crit"], hidden: 2, hiddenCritical: false, count: 5 },
+                     "a goes back into the counter, the critical one shows at the bottom");
+    // a, back in the counter, comes back when a place frees (its time left allows it).
+    s = B.fill(B.depart(B.expire(s, "b")));
+    assert.deepEqual(view(s).shown, ["c", "crit", "a"]);
+});
+
+test("a_displaced_expired_bubble_just_leaves", () => {
+    let s = B.fill(burst(["a", "b", "c"]));
+    s = B.expire(s, "a");
+    s = B.fill(B.arrive(s, "crit", true));
+    assert.deepEqual(view(s), { shown: ["b", "c", "crit"], hidden: 0, hiddenCritical: false, count: 3 });
+});
+
+test("critical_ones_wait_only_behind_critical_ones", () => {
+    let s = B.initialState();
+    for (const id of ["c1", "c2", "c3", "c4"])
+        s = B.fill(B.arrive(s, id, true));
     assert.deepEqual(view(s), { shown: ["c1", "c2", "c3"], hidden: 1, hiddenCritical: true, count: 4 },
                      "the band's height holds even for critical ones");
     s = B.fill(B.remove(s, "c2"));
     assert.deepEqual(view(s).shown, ["c1", "c3", "c4"]);
+});
+
+test("unshown_ids_for_the_view", () => {
+    let before = B.initialState();
+    for (const id of ["a", "b", "c"])
+        before = B.fill(B.arrive(before, id, false));
+    const after = B.fill(B.arrive(before, "crit", true));
+    assert.deepEqual(plain(B.unshownIds(before, after)), ["a"]);
+    assert.deepEqual(plain(B.removedIds(before, after)), []);
+    assert.deepEqual(plain(B.newlyShown(before, after)), ["crit"]);
 });
 
 test("a_bubble_never_flashes_for_its_last_instants", () => {
@@ -169,4 +200,11 @@ test("diffs_for_the_view", () => {
     const after = B.fill(B.depart(B.expire(before, "a")));
     assert.deepEqual(plain(B.removedIds(before, after)), ["a"]);
     assert.deepEqual(plain(B.newlyShown(before, after)), ["d"]);
+});
+
+test("the_convex_notch_capsule_is_its_body", () => {
+    // The notch of the Convex bar: 412 wide with 18 px flares, 76 high (a notification in it).
+    assert.deepEqual(plain(B.notchCapsule(754, 412, 76, 18)), { x: 772, y: 0, w: 376, h: 76 });
+    assert.deepEqual(plain(B.notchCapsule(10, 20, -1, 18)), { x: 28, y: 0, w: 0, h: 0 }, "never negative");
+    assert.deepEqual(plain(B.notchCapsule(100, 200, 40, 0)), { x: 100, y: 0, w: 200, h: 40 });
 });

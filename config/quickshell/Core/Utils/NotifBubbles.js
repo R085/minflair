@@ -9,11 +9,14 @@
 // its own.
 //
 // The queue, in order of arrival. An item is shown (a bubble) or hidden (counted in "+N"):
-//   - at most `maxShown` items are shown; once shown, an item stays shown until it leaves (nothing
-//     on screen is ever pushed back into the counter);
-//   - a free place goes to the oldest hidden critical item, else to the oldest hidden one whose
-//     time left (`remaining`, 0..1) is at least `minRemaining`: a bubble never flashes for its last
-//     instants; a critical item never times out, so it always gets a place in the end;
+//   - at most `maxShown` items are shown; a free place goes to the oldest hidden critical item,
+//     else to the oldest hidden one whose time left (`remaining`, 0..1) is at least
+//     `minRemaining`: a bubble never flashes for its last instants;
+//   - a critical item always gets a bubble: when every place is taken, the oldest shown normal
+//     item gives its place (it goes back into the counter, or leaves if its time is up). Only when
+//     every shown item is critical does a critical one wait in the counter (the band's height
+//     holds); a critical item never times out, so it gets a place in the end;
+//   - otherwise an item, once shown, stays shown until it leaves;
 //   - shown items are kept in the order they appeared (`shownSeq`): the stack grows downward;
 //   - an item whose time is up (expired) leaves at once when hidden; when shown, it waits its turn:
 //     shown items leave one at a time, in the order they appeared (`nextDeparture` / `depart`; the
@@ -165,6 +168,43 @@ function fill(state, opts) {
         s.items[pick].shownSeq = lastShownSeq;
         shownCount += 1;
     }
+    // Full: each hidden critical item takes the place of the oldest shown normal one.
+    for (;;) {
+        var cur2 = s || state;
+        var crit = -1;
+        for (var c = 0; c < cur2.items.length; c++) {
+            if (!cur2.items[c].shown && !cur2.items[c].expired && cur2.items[c].critical) {
+                crit = c;
+                break;
+            }
+        }
+        if (crit < 0)
+            break;
+        var victimId = "";
+        var shown = shownItems(cur2);
+        for (var v = 0; v < shown.length; v++) {
+            if (!shown[v].critical) {
+                victimId = shown[v].id;
+                break;
+            }
+        }
+        if (victimId === "")
+            break;
+        if (!s)
+            s = _copy(state);
+        var vi = indexOf(s, victimId);
+        if (s.items[vi].expired) {
+            s.items.splice(vi, 1);
+            if (vi < crit)
+                crit -= 1;
+        } else {
+            s.items[vi].shown = false;
+            s.items[vi].shownSeq = 0;
+        }
+        lastShownSeq += 1;
+        s.items[crit].shown = true;
+        s.items[crit].shownSeq = lastShownSeq;
+    }
     return s || state;
 }
 
@@ -185,10 +225,28 @@ function summary(state) {
     }), hidden: hidden, hiddenCritical: hiddenCritical, count: state.items.length };
 }
 
+// The capsule bubbles are born from, for the Convex bar's notch (the bar's coordinates): its body,
+// without the flares that join it to the top band; it hangs from the top of the screen.
+function notchCapsule(centerX, centerWidth, centerHeight, flareW) {
+    var f = flareW > 0 ? flareW : 0;
+    return { x: centerX + f, y: 0, w: Math.max(0, centerWidth - 2 * f), h: Math.max(0, centerHeight) };
+}
+
 // Where a new notification goes: the stack when the capsule or the stack already shows one, else
 // the capsule (the behaviour of a single notification, unchanged).
 function toStack(capsuleBusy, state) {
     return !!capsuleBusy || state.items.length > 0;
+}
+
+// The ids shown in `before` that are no longer shown in `after` (left, or back in the counter):
+// their bubbles fold.
+function unshownIds(before, after) {
+    return shownItems(before).filter(function(it) {
+        var i = indexOf(after, it.id);
+        return i < 0 || !after.items[i].shown;
+    }).map(function(it) {
+        return it.id;
+    });
 }
 
 // The ids that left between two states (to unwatch, unlock and fold).

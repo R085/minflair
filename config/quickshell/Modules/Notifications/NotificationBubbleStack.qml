@@ -12,8 +12,10 @@ import "../../Core/Utils/NotifBubbles.js" as Bubbles
 //
 // Buffer: at most `maxShown` bubbles, each at most `maxBubbleHeight` high; the rest is counted in a
 // "+N" pill under the last bubble (a click opens the notification centre). Nothing covers more than
-// the band `maxBandHeight` under the capsule. A critical notification never times out and takes the
-// first free place; while one is hidden, the counter takes `alertColor`. The queue's rules are
+// the band `maxBandHeight` under the capsule. A critical notification never times out and always
+// gets a bubble: when the stack is full, the oldest normal bubble folds back into the counter to
+// make room (only when every bubble is critical does it wait there; the counter then takes
+// `alertColor`). The queue's rules are
 // NotifBubbles.js's (tested by node); this file feeds it the notifications' times and draws it.
 //
 // Interactions, as on the capsule: hovering a bubble, the counter (or the capsule: `externalHover`)
@@ -211,23 +213,28 @@ Item {
         if (next === _q)
             return;
         const removed = Bubbles.removedIds(_q, next);
+        const unshown = Bubbles.unshownIds(_q, next);
         const fresh = Bubbles.newlyShown(_q, next);
         _q = next;
         if (removed.length > 0) {
             const nds = Object.assign({}, _nds);
-            const uids = Object.assign({}, _uidOf);
             for (const id of removed) {
                 _unwatch(id);
                 if (nds[id])
                     nds[id].unlock(lockScope);
                 delete nds[id];
-                const uid = uids[id];
+            }
+            _nds = nds;
+        }
+        // Left, or back in the counter (a critical one took its place): its bubble folds.
+        if (unshown.length > 0) {
+            const uids = Object.assign({}, _uidOf);
+            for (const id of unshown) {
+                const row = _rowOf(uids[id]);
                 delete uids[id];
-                const row = _rowOf(uid);
                 if (row >= 0)
                     rendered.setProperty(row, "leaving", true);
             }
-            _nds = nds;
             _uidOf = uids;
         }
         if (fresh.length > 0) {
