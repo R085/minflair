@@ -22,6 +22,8 @@ Item {
     readonly property int totalVertPadding: contentPadding * 2
     // State & mode flags
     readonly property bool hasActiveNotifications: notifLayer.hasActiveNotifications
+    // The notification in the capsule is hovered (the bubbles under it pause too).
+    readonly property bool isNotifHovered: notifLayer.isHovered
     property real notifProgress: (hasActiveNotifications && !notifLayer.isRemovingNotif) ? 1 : 0
     readonly property bool hasActiveOsd: OsdService.isOpen && !hasActiveNotifications && !isOpen
     property real osdProgress: hasActiveOsd ? 1 : 0

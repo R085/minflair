@@ -3,6 +3,7 @@ import Quickshell
 import qs.Core
 import qs.Core.Services
 import qs.Modules.Bar
+import qs.Modules.Notifications as NotificationsModule
 
 Item {
     id: islandBar
@@ -24,6 +25,9 @@ Item {
     readonly property bool hasActiveNotifications: centerPill.hasActiveNotifications
     readonly property real notifProgress: centerPill.notifProgress
     readonly property bool isOccupied: isOverlayActive || hasActiveNotifications
+    // The band of the notification bubbles under the capsule (this item's coordinates), or null:
+    // the overlay window adds it to its input mask.
+    readonly property var bubbleMask: bubbleStack.maskRect
     readonly property var activeItem: {
         if (activeIslandTarget === "left")
             return leftPill.activeItem;
@@ -334,6 +338,31 @@ Item {
         anchors.top: parent ? parent.top : undefined
         height: islandBar.currentHeight
 
+        // A burst of notifications: the first in the capsule, the next ones as bubbles born from
+        // it, under it (drawn behind the pills, so that they come out of the capsule).
+        NotificationsModule.NotificationBubbles {
+            id: bubbleStack
+
+            z: 0
+            width: islandContainer.width
+            height: islandContainer.height
+            notificationService: islandBar.notificationService
+            active: SettingsService.barIslandMode && !DisplayProfileService.gameModeActive
+            capsuleRect: ({
+                "x": centerPill.x,
+                "y": centerPill.y + (centerPill.isTranslated ? 4 : 0),
+                "w": centerPill.width,
+                "h": centerPill.height
+            })
+            maxBubbleWidth: centerPill.notifW
+            minBubbleHeight: islandBar.idleHeight
+            bubbleRadius: centerPill.notifR
+            seedSize: islandBar.idleHeight
+            suspended: islandBar.isOpen || islandBar.isRemoving || centerPill.openProgress > 0
+            externalHover: centerPill.isNotifHovered
+            backgroundComponent: bubbleBackground
+        }
+
         IslandLeftPill {
             id: leftPill
 
@@ -360,6 +389,14 @@ Item {
             islandContainer: islandContainer
             centerPill: centerPill
             visible: !islandBar.singlePill
+        }
+
+    }
+
+    Component {
+        id: bubbleBackground
+
+        IslandBackground {
         }
 
     }
