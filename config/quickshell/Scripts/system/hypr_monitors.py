@@ -16,6 +16,13 @@ import os
 import subprocess
 
 
+# The beta HUD (Quickshell run from a worktree) sets MINFLAIR_HYPR_READONLY=1: the session it runs in
+# loads the user's Hyprland configuration (~/.config/hypr), which it must never write: the change
+# is applied live, not saved.
+def hypr_readonly():
+    return os.environ.get("MINFLAIR_HYPR_READONLY") == "1"
+
+
 def config_dir():
     return os.path.join(
         os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
@@ -92,6 +99,8 @@ def write_lua(state):
 
 
 def write_state(state):
+    if hypr_readonly():
+        return
     path = state_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"

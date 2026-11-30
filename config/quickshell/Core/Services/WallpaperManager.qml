@@ -108,6 +108,8 @@ QtObject {
     }
 
     wallpaperSaveProc: Process {
+        // It runs apply_theme.py: in the beta its Hyprland applier writes nothing.
+        environment: HyprlandService.hyprConfigEnv
     }
 
     randomWallpaperProc: Process {

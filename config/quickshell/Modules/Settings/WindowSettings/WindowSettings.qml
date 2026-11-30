@@ -92,6 +92,8 @@ AppContainer {
                 model: modelData.modes
                 currentIndex: modelData.currentIndex
                 onActivated: (index) => {
+                    // In the beta: applied live, not saved (the notice says so).
+                    HyprlandService.mayWriteHyprConfig(true);
                     let mode = modelData.rawModes[index];
                     monitorApplyProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/hypr_monitors.py", "set-mode", modelData.name, mode];
                     monitorApplyProc.running = false;
@@ -125,6 +127,8 @@ AppContainer {
             }]
             currentValue: SettingsService.hyprScale
             onActivated: (value) => {
+                // In the beta: applied live, not saved (the notice says so).
+                HyprlandService.mayWriteHyprConfig(true);
                 SettingsService.hyprScale = value;
                 hyprScaleApplyProc.running = false;
                 hyprScaleApplyProc.running = true;
@@ -133,6 +137,7 @@ AppContainer {
             Process {
                 id: hyprScaleApplyProc
 
+                environment: HyprlandService.hyprConfigEnv
                 command: ["sh", "-c", "\"$1\" \"$2\"", "minflair-hypr-scale", Quickshell.shellDir + "/Scripts/system/hypr_scale.sh", "" + SettingsService.hyprScale]
             }
 
@@ -218,6 +223,8 @@ AppContainer {
 
     Process {
         id: monitorApplyProc
+
+        environment: HyprlandService.hyprConfigEnv
 
         onExited: (code) => {
             if (code === 0)

@@ -534,15 +534,21 @@ fi"];
     Process {
         id: hyprScaleApplyProc
 
+        // In the beta: applied live, never saved into ~/.config/hypr.
+        environment: HyprlandService.hyprConfigEnv
         command: ["sh", "-c", "\"$1\" \"$2\"", "minflair-hypr-scale", Quickshell.shellDir + "/Scripts/system/hypr_scale.sh", "" + settingsService.hyprScale]
     }
 
     Process {
         id: applyCursorProc
+
+        environment: HyprlandService.hyprConfigEnv
     }
 
     Process {
         id: applyFontProc
+
+        environment: HyprlandService.hyprConfigEnv
     }
 
     Process {

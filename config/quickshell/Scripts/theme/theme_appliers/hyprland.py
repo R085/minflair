@@ -4,7 +4,11 @@ import subprocess
 from color_utils import hypr_color
 
 
+# The beta HUD (Quickshell run from a worktree) sets MINFLAIR_HYPR_READONLY=1: the session it runs in
+# loads the user's Hyprland configuration (~/.config/hypr), which it must never write.
 def apply(home, colors):
+    if os.environ.get("MINFLAIR_HYPR_READONLY") == "1":
+        return
     bg = colors["bg"]
     border = colors["border"]
     accent = colors["accent"]

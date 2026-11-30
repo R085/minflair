@@ -5,6 +5,7 @@ sys.dont_write_bytecode = True
 
 import configparser
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -70,7 +71,8 @@ def update_qt(home: Path, font_name: str, font_size: str) -> None:
 def update_hyprland(font_name: str, font_size: str) -> None:
     """Update the Hyprland groupbar font."""
     update_script = Path(__file__).resolve().parent / "update_hypr_prefs.py"
-    if not update_script.is_file():
+    # The beta HUD (MINFLAIR_HYPR_READONLY=1) never writes the user's Hyprland configuration.
+    if not update_script.is_file() or os.environ.get("MINFLAIR_HYPR_READONLY") == "1":
         return
     try:
         hypr_args = {
