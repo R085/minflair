@@ -7,6 +7,7 @@ QtObject {
     property bool available: true
     property bool overview: false
     property int currentPlace: 0
+    property int placesMask: 0
     property string monitor: ""
     property var view: ({ x: 0, y: 0, zoom: 1, w: 1920, h: 1080 })
     property var scene: null
@@ -52,6 +53,10 @@ QtObject {
 
     function movePlace(n, cx, cy, cb) {
         return _call({ verb: "place", n: n, x: cx, y: cy }, cb);
+    }
+
+    function savePlace(n, cx, cy, cb) {
+        return _call({ verb: "save", n: n, x: cx, y: cy }, cb);
     }
 
     function forgetPlace(n, cb) {

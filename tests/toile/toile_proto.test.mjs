@@ -278,6 +278,13 @@ test("commands_are_fixed_words_and_strict_decimals", () => {
     assert.equal(P.cmdGoto(9), "toile goto 9");
     assert.equal(P.cmdPlace(2, 100.5, -3), "toile place 2 100.500 -3.000");
     assert.equal(P.cmdForget(1), "toile forget 1");
+    assert.equal(P.cmdSave(1, 100.5, -3), "toile save 1 100.500 -3.000");
+    assert.equal(P.cmdSave(9, -1e7, 1e7), "toile save 9 -10000000.000 10000000.000");
+    for (const bad of [P.cmdSave(0, 0, 0), P.cmdSave(10, 0, 0), P.cmdSave(1.5, 0, 0), P.cmdSave("1", 0, 0),
+                       P.cmdSave(1, NaN, 0), P.cmdSave(1, 0, Infinity), P.cmdSave(1, 1e7 + 1, 0), P.cmdSave(1, "0", 0)])
+        assert.equal(bad, null);
+    assert.match(P.cmdSave(9, -9999999.9996, 1e7), /^toile save [0-9]( -?[0-9]+\.[0-9]+){2}$/);
+    assert.ok(P.cmdSave(9, -9999999.9996, 1e7).length <= 128);
     assert.equal(P.cmdPresses(true), "toile presses 1");
     assert.equal(P.cmdPresses(false), "toile presses 0");
     assert.equal(P.cmdPresses("yes"), "toile presses 0", "only true leases");

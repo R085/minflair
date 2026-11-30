@@ -63,6 +63,7 @@ Item {
             ToileService.scene = bench.scene0;
             ToileService.view = bench.scene0.view;
             ToileService.currentPlace = 2;
+            ToileService.placesMask = 0b10010;
             host.blocked = false;
             host.mode = "closed";
             tryVerify(() => host.map === null, 2000, "folded");
@@ -301,6 +302,23 @@ Item {
             compare(c[0].n, 2);
             verify(!host.menuOpen);
             compare(host.mode, "held");
+        }
+
+        function test_save_a_place_here_reaches_toile() {
+            openPeek();
+            mouseClick(host.map, 150, 100, Qt.RightButton);
+            compare(host.mode, "held");
+            mouseClick(findChild(host.map, "minimapMenuRow_save"), 10, 10);
+            const c = ToileService.calls.filter((x) => x.verb === "save");
+            compare(c.length, 1);
+            compare(c[0].n, 1);
+            const want = Mini.toCanvas({ x: 150, y: 100 }, host.map.shown);
+            fuzzyCompare(c[0].x, want.x, 1 / host.map.shown.s);
+            fuzzyCompare(c[0].y, want.y, 1 / host.map.shown.s);
+            ToileService.placesMask = 0x1ff;
+            mouseClick(host.map, 150, 100, Qt.RightButton);
+            mouseClick(findChild(host.map, "minimapMenuRow_save"), 10, 10);
+            compare(ToileService.calls.filter((x) => x.verb === "save").length, 1, "nine saved: disabled");
         }
 
         function test_place_menu_goes_there() {

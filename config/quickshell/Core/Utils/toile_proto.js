@@ -423,6 +423,14 @@ function cmdPlace(n, cx, cy) {
     return "toile place " + n + " " + _fixed(cx, 3) + " " + _fixed(cy, 3);
 }
 
+// Save place n (toile's `save <n> <cx> <cy>`): created or replaced, the view at the zoom aimed at
+// centred on the canvas point (cx, cy). toile answers "ok" and posts `place` with the new mask.
+function cmdSave(n, cx, cy) {
+    if (!_place(n) || !isCoord(cx) || !isCoord(cy))
+        return null;
+    return "toile save " + n + " " + _fixed(cx, 3) + " " + _fixed(cy, 3);
+}
+
 // Ask toile for `press` events (on) for its 60 s lease, renewed by asking again, or stop them.
 function cmdPresses(on) {
     return "toile presses " + (on === true ? "1" : "0");

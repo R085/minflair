@@ -43,8 +43,9 @@ import "minimap.js" as Mini
 //
 // - context menu: a right click (a two-finger tap on a touchpad), or a press held still
 //   LONG_PRESS_MS: on a pin "Aller ici" (gotoRequested) and "Supprimer le lieu" (forgetRequested);
-//   on the map "Agrandir / Réduire la carte" (largeToggleRequested) and "Épingler / Détacher la
-//   carte" (pinToggleRequested). A press elsewhere on the map closes it and does nothing else;
+//   on the map "Enregistrer un lieu ici" (saveRequested: the lowest free place number, the canvas
+//   point under the press; disabled with a hint when the nine are taken), "Agrandir / Réduire la
+//   carte" (largeToggleRequested) and "Épingler / Détacher la carte" (pinToggleRequested). A press elsewhere on the map closes it and does nothing else;
 // - keyboard, while the map has it (the host gives it a held map or an open menu): Escape closes
 //   the menu, else asks to dismiss the map (dismissRequested); F enlarges or reduces it; the Menu
 //   key or Shift + F10 opens the map's menu at the camera;
@@ -87,6 +88,8 @@ Item {
     property bool large: false              // enlarged (the menu's and the button's wording)
     property bool pinned: false             // pinned by MOD + X (the menu's wording)
     property bool resizing: false           // the host animates the map's size: the fit follows it
+    // The saved places' mask (bit n-1: place n), fresher than the scene's list; -1: read the scene.
+    property int placesMask: -1
 
     // ---- outputs
     readonly property bool hovered: hover.hovered
@@ -147,8 +150,11 @@ Item {
             return [];
         if (m.kind === "place")
             return [{ key: "goto", text: "Aller ici" }, { key: "forget", text: root._menuConfirm ? "Confirmer la suppression" : "Supprimer le lieu" }];
-        return [{ key: "large", text: root.large ? "Réduire la carte" : "Agrandir la carte" }, { key: "pin", text: root.pinned ? "Détacher la carte" : "Épingler la carte" }];
+        const free = root._freePlace;
+        return [free > 0 ? { key: "save", text: "Enregistrer un lieu ici" } : { key: "save", text: "Enregistrer un lieu ici", disabled: true, hint: "9 lieux déjà pris" }, { key: "large", text: root.large ? "Réduire la carte" : "Agrandir la carte" }, { key: "pin", text: root.pinned ? "Détacher la carte" : "Épingler la carte" }];
     }
+    // The lowest free place number, 0 when the nine are taken.
+    readonly property int _freePlace: Mini.freePlace(root.placesMask >= 0 ? root.placesMask : Mini.placesMask(root.scene && Array.isArray(root.scene.places) ? root.scene.places : []))
     // The window a click would glide to, lit while the pointer is over the map (not over a pin:
     // a pin takes the hover).
     readonly property int _hoverWin: area.containsMouse && !area.pressed && root.scene && Array.isArray(root.scene.windows) ? Mini.hitWindow(root.scene.windows, root.shown, { x: area.mouseX, y: area.mouseY }) : -1
@@ -177,6 +183,7 @@ Item {
     signal gotoRequested(int n)
     signal placeMoveRequested(int n, real cx, real cy)
     signal forgetRequested(int n)
+    signal saveRequested(int n, real cx, real cy)
     signal largeToggleRequested()
     signal pinToggleRequested()
     signal dismissRequested()               // Escape with no menu open
@@ -189,7 +196,9 @@ Item {
         longPress.stop();
         root._pinDrag = 0;
         root._menuConfirm = false;
-        root._menu = { kind: kind, n: n, x: x, y: y };
+        // The canvas point under the menu, read now: the fit may move while it is open.
+        const c = root._canvasAt(x, y);
+        root._menu = { kind: kind, n: n, x: x, y: y, cx: c.x, cy: c.y };
         menu.current = -1;
         menu.forceActiveFocus();
         root.menuOpened();
@@ -222,6 +231,8 @@ Item {
             root._gotoPlace(m.n);
         else if (key === "forget")
             root.forgetRequested(m.n);
+        else if (key === "save" && root._freePlace > 0)
+            root.saveRequested(root._freePlace, m.cx, m.cy);
         else if (key === "large")
             root.largeToggleRequested();
         else if (key === "pin")

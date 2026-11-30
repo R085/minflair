@@ -2,7 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 // The minimap's context menu (Minimap.qml): a short list of actions drawn in the map's own panel,
-// inside it (the map's input mask is its surface: a menu out of it would take no click).
+// inside it (the map's input mask is its surface: a menu out of it would take no click). An entry
+// may be `disabled` (muted, never lit nor run) with a short muted `hint` after its text.
 //
 // Mouse: a row lights under the pointer, a click runs it. Keyboard (when the map has the
 // keyboard): Up / Down move the light, Return, Enter or Space run the lit row, Escape closes.
@@ -14,7 +15,7 @@ FocusScope {
     id: root
 
     // ---- inputs
-    property var entries: []                // [{key, text}]
+    property var entries: []                // [{key, text, disabled?, hint?}]
     property string title: ""               // a muted first line, "" = none
     property int fastMs: 150
     property color bgColor: "#202020"
@@ -46,16 +47,26 @@ FocusScope {
         root._textW = Math.max(w, titleText.implicitWidth);
     }
 
+    function _usable(i) {
+        return i >= 0 && i < root.entries.length && root.entries[i].disabled !== true;
+    }
+
     function _run(i) {
-        if (i >= 0 && i < root.entries.length)
+        if (root._usable(i))
             root.activated(String(root.entries[i].key));
     }
 
+    // The next usable row in direction d (a disabled one is skipped), none if none is usable.
     function _move(d) {
         const n = root.entries.length;
-        if (n === 0)
-            return;
-        root.current = root.current < 0 ? (d > 0 ? 0 : n - 1) : (root.current + d + n) % n;
+        let i = root.current;
+        for (let k = 0; k < n; k++) {
+            i = i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n;
+            if (root._usable(i)) {
+                root.current = i;
+                return;
+            }
+        }
     }
 
     implicitWidth: Math.max(120, Math.ceil(root._textW) + 2 * (root.textPad + root.pad))
@@ -132,14 +143,17 @@ FocusScope {
 
             required property var modelData
             required property int index
+            readonly property bool off: row.modelData.disabled === true
+
             objectName: "minimapMenuRow_" + String(row.modelData.key)
             x: root.pad
             y: root.pad + root.titleHeight + row.index * root.rowHeight
             width: root.width - 2 * root.pad
             height: root.rowHeight
-            implicitWidth: label.implicitWidth     // the text alone: the menu's width
+            // The text (and its hint) alone: the menu's width.
+            implicitWidth: label.implicitWidth + (hint.text !== "" ? hint.implicitWidth + 8 : 0)
             radius: 6
-            color: row.index === root.current ? root.hoverColor : "transparent"
+            color: row.index === root.current && !row.off ? root.hoverColor : "transparent"
             onImplicitWidthChanged: Qt.callLater(root._measure)
 
             Text {
@@ -149,13 +163,29 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 text: String(row.modelData.text)
                 textFormat: Text.PlainText
-                color: root.fgColor
+                color: row.off ? root.mutedColor : root.fgColor
                 font.family: root.fontFamily
                 font.pixelSize: 13
             }
 
+            Text {
+                id: hint
+
+                objectName: "minimapMenuHint"
+                visible: hint.text !== ""
+                x: label.x + label.implicitWidth + 8
+                anchors.verticalCenter: parent.verticalCenter
+                text: row.modelData.hint ? String(row.modelData.hint) : ""
+                textFormat: Text.PlainText
+                color: root.mutedColor
+                font.family: root.fontFamily
+                font.pixelSize: 11
+            }
+
+            // Disabled: no light, no click (the menu's own background takes it), no hand.
             MouseArea {
                 anchors.fill: parent
+                enabled: !row.off
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onEntered: root.current = row.index

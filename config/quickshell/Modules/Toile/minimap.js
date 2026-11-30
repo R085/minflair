@@ -418,6 +418,31 @@ function maskRegion(r) {
     return { x: x0, y: y0, w: Math.ceil(r.x + r.w) - x0, h: Math.ceil(r.y + r.h) - y0 };
 }
 
+// The saved places' mask (bit n-1 for place n) from a scene's places, 0 when none.
+function placesMask(places) {
+    var m = 0;
+    if (!Array.isArray(places))
+        return 0;
+    for (var i = 0; i < places.length; i++) {
+        var n = places[i] ? places[i].n : 0;
+        if (typeof n === "number" && n >= 1 && n <= 9 && Math.floor(n) === n)
+            m |= 1 << (n - 1);
+    }
+    return m;
+}
+
+// The lowest free place number (1 to 9) in a saved places' mask, 0 when all nine are taken (or
+// the mask is not a usable number).
+function freePlace(mask) {
+    if (typeof mask !== "number" || !isFinite(mask) || mask < 0 || Math.floor(mask) !== mask)
+        return 0;
+    for (var n = 1; n <= 9; n++) {
+        if ((mask & (1 << (n - 1))) === 0)
+            return n;
+    }
+    return 0;
+}
+
 // A held map has no grab (toile routes every gesture natively under a seat grab): it learns of a
 // "click elsewhere" from what such a click causes, and folds (dismiss) on:
 //   "windowInactive"  the shell's window lost the keyboard (it takes it on demand, by a click on

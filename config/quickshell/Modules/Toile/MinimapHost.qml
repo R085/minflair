@@ -445,6 +445,7 @@ Item {
             scene: ToileService.scene
             view: root._cam
             currentPlace: ToileService.currentPlace
+            placesMask: ToileService.placesMask
             moving: root._moving
             animMs: Constants.animNormal
             windowColor: Theme.bgSecondary
@@ -474,6 +475,12 @@ Item {
             }
             onForgetRequested: (n) => {
                 ToileService.forgetPlace(n);
+                root._used();
+            }
+            // The map's menu: place n (the lowest free one) at the canvas point it was opened on.
+            // The pin comes with toile's `place` and scene.
+            onSaveRequested: (n, cx, cy) => {
+                ToileService.savePlace(n, cx, cy);
                 root._used();
             }
             onMenuOpened: root._used()

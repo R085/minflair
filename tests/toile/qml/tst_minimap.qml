@@ -29,6 +29,7 @@ Item {
     property var gotos: []
     property var moves: []
     property var forgets: []
+    property var saves: []
     property int larges: 0
     property int pinToggles: 0
     property int dismisses: 0
@@ -51,6 +52,7 @@ Item {
         onGotoRequested: (n) => bench.gotos.push(n)
         onPlaceMoveRequested: (n, cx, cy) => bench.moves.push({ n: n, x: cx, y: cy })
         onForgetRequested: (n) => bench.forgets.push(n)
+        onSaveRequested: (n, cx, cy) => bench.saves.push({ n: n, x: cx, y: cy })
         onLargeToggleRequested: bench.larges++
         onPinToggleRequested: bench.pinToggles++
         onDismissRequested: bench.dismisses++
@@ -96,6 +98,8 @@ Item {
             bench.gotos = [];
             bench.moves = [];
             bench.forgets = [];
+            bench.saves = [];
+            map.placesMask = -1;
             bench.larges = 0;
             bench.pinToggles = 0;
             bench.dismisses = 0;
@@ -823,9 +827,10 @@ Item {
             verify(menu.activeFocus);
             keyClick(Qt.Key_Down);
             keyClick(Qt.Key_Down);
-            compare(menu.current, 1);
+            keyClick(Qt.Key_Down);
+            compare(menu.current, 2);
             keyClick(Qt.Key_Return);
-            compare(bench.pinToggles, 1, "the second row");
+            compare(bench.pinToggles, 1, "the third row");
             verify(!map.menuOpen);
             verify(map.activeFocus, "the keyboard back to the map");
             keyClick(Qt.Key_F10, Qt.ShiftModifier);
@@ -912,6 +917,53 @@ Item {
             }
             map.frameInset = 0;
             map.panelRadius = 0;
+        }
+
+        function test_save_a_place_here() {
+            const c = mini({ x: 1000, y: 700 });
+            mouseClick(map, c.x, c.y, Qt.RightButton);
+            const row = findChild(map, "minimapMenuRow_save");
+            compare(row.children[0].text, "Enregistrer un lieu ici");
+            compare(row.children[0].textFormat, Text.PlainText);
+            mouseClick(row, 10, 10);
+            compare(bench.saves.length, 1);
+            compare(bench.saves[0].n, 1, "the lowest free number (2 and 5 are saved)");
+            const want = Mini.toCanvas(c, map.shown);
+            fuzzyCompare(bench.saves[0].x, want.x, 1 / map.shown.s);
+            fuzzyCompare(bench.saves[0].y, want.y, 1 / map.shown.s);
+            verify(!map.menuOpen);
+            compare(bench.centers.length, 0, "no camera move");
+            // The service's mask, fresher than the scene, decides.
+            map.placesMask = 0b000011111;
+            mouseClick(map, c.x, c.y, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_save"), 10, 10);
+            compare(bench.saves[1].n, 6);
+        }
+
+        function test_save_disabled_when_nine_places_are_saved() {
+            map.placesMask = 0x1ff;
+            mouseClick(map, 150, 100, Qt.RightButton);
+            const row = findChild(map, "minimapMenuRow_save");
+            verify(row.off);
+            compare(findChild(row, "minimapMenuHint").text, "9 lieux déjà pris");
+            mouseClick(row, 10, 10);
+            compare(bench.saves.length, 0, "a click does nothing");
+            verify(map.menuOpen, "and keeps the menu");
+            // The keyboard skips it.
+            const menu = findChild(map, "minimapMenu");
+            keyClick(Qt.Key_Down);
+            compare(menu.current, 1, "the first usable row");
+            keyClick(Qt.Key_Up);
+            compare(menu.current, 2, "wrapping past the disabled one");
+            menu.current = 0;
+            keyClick(Qt.Key_Return);
+            compare(bench.saves.length, 0);
+            // A place forgotten: available again.
+            map.placesMask = 0x1ff & ~(1 << 6);
+            const again = findChild(map, "minimapMenuRow_save");
+            verify(!again.off);
+            mouseClick(again, 10, 10);
+            compare(bench.saves[0].n, 7);
         }
 
         function test_disabled_closes_the_menu() {

@@ -471,3 +471,17 @@ test("own_motion_ends_without_a_view", () => {
     assert.equal(M.ownMotionNow(true, false, 1000), false, "asked long ago, nothing moved: no motion");
     assert.equal(M.ownMotionNow(true, false, NaN), false);
 });
+
+test("lowest_free_place", () => {
+    assert.equal(M.freePlace(0), 1);
+    assert.equal(M.freePlace(0b1), 2);
+    assert.equal(M.freePlace(0b10010), 1);
+    assert.equal(M.freePlace(0b011111111), 9);
+    assert.equal(M.freePlace(0b111111111), 0, "all nine taken");
+    assert.equal(M.freePlace(0x3ff), 0);
+    for (const bad of [-1, 1.5, NaN, "0", null])
+        assert.equal(M.freePlace(bad), 0);
+    assert.equal(M.placesMask([{ n: 2 }, { n: 5 }]), 0b10010);
+    assert.equal(M.placesMask([{ n: 0 }, { n: 10 }, { n: 1.5 }, null]), 0);
+    assert.equal(M.placesMask(null), 0);
+});
