@@ -65,6 +65,8 @@ Item {
             ToileService.currentPlace = 2;
             ToileService.placesMask = 0b10010;
             host.blocked = false;
+            host.fullscreen = false;
+            host.presence = 1;
             host.mode = "closed";
             tryVerify(() => host.map === null, 2000, "folded");
             compare(host.large, false);
@@ -424,6 +426,66 @@ Item {
             compare(host.large, false);
             openPeek();
             compare(host.map.width, 288);
+        }
+
+        // A real fullscreen window: inert at once, drawn while the frame leaves (riding its
+        // presence: glued to the right band, sliding down past the bottom edge), folded once gone.
+        function test_leaves_with_the_frame_for_a_fullscreen_window() {
+            const r = Constants.frameRadius;
+            const surface = findChild(host, "minimapSurface");
+            const flare = findChild(host, "minimapFlareRight");
+            openPeek();
+            mouseClick(host.map, 150, 100);
+            compare(host.mode, "held");
+            compare(ToileService.pressers, 1);
+            host.fullscreen = true;
+            compare(host.mode, "held", "still drawn: the frame has not moved yet");
+            verify(host.map !== null);
+            compare(host.maskRegion, null, "nothing of input at once");
+            compare(host.cornerRegion, null);
+            verify(!host.wantsKeyboard && !host.wantsGrab);
+            compare(ToileService.pressers, 0, "the lease goes at once");
+            host.presence = 0.5;
+            fuzzyCompare(host._rideX, (8 + r) * 0.5, 1e-9);
+            fuzzyCompare(host._rideY, (180 + 8 + r) * 0.5, 1e-9);
+            let p = surface.mapToItem(host, 0, 0);
+            fuzzyCompare(p.x, 1912 - 288 + (8 + r) * 0.5, 0.01);
+            fuzzyCompare(p.y, 1072 - 180 + (180 + 8 + r) * 0.5, 0.01);
+            // The flare rides with it, still on the map's top-right corner.
+            const f = flare.mapToItem(host, flare.width, flare.height);
+            fuzzyCompare(f.x, p.x + 288, 0.01);
+            fuzzyCompare(f.y, p.y, 0.01);
+            // A half-turn (the window left fullscreen before the frame was gone): back, live again.
+            host.fullscreen = false;
+            host.presence = 1;
+            compare(host.mode, "held");
+            p = surface.mapToItem(host, 0, 0);
+            fuzzyCompare(p.y, 1072 - 180, 0.01);
+            verify(host.maskRegion !== null);
+            compare(ToileService.pressers, 1);
+            // Gone: past the bottom edge, then folded at once.
+            host.fullscreen = true;
+            host.presence = 0.001;
+            verify(surface.mapToItem(host, 0, 0).y > 1072 - 180);
+            host.presence = 0;
+            compare(host.mode, "closed");
+            tryVerify(() => host.map === null, 2000);
+            // At rest under the window: MOD + X does nothing, the corner is inert.
+            ToileService.hudCommand("minimap");
+            compare(host.mode, "closed");
+            compare(host.cornerRegion, null);
+            host.fullscreen = false;
+            host.presence = 1;
+            verify(host.cornerRegion !== null);
+        }
+
+        function test_an_open_menu_closes_at_once_for_a_fullscreen_window() {
+            openPeek();
+            mouseClick(host.map, 150, 100, Qt.RightButton);
+            verify(host.menuOpen);
+            host.fullscreen = true;
+            verify(!host.menuOpen);
+            verify(!host.wantsGrab);
         }
 
         function test_flares_join_the_bands() {

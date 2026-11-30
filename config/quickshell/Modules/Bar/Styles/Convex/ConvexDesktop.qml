@@ -165,7 +165,10 @@ PanelWindow {
             barHeight: root.barHeight
             bezelSize: root.bezelSize
             notificationService: root.notificationService
-            minimapAllowed: root.isConvexMode && !root.hasFullscreen && root.toileHere
+            minimapAllowed: root.isConvexMode && root.toileHere
+            // A real fullscreen window: inert at once, it leaves with the frame, then folds.
+            minimapFullscreen: root.hasFullscreen
+            minimapPresence: root.fsTransitionProg
         }
 
         ConvexFrameBezel {

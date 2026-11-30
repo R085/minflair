@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import qs.Core
 import qs.Core.Services
 import "../../Core/Components"
+import "../../Core/Utils/FrameMotion.js" as FrameMotion
 import "minimap.js" as Mini
 
 // toile's minimap in the convex frame (design §3): a MorphSurface born from the frame's inner
@@ -15,8 +16,15 @@ import "minimap.js" as Mini
 // this item (DwellZone's rule: a full-size parent with nothing hoverable beneath it).
 //
 // Shows only while `allowed`: toile's canvas is on this screen (ToileService.available and
-// appliesToScreen), convex mode, no fullscreen window. Otherwise it folds AT ONCE (no morph over
-// what now owns the screen), the corner is inert and nothing reaches the mask: fail closed.
+// appliesToScreen), convex mode. Otherwise it folds AT ONCE (no morph over what now owns the
+// screen), the corner is inert and nothing reaches the mask: fail closed.
+//
+// A real fullscreen window (`fullscreen`): inert at once (no mask, no corner, no keyboard, no grab,
+// no lease, its menu closed), but still drawn while the frame leaves: it rides the frame's
+// presence (`presence`, ConvexDesktop's FrameMotion progress, 1 shown, 0 gone), glued to the right
+// band and sliding down past the screen's bottom edge as the bar slides up past its top (its
+// height, the band and the frame's radius). Once the frame is gone it folds at once, unseen. With
+// the animations off the presence is 0 at once: it folds at once.
 //
 // When it shows (Mini.nextMode):
 // - peek: the pointer rests 400 ms in the corner (8 x 8); it folds 400 ms after the pointer left the
@@ -72,7 +80,7 @@ import "minimap.js" as Mini
 //
 // Input mask (ConvexDesktop): `maskRegion` is the MorphSurface's mask (the union of where the
 // morph started and where it goes, so every frame lies inside it; nothing when folded) in whole
-// pixels rounded outwards, while allowed only; `cornerRegion` the active corner while allowed. A
+// pixels rounded outwards, while live only; `cornerRegion` the active corner while live. A
 // click in the map is the HUD's and never reaches the window under it; a click outside reaches
 // the canvas. `moving` follows toile's moving `view` events and its rest (ToileService.viewMoved
 // / viewRest), never a mere change of the property (a hello replay).
@@ -81,14 +89,16 @@ Item {
 
     // ---- inputs (ConvexPanels)
     property bool allowed: false
+    property bool fullscreen: false         // a real fullscreen window: the map leaves with the frame
+    property real presence: 1               // the frame's presence (FrameMotion), 1 shown, 0 gone
     property int bezelSize: Constants.sizeXs
     property bool blocked: false            // a sidebar or drawer is open
 
     // ---- outputs
     // Off at once when the map is denied (the fold is then instant too): the mask never outlives
     // the visible map, leaving convex mode or under a fullscreen window.
-    readonly property var maskRegion: Mini.liveRegion(root.resizing ? Mini.resizeMask(surface.maskRect, root.width - root.bezelSize, root.height - root.bezelSize, root._sizeFrom.w, root._sizeFrom.h, root._mapW0, root._mapH0) : surface.maskRect, root.allowed)
-    readonly property var cornerRegion: root.allowed ? Mini.cornerRect(root.width, root.height) : null
+    readonly property var maskRegion: Mini.liveRegion(root.resizing ? Mini.resizeMask(surface.maskRect, root.width - root.bezelSize, root.height - root.bezelSize, root._sizeFrom.w, root._sizeFrom.h, root._mapW0, root._mapH0) : surface.maskRect, root._live)
+    readonly property var cornerRegion: root._live ? Mini.cornerRect(root.width, root.height) : null
     property string mode: "closed"
     readonly property var map: surface.currentItem
     readonly property bool hovered: zone.hovered || (root.map !== null && root.map.hovered === true)
@@ -97,14 +107,20 @@ Item {
     // ConvexDesktop: the keyboard on demand while the map is transient (peek, flash, held: Escape
     // and F) or its menu is open, never for a pinned or overview map that stays a long time (a
     // click on the bar would give the shell the keyboard); a grab while its menu is open.
-    readonly property bool wantsKeyboard: root.allowed && (root.mode === "peek" || root.mode === "flash" || root.mode === "held" || (root.mode !== "closed" && root.menuOpen))
-    readonly property bool wantsGrab: root.allowed && root.mode !== "closed" && root.menuOpen
+    readonly property bool wantsKeyboard: root._live && (root.mode === "peek" || root.mode === "flash" || root.mode === "held" || (root.mode !== "closed" && root.menuOpen))
+    readonly property bool wantsGrab: root._live && root.mode !== "closed" && root.menuOpen
     // The shell's window has the keyboard (a test sets it).
     property bool windowActive: Window.active
     property bool large: false
     readonly property bool resizing: sizeAnimW.running || sizeAnimH.running
 
     // ---- private
+    // Live: shown and used (no fullscreen window). Present: drawn (live, or leaving with the frame).
+    readonly property bool _live: root.allowed && !root.fullscreen
+    readonly property bool _present: root.allowed && (!root.fullscreen || FrameMotion.shown(root.presence))
+    // Riding the frame's presence: glued to the right band, down past the bottom edge.
+    readonly property real _rideX: root.bezelSize - FrameMotion.inset(root.bezelSize, root._radius, root.presence)
+    readonly property real _rideY: -FrameMotion.barShift(root._mapH + root.bezelSize, root._radius, root.presence)
     property var _cam: ({ x: 0, y: 0, zoom: 1, w: 0, h: 0 })
     property bool _moving: false
     property bool _watching: false
@@ -112,7 +128,7 @@ Item {
     property bool _ownMotion: false         // the camera moves because the map asked
     property bool _ownMoved: false          // ... and a moving `view` came since that request
     property bool _pressing: false          // leasing toile's `press` events (held only)
-    readonly property bool _wantPresses: root.allowed && root.mode === "held"
+    readonly property bool _wantPresses: root._live && root.mode === "held"
     property real _lastCamRequestMs: NaN
     property real _menuClosedMs: NaN
     readonly property bool _leaveWanted: root.mode === "peek" && !root.hovered && !root.dragging
@@ -148,7 +164,7 @@ Item {
         if (on === root.large)
             return;
         root._sizeFrom = { w: root._mapW, h: root._mapH };
-        const animate = root._drawn && Mini.morphAnimates(Constants.durationFactor, root.allowed);
+        const animate = root._drawn && Mini.morphAnimates(Constants.durationFactor, root._present);
         root._sizeMs = animate ? (on ? Constants.animExpressive : Constants.animNormal) : 0;
         root._sizeEasing = on ? Easing.OutQuint : Easing.OutCubic;
         root.large = on;
@@ -197,7 +213,7 @@ Item {
     }
 
     function _syncWatch() {
-        const want = root.mode !== "closed" && root.allowed;
+        const want = root.mode !== "closed" && root._present;
         if (want === root._watching)
             return;
         root._watching = want;
@@ -216,10 +232,14 @@ Item {
         root._syncWatch();
     }
 
-    onAllowedChanged: {
-        if (!root.allowed)
+    on_PresentChanged: {
+        if (!root._present)
             root.step("deny");
         root._syncWatch();
+    }
+    on_LiveChanged: {
+        if (!root._live && root.map !== null)
+            root.map.closeMenu();   // a fullscreen window: its menu (and its grab) go at once
     }
     onBlockedChanged: {
         if (!root.blocked)
@@ -297,17 +317,17 @@ Item {
         }
 
         function onHudCommand(what) {
-            if (what === "minimap" && root.allowed)
+            if (what === "minimap" && root._live)
                 root.step("toggle");
         }
 
         function onOverviewChanged() {
-            if (root.allowed)
+            if (root._live)
                 root.step(ToileService.overview ? "overview1" : "overview0");
         }
 
         function onCurrentPlaceChanged() {
-            if (!root.allowed || !root._settled || ToileService.currentPlace <= 0)
+            if (!root._live || !root._settled || ToileService.currentPlace <= 0)
                 return;
             root.step("place");
             if (root.mode === "flash")
@@ -341,7 +361,7 @@ Item {
 
         objectName: "minimapSurface"
         seed: Mini.seedRect(root.width, root.height, root.bezelSize, root.bezelSize, root._radius)
-        contentKey: root.mode !== "closed" && root.allowed ? "minimap" : ""
+        contentKey: root.mode !== "closed" && root._present ? "minimap" : ""
         sources: ({
             "minimap": mapComponent
         })
@@ -349,12 +369,16 @@ Item {
         openRadius: root._radius
         openDuration: Constants.animExpressive
         closeDuration: Constants.animNormal
-        // Denied (convex mode left, a fullscreen window, toile gone): folded at once, no morph
-        // over what now owns the screen.
-        animationsOn: Mini.morphAnimates(Constants.durationFactor, root.allowed)
+        // Denied (convex mode left, toile gone, the frame gone for a fullscreen window): folded at
+        // once, no morph over what now owns the screen.
+        animationsOn: Mini.morphAnimates(Constants.durationFactor, root._present)
         // The map is cut along the corner's shape while it morphs (never past its rounded corner).
         shape: cornerShape
 
+        transform: Translate {
+            x: root._rideX
+            y: root._rideY
+        }
         onBusyChanged: root._foldedCheck()
         onSettledKeyChanged: root._foldedCheck()
 
@@ -384,6 +408,10 @@ Item {
         height: root._flareSize
         scale: root._flare
         transformOrigin: Item.BottomRight
+        transform: Translate {
+            x: root._rideX
+            y: root._rideY
+        }
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -414,6 +442,10 @@ Item {
         height: root._flareSize
         scale: root._flare
         transformOrigin: Item.BottomRight
+        transform: Translate {
+            x: root._rideX
+            y: root._rideY
+        }
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -439,7 +471,7 @@ Item {
         Minimap {
             id: mapItem
 
-            enabled: root.mode !== "closed" && root.allowed
+            enabled: root.mode !== "closed" && root._live
             implicitWidth: root._mapW
             implicitHeight: root._mapH
             resizing: root.resizing
@@ -515,7 +547,7 @@ Item {
         width: zone.corner.w
         height: zone.corner.h
         dwellMs: ToileService.dwellMs
-        enabled: root.allowed && !root.blocked
+        enabled: root._live && !root.blocked
         onDwelled: root.step("dwell")
     }
 

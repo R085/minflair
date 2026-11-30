@@ -16,6 +16,9 @@ Item {
     required property var notificationService
     // toile's minimap (MinimapHost): may it show on this screen.
     property bool minimapAllowed: false
+    // A real fullscreen window, and the frame's presence (FrameMotion): the map leaves with it.
+    property bool minimapFullscreen: false
+    property real minimapPresence: 1
     // Its input regions, for ConvexDesktop's mask: {x, y, w, h} in whole pixels, or null.
     readonly property var minimapMask: minimapHost.maskRegion
     readonly property var minimapCorner: minimapHost.cornerRegion
@@ -55,6 +58,8 @@ Item {
 
         anchors.fill: parent
         allowed: root.minimapAllowed
+        fullscreen: root.minimapFullscreen
+        presence: root.minimapPresence
         bezelSize: root.bezelSize
         blocked: root.hasAnyPanelOpen
     }
