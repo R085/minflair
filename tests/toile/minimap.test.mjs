@@ -434,6 +434,14 @@ test("held_map_dismiss_signals", () => {
     // A window focused: unless the map's own glide is under way.
     assert.equal(M.dismissOn("windowActivated", { ownMotion: false }), true);
     assert.equal(M.dismissOn("windowActivated", { ownMotion: true }), false);
+    // Never with the pointer on the map or a drag on it.
+    for (const ev of ["windowInactive", "windowActivated", "viewMoved", "press"]) {
+        assert.equal(M.dismissOn(ev, { sinceMenuMs: Infinity, hovered: true }), false, ev);
+        assert.equal(M.dismissOn(ev, { sinceMenuMs: Infinity, dragging: true }), false, ev);
+    }
+    // toile's press: a click anywhere but a layer, unless the map's own glide runs.
+    assert.equal(M.dismissOn("press", { ownMotion: false }), true);
+    assert.equal(M.dismissOn("press", { ownMotion: true }), false);
     // The camera moved by something else, the pointer off the map.
     assert.equal(M.dismissOn("viewMoved", { ownMotion: false, hovered: false, dragging: false }), true);
     assert.equal(M.dismissOn("viewMoved", { ownMotion: true }), false);
@@ -454,4 +462,12 @@ test("grid_lines_stop_at_the_rounded_corners", () => {
     assert.equal(M.gridInset(5, 0), 0, "square corners");
     near(M.gridInset(-3, 16), 16, 1e-9);
     assert.equal(M.gridInset(NaN, 16), 0);
+});
+
+test("own_motion_ends_without_a_view", () => {
+    assert.equal(M.ownMotionNow(false, true, 0), false);
+    assert.equal(M.ownMotionNow(true, true, 99999), true, "moving: until its rest");
+    assert.equal(M.ownMotionNow(true, false, 10), true, "just asked: its first view is on its way");
+    assert.equal(M.ownMotionNow(true, false, 1000), false, "asked long ago, nothing moved: no motion");
+    assert.equal(M.ownMotionNow(true, false, NaN), false);
 });

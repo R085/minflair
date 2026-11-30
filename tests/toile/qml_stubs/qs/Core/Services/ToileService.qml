@@ -14,10 +14,12 @@ QtObject {
     property bool answer: true
     property var calls: []
     property int watchers: 0
+    property int pressers: 0
 
     signal viewRest()
     signal viewMoved()
     signal hudCommand(string what)
+    signal press()
 
     function _call(c, cb) {
         calls = calls.concat([c]);
@@ -29,6 +31,11 @@ QtObject {
     function watch(on) {
         watchers += on ? 1 : -1;
         calls = calls.concat([{ verb: "watch", on: on }]);
+    }
+
+    function presses(on) {
+        pressers += on ? 1 : -1;
+        calls = calls.concat([{ verb: "presses", on: on }]);
     }
 
     function center(cx, cy, glide, cb) {

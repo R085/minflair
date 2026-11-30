@@ -39,11 +39,13 @@ import "minimap.js" as Mini
 //   window takes it back (`windowActive`, the window's Window.active);
 // - Hyprland focuses a window (HyprlandService.windowActivated), when the shell never had the
 //   keyboard (a map used by its wheel or a pinch only);
-// - toile's camera moves and the map did not ask (a pan, a swipe, a pinch on the canvas), the
-//   pointer off the map.
-// A click on the empty canvas focuses nothing and moves no camera: the map stays (Escape, MOD +
-// X, or a gesture then). Only the open menu, a short-lived popup, takes a grab (`wantsGrab`, one
-// per window in ConvexDesktop): a click outside it calls dismiss().
+// - toile's camera moves and the map did not ask (a pan, a swipe, a pinch on the canvas);
+// - toile saw a press go to no layer surface (`toile>>press`: a window, the active one included,
+//   the empty canvas, the frame's band). Leased from toile only while the map is held
+//   (ToileService.presses, which renews the 60 s lease and sends `presses 0` at the fold).
+// None counts with the pointer on the map or a drag on it, nor (but the keyboard's loss) during
+// a camera motion the map started. Only the open menu, a short-lived popup, takes a grab
+// (`wantsGrab`, one per window in ConvexDesktop): a click outside it calls dismiss().
 //
 // Keyboard (when the window has it): the map reads Escape (the menu, then the map), F (enlarge /
 // reduce) and the Menu key.
@@ -90,8 +92,10 @@ Item {
     readonly property bool hovered: zone.hovered || (root.map !== null && root.map.hovered === true)
     readonly property bool dragging: root.map !== null && root.map.dragging === true
     readonly property bool menuOpen: root.map !== null && root.map.menuOpen === true
-    // ConvexDesktop: the keyboard on demand while the map shows; a grab while its menu is open.
-    readonly property bool wantsKeyboard: root.allowed && root.mode !== "closed"
+    // ConvexDesktop: the keyboard on demand while the map is transient (peek, flash, held: Escape
+    // and F) or its menu is open, never for a pinned or overview map that stays a long time (a
+    // click on the bar would give the shell the keyboard); a grab while its menu is open.
+    readonly property bool wantsKeyboard: root.allowed && (root.mode === "peek" || root.mode === "flash" || root.mode === "held" || (root.mode !== "closed" && root.menuOpen))
     readonly property bool wantsGrab: root.allowed && root.mode !== "closed" && root.menuOpen
     // The shell's window has the keyboard (a test sets it).
     property bool windowActive: Window.active
@@ -104,6 +108,9 @@ Item {
     property bool _watching: false
     property bool _settled: false           // a change of place after the first state flashes
     property bool _ownMotion: false         // the camera moves because the map asked
+    property bool _ownMoved: false          // ... and a moving `view` came since that request
+    property bool _pressing: false          // leasing toile's `press` events (held only)
+    readonly property bool _wantPresses: root.allowed && root.mode === "held"
     property real _lastCamRequestMs: NaN
     property real _menuClosedMs: NaN
     readonly property bool _leaveWanted: root.mode === "peek" && !root.hovered && !root.dragging
@@ -149,6 +156,7 @@ Item {
     // A camera request from the map: the motion it starts is the map's own, until its rest.
     function _camRequest() {
         root._ownMotion = true;
+        root._ownMoved = false;
         root._lastCamRequestMs = Date.now();
         root._used();
     }
@@ -157,8 +165,24 @@ Item {
     function _signal(ev) {
         if (root.mode === "closed")
             return;
-        if (Mini.dismissOn(ev, { sinceMenuMs: Date.now() - root._menuClosedMs, ownMotion: root._ownMotion, hovered: root.hovered, dragging: root.dragging }))
+        if (Mini.dismissOn(ev, { sinceMenuMs: Date.now() - root._menuClosedMs, ownMotion: root._ownMotionNow(), hovered: root.hovered, dragging: root.dragging }))
             root.dismiss();
+    }
+
+    // The map's own camera motion, read now: a request that moved nothing has none (no timer).
+    function _ownMotionNow() {
+        const own = Mini.ownMotionNow(root._ownMotion, root._ownMoved, Date.now() - root._lastCamRequestMs);
+        if (!own)
+            root._ownMotion = false;
+        return own;
+    }
+
+    function _syncPresses() {
+        const want = root._wantPresses;
+        if (want === root._pressing)
+            return;
+        root._pressing = want;
+        ToileService.presses(want);
     }
 
     // Folded: the next opening is at the normal size.
@@ -219,7 +243,12 @@ Item {
             leaveTimer.stop();
     }
     Component.onCompleted: root._settled = ToileService.available
+    on_WantPressesChanged: root._syncPresses()
     Component.onDestruction: {
+        if (root._pressing) {
+            root._pressing = false;
+            ToileService.presses(false);
+        }
         if (root._watching) {
             root._watching = false;
             ToileService.watch(false);
@@ -237,8 +266,11 @@ Item {
             if (!root._watching)
                 return;
             root._moving = true;
+            // Before marking it: a foreign move after a request that moved nothing is foreign.
             if (root.mode === "held")
                 root._signal("viewMoved");
+            if (root._ownMotionNow())
+                root._ownMoved = true;
         }
 
         function onViewRest() {
@@ -252,6 +284,11 @@ Item {
             const s = ToileService.scene;
             if (root._watching && s && !root._moving)
                 root._cam = s.view;
+        }
+
+        function onPress() {
+            if (root.mode === "held")
+                root._signal("press");
         }
 
         function onHudCommand(what) {

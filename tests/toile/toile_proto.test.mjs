@@ -278,6 +278,9 @@ test("commands_are_fixed_words_and_strict_decimals", () => {
     assert.equal(P.cmdGoto(9), "toile goto 9");
     assert.equal(P.cmdPlace(2, 100.5, -3), "toile place 2 100.500 -3.000");
     assert.equal(P.cmdForget(1), "toile forget 1");
+    assert.equal(P.cmdPresses(true), "toile presses 1");
+    assert.equal(P.cmdPresses(false), "toile presses 0");
+    assert.equal(P.cmdPresses("yes"), "toile presses 0", "only true leases");
     assert.equal(P.cmdForget(9), "toile forget 9");
     // Refused before anything is sent.
     for (const bad of [P.cmdCenter(NaN, 0, true), P.cmdCenter(0, Infinity, true), P.cmdCenter(1e7 + 1, 0, true),
@@ -485,4 +488,10 @@ test("placeDots_fail_closed", () => {
         assert.equal(d[9].shown, true);
         assert.equal(d.filter((x) => x.current).length, 1);
     }
+});
+
+test("press_event", () => {
+    assert.deepEqual(JSON.parse(JSON.stringify(P.parseLine("toile>>press"))), { kind: "press" });
+    for (const bad of ["toile>>press,", "toile>>press,1", "toile>>presses", "toile>>Press", "toile>>press "])
+        assert.equal(P.parseLine(bad), null, bad);
 });

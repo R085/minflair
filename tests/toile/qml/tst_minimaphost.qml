@@ -41,7 +41,7 @@ Item {
         when: windowShown
 
         function verbs() {
-            return ToileService.calls.filter((c) => c.verb !== "watch").map((c) => c.verb);
+            return ToileService.calls.filter((c) => c.verb !== "watch" && c.verb !== "presses").map((c) => c.verb);
         }
 
         // Opened by a dwell, settled.
@@ -70,6 +70,7 @@ Item {
             ToileService.calls = [];
             host.windowActive = true;
             host._ownMotion = false;
+            host._ownMoved = false;
             host._lastCamRequestMs = NaN;
             host._menuClosedMs = NaN;
             mouseMove(bench, 5, 5);
@@ -159,8 +160,96 @@ Item {
             compare(host.mode, "held");
             host.windowActive = true;
             wait(Mini.GRAB_SETTLE_MS + 50);
+            mouseMove(host.map, 150, 100);
+            tryCompare(host, "hovered", true, 1000);
+            host.windowActive = false;
+            compare(host.mode, "held", "the pointer still on the map: no click elsewhere");
+            host.windowActive = true;
+            mouseMove(bench, 5, 5);
+            tryCompare(host, "hovered", false, 1000);
             host.windowActive = false;
             compare(host.mode, "closed");
+        }
+
+        function test_held_map_leases_presses_and_folds_on_one() {
+            openPeek();
+            compare(ToileService.pressers, 0, "a peek leases nothing");
+            mouseClick(host.map, 150, 100);
+            compare(host.mode, "held");
+            compare(ToileService.pressers, 1, "held: toile's presses leased");
+            // A press during the map's own glide, or with the pointer on the map: no sign.
+            ToileService.viewMoved();
+            mouseMove(bench, 5, 5);
+            tryCompare(host, "hovered", false, 1000);
+            ToileService.press();
+            compare(host.mode, "held", "the map's own glide runs");
+            wait(Mini.OWN_REST_GUARD_MS + 20);
+            ToileService.viewRest();
+            mouseMove(host.map, 150, 100);
+            tryCompare(host, "hovered", true, 1000);
+            ToileService.press();
+            compare(host.mode, "held", "the pointer on the map");
+            // A click on the active window or the empty canvas: toile's press.
+            mouseMove(bench, 5, 5);
+            tryCompare(host, "hovered", false, 1000);
+            ToileService.press();
+            compare(host.mode, "closed");
+            compare(ToileService.pressers, 0, "released at the fold");
+            const leases = ToileService.calls.filter((c) => c.verb === "presses").map((c) => c.on);
+            compare(leases, [true, false]);
+        }
+
+        function test_presses_only_while_held() {
+            host.step("toggle");
+            tryVerify(() => host.map !== null, 2000);
+            mouseClick(host.map, 150, 100);
+            compare(host.mode, "pinned");
+            compare(ToileService.pressers, 0, "a pinned map leases nothing");
+            host.mode = "closed";
+            ToileService.overview = true;
+            tryVerify(() => host.map !== null, 2000);
+            mouseClick(host.map, 150, 100);
+            compare(ToileService.pressers, 0, "nor the overview's");
+            ToileService.overview = false;
+            // Held then denied (toile gone, fullscreen): released.
+            mouseMove(bench, 5, 5);
+            openPeek();
+            mouseClick(host.map, 150, 100);
+            compare(ToileService.pressers, 1);
+            host.allowed = false;
+            compare(ToileService.pressers, 0);
+            host.allowed = true;
+        }
+
+        function test_a_request_that_moves_nothing_is_no_motion() {
+            openPeek();
+            mouseClick(host.map, 150, 100);    // toile already there: no view, no rest
+            mouseMove(bench, 5, 5);
+            tryCompare(host, "hovered", false, 1000);
+            HyprlandService.windowActivated("5a1b2c");
+            compare(host.mode, "held", "just asked: its motion may be on its way");
+            wait(Mini.OWN_START_MS + 30);
+            HyprlandService.windowActivated("5a1b2c");
+            compare(host.mode, "closed", "nothing moved: not the map's motion any more");
+        }
+
+        function test_keyboard_only_for_a_transient_map() {
+            openPeek();
+            verify(host.wantsKeyboard, "peek");
+            host.mode = "closed";
+            tryVerify(() => host.map === null, 2000);
+            host.step("toggle");
+            tryVerify(() => host.map !== null, 2000);
+            verify(!host.wantsKeyboard, "pinned: no keyboard (a click on the bar would take it)");
+            mouseClick(host.map, 150, 100, Qt.RightButton);
+            verify(host.wantsKeyboard, "its menu: the keyboard");
+            host.map.closeMenu();
+            verify(!host.wantsKeyboard);
+            host.mode = "closed";
+            tryVerify(() => host.map === null, 2000);
+            ToileService.overview = true;
+            tryVerify(() => host.map !== null, 2000);
+            verify(!host.wantsKeyboard, "overview: none");
         }
 
         function test_escape_dismisses_a_held_map() {

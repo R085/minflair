@@ -901,13 +901,13 @@ Item {
             map.panelRadius = 16;
             for (let i = 0; i < map._gridXCount; i++) {
                 const line = findChild(map, "minimapGridV" + i);
-                const d = Math.min(line.x - 8, 288 - line.x);
+                const d = Math.min(line.x - 8, 288 - line.x - 1);
                 fuzzyCompare(line.y, 8 + Mini.gridInset(d, 16), 1e-6);
                 fuzzyCompare(line.y + line.height, 180 - Mini.gridInset(d, 16), 1e-6);
             }
             for (let j = 0; j < map._gridYCount; j++) {
                 const h = findChild(map, "minimapGridH" + j);
-                const d = Math.min(h.y - 8, 180 - h.y);
+                const d = Math.min(h.y - 8, 180 - h.y - 1);
                 fuzzyCompare(h.x, 8 + Mini.gridInset(d, 16), 1e-6);
             }
             map.frameInset = 0;

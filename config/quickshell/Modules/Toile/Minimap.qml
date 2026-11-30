@@ -724,7 +724,8 @@ Item {
             width: root.width
             height: root.height
 
-            // The grid, under everything: one Rectangle per line, moved by the fit.
+            // The grid, under everything: one Rectangle per line, moved by the fit. A line 1 px
+            // wide stops on the corners' arc, measured from its own side nearest the edge.
             Repeater {
                 model: root._gridXCount
 
@@ -735,7 +736,7 @@ Item {
                     readonly property int m: root._gridX.first + vline.index
 
                     objectName: "minimapGridV" + vline.index
-                    readonly property real inset: Mini.gridInset(Math.min(vline.x - root.frameInset, root.width - vline.x), root.panelRadius)
+                    readonly property real inset: Mini.gridInset(Math.min(vline.x - root.frameInset, root.width - vline.x - 1), root.panelRadius)
 
                     x: Math.round(vline.m * root._gridLevel.step * root._s + root._ox)
                     y: root.frameInset + vline.inset
@@ -756,7 +757,7 @@ Item {
                     readonly property int m: root._gridY.first + hline.index
 
                     objectName: "minimapGridH" + hline.index
-                    readonly property real inset: Mini.gridInset(Math.min(hline.y - root.frameInset, root.height - hline.y), root.panelRadius)
+                    readonly property real inset: Mini.gridInset(Math.min(hline.y - root.frameInset, root.height - hline.y - 1), root.panelRadius)
 
                     x: root.frameInset + hline.inset
                     y: Math.round(hline.m * root._gridLevel.step * root._s + root._oy)

@@ -38,6 +38,7 @@ var FLARE_H = 16;              // and across it (Constants.sizeLg + 2, Constants
 var FLARE_GROW = 48;           // the flares grow over the morph's first 48 px past the seed
 var OWN_REST_GUARD_MS = 150;   // a rest this soon after a camera request from the map: not its end
 var GRAB_SETTLE_MS = 300;      // the keyboard handed back this soon after the menu's grab: not a click
+var OWN_START_MS = 250;        // a camera request from the map that moved nothing by then: no motion
 
 function _num(v) {
     return typeof v === "number" && isFinite(v);
@@ -426,20 +427,39 @@ function maskRegion(r) {
 //                     the keyboard). Not while a camera motion the map started is under way
 //                     (toile may focus on its way);
 //   "viewMoved"       the camera moves and the map did not ask (a pan, a swipe, a pinch on the
-//                     canvas), the pointer off the map, no drag on it.
+//                     canvas);
+//   "press"           toile saw a pointer press go to no layer surface (a window, the active one
+//                     included, the empty canvas, the frame's band): `toile>>press`, leased only
+//                     while the map is held. The one sign that never misses a click elsewhere.
+// None counts with the pointer on the map or a drag on it, nor ("windowActivated", "viewMoved",
+// "press") during a camera motion the map started.
 // ctx: {sinceMenuMs (since the menu closed; Infinity if never), ownMotion, hovered, dragging}.
 function dismissOn(ev, ctx) {
     var c = ctx || {};
+    if (c.hovered === true || c.dragging === true)
+        return false;
     switch (ev) {
     case "windowInactive":
         return !(_num(c.sinceMenuMs) && c.sinceMenuMs >= 0 && c.sinceMenuMs < GRAB_SETTLE_MS);
     case "windowActivated":
-        return c.ownMotion !== true;
     case "viewMoved":
-        return c.ownMotion !== true && c.hovered !== true && c.dragging !== true;
+    case "press":
+        return c.ownMotion !== true;
     default:
         return false;
     }
+}
+
+// Is a camera motion the map started still under way? `flag` is set by its request and cleared at
+// a rest; `moved` says a moving `view` came since. A request that moved nothing within
+// OWN_START_MS (a centre where the camera is, a zoom at its bound, a refusal) never rests: it no
+// longer counts then. Read when needed, no timer.
+function ownMotionNow(flag, moved, sinceRequestMs) {
+    if (flag !== true)
+        return false;
+    if (moved === true)
+        return true;
+    return _num(sinceRequestMs) && sinceRequestMs >= 0 && sinceRequestMs < OWN_START_MS;
 }
 
 // Is the camera's motion still the map's at a rest, `sinceRequestMs` after the map's last camera
