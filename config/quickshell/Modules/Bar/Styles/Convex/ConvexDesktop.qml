@@ -295,6 +295,18 @@ PanelWindow {
             height: isConvexExpanded ? (cH + 2 * pad) : 0
         }
 
+        // Notification bubbles under the notch: the band they cover at rest (whole pixels, rounded
+        // outwards); nothing when there is none, or the notch's panel is open.
+        Region {
+            readonly property var bar: barContainer.activeItem
+            readonly property var r: (root.isConvexMode && bar && bar.bubbleMask) ? bar.bubbleMask : null
+
+            x: r ? Math.floor(r.x) : 0
+            y: r ? Math.floor(r.y) : 0
+            width: r ? Math.ceil(r.w) + 1 : 0
+            height: r ? Math.ceil(r.h) + 1 : 0
+        }
+
         // toile's minimap: exactly the surface on every frame of its morph (the union of where it
         // started and where it goes, whole pixels rounded outwards; nothing when folded), so a click
         // in it never reaches the window under it and a click beside it reaches the canvas. Convex

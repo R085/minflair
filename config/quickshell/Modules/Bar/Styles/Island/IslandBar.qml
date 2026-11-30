@@ -259,17 +259,7 @@ Item {
     height: currentHeight
     onTotalIdleWidthChanged: syncDimensions()
     onCurrentHeightChanged: syncDimensions()
-    Component.onCompleted: {
-        syncDimensions();
-        if (notificationService)
-            notificationService.bubbleHost = bubbleStack;
-
-    }
-    Component.onDestruction: {
-        if (notificationService && notificationService.bubbleHost === bubbleStack)
-            notificationService.bubbleHost = null;
-
-    }
+    Component.onCompleted: syncDimensions()
     onHasActiveNotificationsChanged: {
         if (SettingsService.barIslandMode) {
             let active = hasActiveNotifications && !centerPill.isRemovingNotif;
@@ -350,46 +340,27 @@ Item {
 
         // A burst of notifications: the first in the capsule, the next ones as bubbles born from
         // it, under it (drawn behind the pills, so that they come out of the capsule).
-        NotificationsModule.NotificationBubbleStack {
+        NotificationsModule.NotificationBubbles {
             id: bubbleStack
 
             z: 0
             width: islandContainer.width
             height: islandContainer.height
+            notificationService: islandBar.notificationService
+            active: SettingsService.barIslandMode
             capsuleRect: ({
                 "x": centerPill.x,
                 "y": centerPill.y + (centerPill.isTranslated ? 4 : 0),
                 "w": centerPill.width,
                 "h": centerPill.height
             })
-            gap: Constants.sizeXs
-            minBubbleWidth: Constants.size5Xl * 4
             maxBubbleWidth: centerPill.notifW
             minBubbleHeight: islandBar.idleHeight
-            maxBubbleHeight: Constants.size5Xl * 2
             bubbleRadius: centerPill.notifR
             seedSize: islandBar.idleHeight
-            counterHeight: Constants.size2Xl + Constants.size2Xs
             suspended: islandBar.isOpen || islandBar.isRemoving || centerPill.openProgress > 0
             externalHover: centerPill.isNotifHovered
-            animationsOn: Constants.durationFactor > 0
-            openDuration: Constants.animExpressive
-            closeDuration: Constants.animNormal
-            slideDuration: Constants.animNormal
-            departureGap: Constants.animFast
-            counterColor: Theme.fg
-            alertColor: Theme.accentComplementary
-            fontFamily: Constants.fontFamily
-            counterFontSize: Constants.sizeSm
             backgroundComponent: bubbleBackground
-            contentComponent: bubbleContent
-            onDismissed: (nd) => {
-                // As a click on the capsule: a closed or transient one leaves the history too.
-                if (nd && (nd.closed || nd.isTransient))
-                    islandBar.notificationService.dismissNotification(nd.notificationId);
-
-            }
-            onOverflowActivated: AppState.openWidget("notificationsCenter")
         }
 
         IslandLeftPill {
@@ -426,29 +397,6 @@ Item {
         id: bubbleBackground
 
         IslandBackground {
-        }
-
-    }
-
-    Component {
-        id: bubbleContent
-
-        Item {
-            id: bubbleContentRoot
-
-            property var notifData: null
-
-            implicitWidth: bubbleText.implicitWidth
-            // As the capsule's notification (BaseNotifLayer.notifH).
-            implicitHeight: Math.max(bubbleText.implicitHeight + Constants.sizeSm * 2 + 4, Constants.islandBarHeight)
-
-            NotificationsModule.NotificationDelegateContent {
-                id: bubbleText
-
-                anchors.fill: bubbleContentRoot
-                notifData: bubbleContentRoot.notifData
-            }
-
         }
 
     }
