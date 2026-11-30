@@ -436,12 +436,13 @@ Item {
             // Above the map's top-right corner, against the right band (1912) ...
             compare(right.x + right.width, 1912);
             compare(right.y + right.height, 1072 - 180);
-            compare(right.width, Mini.FLARE_H);
-            compare(right.height, Mini.FLARE_W);
+            compare(right.width, Constants.frameFlare);
+            compare(right.height, Constants.frameFlare);
             // ... and left of its bottom-left corner, on the bottom band (1072).
             compare(bottom.x + bottom.width, 1912 - 288);
             compare(bottom.y + bottom.height, 1072);
-            compare(bottom.width, Mini.FLARE_W);
+            compare(bottom.width, Constants.frameFlare);
+            compare(bottom.height, Constants.frameFlare);
             // Never in the mask: the mask is the map alone.
             compare(JSON.stringify(host.maskRegion), JSON.stringify({ x: 1624, y: 892, w: 288, h: 180 }));
             host.mode = "closed";
@@ -454,7 +455,9 @@ Item {
             compare(panel.x, 8);
             compare(panel.y, 8);
             compare(panel.width, 280);
-            compare(findChild(host.map, "minimapPanelFill").radius, 16);
+            // The open corner is the frame's (the windows' radius), the panel concentric inside the band.
+            compare(findChild(host, "minimapSurface").radius, Constants.frameRadius);
+            compare(findChild(host.map, "minimapPanelFill").radius, Constants.frameRadius - 8);
             // The fit lies in the panel, within its 12 px padding.
             const w = Mini.worldBounds(bench.scene0, bench.scene0.view, null, false);
             const a = Mini.toMini({ x: w.x, y: w.y }, host.map.shown);

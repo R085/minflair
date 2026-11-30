@@ -7,7 +7,7 @@ import "../../Core/Components"
 import "minimap.js" as Mini
 
 // toile's minimap in the convex frame (design §3): a MorphSurface born from the frame's inner
-// bottom-right corner (a bezelSize square, radius Constants.size2Xl), whose content is the
+// bottom-right corner (a bezelSize square, radius Constants.frameRadius), whose content is the
 // 288 x 180 map (Minimap.qml). The corner swells and becomes the map; it folds back into it.
 //
 // Placement: full size in ConvexPanels, right after its click-outside MouseArea, so below the
@@ -58,8 +58,10 @@ import "minimap.js" as Mini
 //
 // Look: the frame's colour under the whole surface; the map draws its softer gridded panel inside
 // a band as thick as the frame's. Where the map meets the bands (its top-right and bottom-left
-// corners), two concave flares join it to them with the top capsule's curve (ConvexShape: 18
-// along the band, 16 across it); they grow with the morph. Drawn only, never in the mask.
+// corners), two concave flares join it to them with the frame's flare (Constants.frameFlare, the
+// sidebars' and the drawer's: a quarter circle); they grow with the morph. Its open corner is the
+// frame's radius (Constants.frameRadius, the windows' one), its panel's concentric inside the
+// band. Drawn only, never in the mask.
 //
 // toile's channel: shown -> ToileService.watch(true), hidden -> watch(false) (reference-counted;
 // the service renews the lease while watched). The scene: the service's first watch(true) asks
@@ -125,6 +127,9 @@ Item {
     property int _sizeEasing: Easing.OutQuint
     readonly property bool _drawn: surface.busy || surface.settledKey !== ""
     readonly property real _flare: Mini.flareGrowth(surface.width, surface.height, root.bezelSize, root.bezelSize)
+    // The frame's curve (G3): the windows' corner radius and the bands' concave join.
+    readonly property int _radius: Constants.frameRadius
+    readonly property int _flareSize: Constants.frameFlare
 
     function step(ev) {
         root.mode = Mini.nextMode(root.mode, ev, { hovered: root.hovered, blocked: root.blocked });
@@ -334,13 +339,14 @@ Item {
     MorphSurface {
         id: surface
 
-        seed: Mini.seedRect(root.width, root.height, root.bezelSize, root.bezelSize, Constants.size2Xl)
+        objectName: "minimapSurface"
+        seed: Mini.seedRect(root.width, root.height, root.bezelSize, root.bezelSize, root._radius)
         contentKey: root.mode !== "closed" && root.allowed ? "minimap" : ""
         sources: ({
             "minimap": mapComponent
         })
         anchorCorner: Qt.BottomRightCorner
-        openRadius: Constants.size2Xl
+        openRadius: root._radius
         openDuration: Constants.animExpressive
         closeDuration: Constants.animNormal
         // Denied (convex mode left, a fullscreen window, toile gone): folded at once, no morph
@@ -365,17 +371,17 @@ Item {
     }
 
     // The flares where the map meets the right band (above its top-right corner) and the bottom
-    // band (left of its bottom-left corner): the top capsule's concave curve (ConvexShape), from
+    // band (left of its bottom-left corner): the frame's concave flare (a quarter circle), from
     // the band to the map's edge. Fixed paths, grown by `scale` with the morph.
     Shape {
         id: flareRight
 
         objectName: "minimapFlareRight"
         visible: root._drawn && root._flare > 0
-        x: surface.x + surface.width - Mini.FLARE_H
-        y: surface.y - Mini.FLARE_W
-        width: Mini.FLARE_H
-        height: Mini.FLARE_W
+        x: surface.x + surface.width - root._flareSize
+        y: surface.y - root._flareSize
+        width: root._flareSize
+        height: root._flareSize
         scale: root._flare
         transformOrigin: Item.BottomRight
         preferredRendererType: Shape.CurveRenderer
@@ -389,8 +395,8 @@ Item {
                 // Band point (16, 0) down the band to the corner, along the map's top edge to
                 // (0, 18), and the curve back up to the band.
                 path: {
-                    const w = Mini.FLARE_H;
-                    const h = Mini.FLARE_W;
+                    const w = root._flareSize;
+                    const h = root._flareSize;
                     return `M ${w} 0 L ${w} ${h} L 0 ${h} C ${w * 0.55} ${h}, ${w} ${h * 0.55}, ${w} 0 Z`;
                 }
             }
@@ -402,10 +408,10 @@ Item {
 
         objectName: "minimapFlareBottom"
         visible: root._drawn && root._flare > 0
-        x: surface.x - Mini.FLARE_W
-        y: surface.y + surface.height - Mini.FLARE_H
-        width: Mini.FLARE_W
-        height: Mini.FLARE_H
+        x: surface.x - root._flareSize
+        y: surface.y + surface.height - root._flareSize
+        width: root._flareSize
+        height: root._flareSize
         scale: root._flare
         transformOrigin: Item.BottomRight
         preferredRendererType: Shape.CurveRenderer
@@ -419,8 +425,8 @@ Item {
                 // Band point (0, 16) along the band to the corner, up the map's left edge to
                 // (18, 0), and the curve back down to the band.
                 path: {
-                    const w = Mini.FLARE_W;
-                    const h = Mini.FLARE_H;
+                    const w = root._flareSize;
+                    const h = root._flareSize;
                     return `M 0 ${h} L ${w} ${h} L ${w} 0 C ${w} ${h * 0.55}, ${w * 0.55} ${h}, 0 ${h} Z`;
                 }
             }
@@ -440,7 +446,7 @@ Item {
             large: root.large
             pinned: root.mode === "pinned"
             frameInset: root.bezelSize
-            panelRadius: Math.max(0, Constants.size2Xl - root.bezelSize)
+            panelRadius: Math.max(0, root._radius - root.bezelSize)
             // A lift over the frame's colour drawn under it (not a colour of its own): the panel is
             // exactly as opaque as the frame, whatever Theme.bgOpacity.
             panelColor: Theme.bgSecondary
