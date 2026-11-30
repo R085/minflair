@@ -277,12 +277,16 @@ test("commands_are_fixed_words_and_strict_decimals", () => {
     assert.equal(P.cmdGoto(1), "toile goto 1");
     assert.equal(P.cmdGoto(9), "toile goto 9");
     assert.equal(P.cmdPlace(2, 100.5, -3), "toile place 2 100.500 -3.000");
+    assert.equal(P.cmdForget(1), "toile forget 1");
+    assert.equal(P.cmdForget(9), "toile forget 9");
     // Refused before anything is sent.
     for (const bad of [P.cmdCenter(NaN, 0, true), P.cmdCenter(0, Infinity, true), P.cmdCenter(1e7 + 1, 0, true),
                        P.cmdCenter("1", 0, true), P.cmdCenter(0, 0, "yes"),
                        P.cmdZoom(0.2, 0, 0), P.cmdZoom(4.01, 0, 0), P.cmdZoom(NaN, 0, 0), P.cmdZoom(1, NaN, 0),
                        P.cmdGoto(0), P.cmdGoto(10), P.cmdGoto(1.5), P.cmdGoto("1"), P.cmdGoto(NaN),
-                       P.cmdPlace(0, 0, 0), P.cmdPlace(1, NaN, 0), P.cmdPlace(1, 0, -1e8)])
+                       P.cmdPlace(0, 0, 0), P.cmdPlace(1, NaN, 0), P.cmdPlace(1, 0, -1e8),
+                       P.cmdForget(0), P.cmdForget(10), P.cmdForget(2.5), P.cmdForget("3"), P.cmdForget(NaN),
+                       P.cmdForget(-1), P.cmdForget(null)])
         assert.equal(bad, null);
     // Every command is printable ASCII, single-spaced, within toile's 128 bytes, with no '+', 'e', 'x' or ','.
     for (const c of [P.cmdCenter(-1e7, -1e7, true), P.cmdPlace(9, -9999999.9996, 1e7), P.cmdZoom(0.25, -1e7, -1e7)]) {

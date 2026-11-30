@@ -420,6 +420,12 @@ function cmdPlace(n, cx, cy) {
     return "toile place " + n + " " + _fixed(cx, 3) + " " + _fixed(cy, 3);
 }
 
+// Forget saved place n (toile's `forget <n>`): toile drops it from its saved state and sends
+// `place` with the new mask.
+function cmdForget(n) {
+    return _place(n) ? "toile forget " + n : null;
+}
+
 // Service logic, kept pure so that node can test it. The QML only does the I/O and the timers.
 
 // Events read while a hello reply is on its way, bounded (the oldest drops).

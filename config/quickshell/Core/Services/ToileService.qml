@@ -153,6 +153,11 @@ Item {
         return toileService._command(Proto.cmdPlace(n, cx, cy), cb);
     }
 
+    // Forget saved place n (toile's `forget` verb); the mask comes back as a `place` event.
+    function forgetPlace(n, cb) {
+        return toileService._command(Proto.cmdForget(n), cb);
+    }
+
     function _command(cmd, cb) {
         let answer = function(ok) {
             if (typeof cb === "function")
