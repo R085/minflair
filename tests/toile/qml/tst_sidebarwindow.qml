@@ -85,9 +85,12 @@ Item {
         function test_right_sidebar_is_born_from_the_right_band() {
             const s = createTemporaryObject(factory, scene);
             const m = scene.morphOf(s);
-            // 400 + 2 x 16 wide; 500 + 2 x (28 + 16) high, centred.
+            // 400 + 2 x 16 wide; 500 + 2 x (16 + 16) high (flare and padding), centred.
             compare(s.openRect.w, 432);
             compare(s.openRect.x, 1920 - 432);
+            compare(s.openRect.h, 564);
+            compare(s.openRect.r, Constants.frameRadius, "the windows' radius");
+            compare(s.flareHeight, Constants.frameFlare);
             compare(m.edge, Qt.RightEdge);
             compare(m.seed.x, 1912, "on the band (8 px)");
             compare(m.seed.w, 8);

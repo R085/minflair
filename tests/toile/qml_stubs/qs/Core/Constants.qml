@@ -11,6 +11,9 @@ QtObject {
     property int size2Xl: 24
     property int size3Xl: 32
     property int size4Xl: 40
+    // As Minflair's: the windows' radius (Hyprland's decoration:rounding) and the band's flare.
+    property int frameRadius: 32
+    property int frameFlare: sizeLg
     property int animFast: Math.round(150 * durationFactor)
     property int animNormal: Math.round(250 * durationFactor)
     property int animSlow: Math.round(350 * durationFactor)

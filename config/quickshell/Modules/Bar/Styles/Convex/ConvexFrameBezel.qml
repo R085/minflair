@@ -18,7 +18,9 @@ Item {
     property int barHeight: Constants.size4Xl
     property string activeBarStyle: "convex"
     property int bezelSize: DisplayProfileService.gameModeActive ? 0 : Constants.sizeXs
-    property int innerRadius: Constants.size4Xl
+    // The windows' corner radius (Constants.frameRadius): a window maximized into the frame meets
+    // its inner corners exactly.
+    property int innerRadius: Constants.frameRadius
     property real fsTransitionProg: 1
     // The frame's top edge, where the bar's base meets it (it moves up with the bar).
     property real frameTop: barHeight

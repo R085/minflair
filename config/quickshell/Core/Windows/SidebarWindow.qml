@@ -19,10 +19,11 @@ Item {
     property string widgetId: ""
     property bool isOpen: false
     property bool positionAtLeft: false
-    property int cornerRadius: Constants.sizeLg * 2
+    // The frame's curve (the windows' radius) and its concave join to the band.
+    property int cornerRadius: Constants.frameRadius
     property int contentPadding: Constants.sizeLg
-    property int flareHeight: Constants.size2Xl + 4
-    property int flareWidth: Constants.size2Xl + 4
+    property int flareHeight: Constants.frameFlare
+    property int flareWidth: Constants.frameFlare
     property bool alignTop: false
     property int topOffset: (SettingsService.barStyle === "convex" ? 48 : 24)
     readonly property int verticalPadding: flareHeight + contentPadding
