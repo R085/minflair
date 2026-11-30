@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Shapes
 import qs.Core
 import qs.Core.Services
 import "../../Core/Components"
@@ -23,12 +24,42 @@ import "minimap.js" as Mini
 // - overview: shown while toile's overview is on (`overview,1`), folds at `overview,0` unless
 //   hovered (then a peek) or pinned;
 // - flash: a change of place to n > 0 shows a closed map for 1.2 s (then a peek if hovered);
-// - pinned: `hud,minimap` (MOD + X in toile) toggles pinned / closed.
-// A sidebar or drawer that opens folds it, unless pinned.
+// - pinned: `hud,minimap` (MOD + X in toile) toggles pinned / closed; the map's menu pins and
+//   unpins it too;
+// - held: a peek or a flash the map was used in (a camera move, a pin moved or forgotten, its
+//   menu, its size): it stays until a click elsewhere, Escape, MOD + X, or a sidebar or drawer.
+//   Opened by the overview, the map keeps the overview's rule.
+// A sidebar or drawer that opens folds it (and closes its menu), unless pinned.
 //
-// Never keyboard focus, so no Escape (a departure from design §3.1, which closes a pinned map
-// with Escape and cancels a pin drag with it): MOD + X closes it, a right click or a release off
-// the map cancels a pin drag.
+// A held map takes NO grab: under a Hyprland seat grab toile routes every gesture natively (no
+// pan, swipe, pinch or MOD drag on the canvas), keeps the keyboard in the shell and eats the
+// releasing click. It learns of a click elsewhere from what the click causes (Mini.dismissOn):
+// - the shell's window loses the keyboard. While the map shows, ConvexDesktop gives the window
+//   the keyboard on demand (`wantsKeyboard`), so a click on the map takes it and a click on a
+//   window takes it back (`windowActive`, the window's Window.active);
+// - Hyprland focuses a window (HyprlandService.windowActivated), when the shell never had the
+//   keyboard (a map used by its wheel or a pinch only);
+// - toile's camera moves and the map did not ask (a pan, a swipe, a pinch on the canvas);
+// - toile saw a press go to no layer surface (`toile>>press`: a window, the active one included,
+//   the empty canvas, the frame's band). Leased from toile only while the map is held
+//   (ToileService.presses, which renews the 60 s lease and sends `presses 0` at the fold).
+// None counts with the pointer on the map or a drag on it, nor (but the keyboard's loss) during
+// a camera motion the map started. Only the open menu, a short-lived popup, takes a grab
+// (`wantsGrab`, one per window in ConvexDesktop): a click outside it calls dismiss().
+//
+// Keyboard (when the window has it): the map reads Escape (the menu, then the map), F (enlarge /
+// reduce) and the Menu key.
+//
+// Size: `large` enlarges the map to Mini.largeSize of the screen, anchored at the corner, and back
+// (the map, the menu and the F key ask). The map's size is animated (OutQuint over
+// animExpressive growing, OutCubic over animNormal shrinking) and the surface follows it live,
+// so the frame's corner swells and shrinks with it; the mask is, while it runs, the larger of both
+// sizes. Back to the normal size once folded.
+//
+// Look: the frame's colour under the whole surface; the map draws its softer gridded panel inside
+// a band as thick as the frame's. Where the map meets the bands (its top-right and bottom-left
+// corners), two concave flares join it to them with the top capsule's curve (ConvexShape: 18
+// along the band, 16 across it); they grow with the morph. Drawn only, never in the mask.
 //
 // toile's channel: shown -> ToileService.watch(true), hidden -> watch(false) (reference-counted;
 // the service renews the lease while watched). The scene: the service's first watch(true) asks
@@ -54,22 +85,110 @@ Item {
     // ---- outputs
     // Off at once when the map is denied (the fold is then instant too): the mask never outlives
     // the visible map, leaving convex mode or under a fullscreen window.
-    readonly property var maskRegion: Mini.liveRegion(surface.maskRect, root.allowed)
+    readonly property var maskRegion: Mini.liveRegion(root.resizing ? Mini.resizeMask(surface.maskRect, root.width - root.bezelSize, root.height - root.bezelSize, root._sizeFrom.w, root._sizeFrom.h, root._mapW0, root._mapH0) : surface.maskRect, root.allowed)
     readonly property var cornerRegion: root.allowed ? Mini.cornerRect(root.width, root.height) : null
     property string mode: "closed"
     readonly property var map: surface.currentItem
     readonly property bool hovered: zone.hovered || (root.map !== null && root.map.hovered === true)
     readonly property bool dragging: root.map !== null && root.map.dragging === true
+    readonly property bool menuOpen: root.map !== null && root.map.menuOpen === true
+    // ConvexDesktop: the keyboard on demand while the map is transient (peek, flash, held: Escape
+    // and F) or its menu is open, never for a pinned or overview map that stays a long time (a
+    // click on the bar would give the shell the keyboard); a grab while its menu is open.
+    readonly property bool wantsKeyboard: root.allowed && (root.mode === "peek" || root.mode === "flash" || root.mode === "held" || (root.mode !== "closed" && root.menuOpen))
+    readonly property bool wantsGrab: root.allowed && root.mode !== "closed" && root.menuOpen
+    // The shell's window has the keyboard (a test sets it).
+    property bool windowActive: Window.active
+    property bool large: false
+    readonly property bool resizing: sizeAnimW.running || sizeAnimH.running
 
     // ---- private
     property var _cam: ({ x: 0, y: 0, zoom: 1, w: 0, h: 0 })
     property bool _moving: false
     property bool _watching: false
     property bool _settled: false           // a change of place after the first state flashes
+    property bool _ownMotion: false         // the camera moves because the map asked
+    property bool _ownMoved: false          // ... and a moving `view` came since that request
+    property bool _pressing: false          // leasing toile's `press` events (held only)
+    readonly property bool _wantPresses: root.allowed && root.mode === "held"
+    property real _lastCamRequestMs: NaN
+    property real _menuClosedMs: NaN
     readonly property bool _leaveWanted: root.mode === "peek" && !root.hovered && !root.dragging
+    readonly property var _largeSize: Mini.largeSize(root.width, root.height)
+    // The map's size: its target (_mapW0/_mapH0) and the animated one the map takes.
+    readonly property real _mapW0: root.large ? root._largeSize.w : Mini.MAP_W
+    readonly property real _mapH0: root.large ? root._largeSize.h : Mini.MAP_H
+    property real _mapW: root._mapW0
+    property real _mapH: root._mapH0
+    property var _sizeFrom: ({ w: Mini.MAP_W, h: Mini.MAP_H })
+    property int _sizeMs: 0
+    property int _sizeEasing: Easing.OutQuint
+    readonly property bool _drawn: surface.busy || surface.settledKey !== ""
+    readonly property real _flare: Mini.flareGrowth(surface.width, surface.height, root.bezelSize, root.bezelSize)
 
     function step(ev) {
         root.mode = Mini.nextMode(root.mode, ev, { hovered: root.hovered, blocked: root.blocked });
+    }
+
+    // A click outside the shell's window (the focus grab cleared), or Escape: the menu closes,
+    // a held map folds. A pinned map or the overview's stays.
+    function dismiss() {
+        if (root.map !== null)
+            root.map.closeMenu();
+        root.step("dismiss");
+    }
+
+    // Enlarge or reduce, animated while the map shows (instant when folded or animations off).
+    function setLarge(on) {
+        if (on === root.large)
+            return;
+        root._sizeFrom = { w: root._mapW, h: root._mapH };
+        const animate = root._drawn && Mini.morphAnimates(Constants.durationFactor, root.allowed);
+        root._sizeMs = animate ? (on ? Constants.animExpressive : Constants.animNormal) : 0;
+        root._sizeEasing = on ? Easing.OutQuint : Easing.OutCubic;
+        root.large = on;
+    }
+
+    function _used() {
+        root.step("used");
+    }
+
+    // A camera request from the map: the motion it starts is the map's own, until its rest.
+    function _camRequest() {
+        root._ownMotion = true;
+        root._ownMoved = false;
+        root._lastCamRequestMs = Date.now();
+        root._used();
+    }
+
+    // A sign of a click elsewhere (Mini.dismissOn): a held map folds, a menu closes.
+    function _signal(ev) {
+        if (root.mode === "closed")
+            return;
+        if (Mini.dismissOn(ev, { sinceMenuMs: Date.now() - root._menuClosedMs, ownMotion: root._ownMotionNow(), hovered: root.hovered, dragging: root.dragging }))
+            root.dismiss();
+    }
+
+    // The map's own camera motion, read now: a request that moved nothing has none (no timer).
+    function _ownMotionNow() {
+        const own = Mini.ownMotionNow(root._ownMotion, root._ownMoved, Date.now() - root._lastCamRequestMs);
+        if (!own)
+            root._ownMotion = false;
+        return own;
+    }
+
+    function _syncPresses() {
+        const want = root._wantPresses;
+        if (want === root._pressing)
+            return;
+        root._pressing = want;
+        ToileService.presses(want);
+    }
+
+    // Folded: the next opening is at the normal size.
+    function _foldedCheck() {
+        if (!surface.busy && surface.settledKey === "" && root.large)
+            root.setLarge(false);
     }
 
     function _syncWatch() {
@@ -87,16 +206,35 @@ Item {
     onModeChanged: {
         if (root.mode !== "flash")
             flashTimer.stop();
+        if (root.mode === "closed" && root.map !== null)
+            root.map.closeMenu();
         root._syncWatch();
     }
+
     onAllowedChanged: {
         if (!root.allowed)
             root.step("deny");
         root._syncWatch();
     }
     onBlockedChanged: {
-        if (root.blocked)
-            root.step("block");
+        if (!root.blocked)
+            return;
+        if (root.map !== null)
+            root.map.closeMenu();   // a pinned map stays, its menu (and its grab) not
+        root.step("block");
+    }
+    onWindowActiveChanged: {
+        if (!root.windowActive)
+            root._signal("windowInactive");
+    }
+    onMenuOpenChanged: {
+        if (!root.menuOpen)
+            root._menuClosedMs = Date.now();
+    }
+    onMapChanged: {
+        // The map reads the keys whenever the window has them (Escape, F, the Menu key).
+        if (root.map !== null && !root.blocked)
+            root.map.forceActiveFocus();
     }
     on_LeaveWantedChanged: {
         if (root._leaveWanted)
@@ -105,7 +243,12 @@ Item {
             leaveTimer.stop();
     }
     Component.onCompleted: root._settled = ToileService.available
+    on_WantPressesChanged: root._syncPresses()
     Component.onDestruction: {
+        if (root._pressing) {
+            root._pressing = false;
+            ToileService.presses(false);
+        }
         if (root._watching) {
             root._watching = false;
             ToileService.watch(false);
@@ -120,12 +263,20 @@ Item {
 
         // Motion comes from `view` events only: a hello replay changes the view without a rest.
         function onViewMoved() {
-            if (root._watching)
-                root._moving = true;
+            if (!root._watching)
+                return;
+            root._moving = true;
+            // Before marking it: a foreign move after a request that moved nothing is foreign.
+            if (root.mode === "held")
+                root._signal("viewMoved");
+            if (root._ownMotionNow())
+                root._ownMoved = true;
         }
 
         function onViewRest() {
             root._moving = false;
+            if (!Mini.ownMotionAfterRest(Date.now() - root._lastCamRequestMs))
+                root._ownMotion = false;
         }
 
         function onSceneChanged() {
@@ -133,6 +284,11 @@ Item {
             const s = ToileService.scene;
             if (root._watching && s && !root._moving)
                 root._cam = s.view;
+        }
+
+        function onPress() {
+            if (root.mode === "held")
+                root._signal("press");
         }
 
         function onHudCommand(what) {
@@ -166,6 +322,15 @@ Item {
         target: ToileService
     }
 
+    Connections {
+        function onWindowActivated(address) {
+            if (root.mode === "held")
+                root._signal("windowActivated");
+        }
+
+        target: HyprlandService
+    }
+
     MorphSurface {
         id: surface
 
@@ -184,15 +349,81 @@ Item {
         // The map is cut along the corner's shape while it morphs (never past its rounded corner).
         shape: cornerShape
 
+        onBusyChanged: root._foldedCheck()
+        onSettledKeyChanged: root._foldedCheck()
+
         // The frame thickening in its corner: the frame's colour, only the inner corner rounded
         // (the others lie against the bands). Nothing drawn when folded.
         Rectangle {
             id: cornerShape
 
             anchors.fill: parent
-            visible: surface.busy || surface.settledKey !== ""
+            visible: root._drawn
             color: Theme.bg
             topLeftRadius: surface.radius
+        }
+    }
+
+    // The flares where the map meets the right band (above its top-right corner) and the bottom
+    // band (left of its bottom-left corner): the top capsule's concave curve (ConvexShape), from
+    // the band to the map's edge. Fixed paths, grown by `scale` with the morph.
+    Shape {
+        id: flareRight
+
+        objectName: "minimapFlareRight"
+        visible: root._drawn && root._flare > 0
+        x: surface.x + surface.width - Mini.FLARE_H
+        y: surface.y - Mini.FLARE_W
+        width: Mini.FLARE_H
+        height: Mini.FLARE_W
+        scale: root._flare
+        transformOrigin: Item.BottomRight
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: -1
+            strokeColor: "transparent"
+            fillColor: Theme.bg
+
+            PathSvg {
+                // Band point (16, 0) down the band to the corner, along the map's top edge to
+                // (0, 18), and the curve back up to the band.
+                path: {
+                    const w = Mini.FLARE_H;
+                    const h = Mini.FLARE_W;
+                    return `M ${w} 0 L ${w} ${h} L 0 ${h} C ${w * 0.55} ${h}, ${w} ${h * 0.55}, ${w} 0 Z`;
+                }
+            }
+        }
+    }
+
+    Shape {
+        id: flareBottom
+
+        objectName: "minimapFlareBottom"
+        visible: root._drawn && root._flare > 0
+        x: surface.x - Mini.FLARE_W
+        y: surface.y + surface.height - Mini.FLARE_H
+        width: Mini.FLARE_W
+        height: Mini.FLARE_H
+        scale: root._flare
+        transformOrigin: Item.BottomRight
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: -1
+            strokeColor: "transparent"
+            fillColor: Theme.bg
+
+            PathSvg {
+                // Band point (0, 16) along the band to the corner, up the map's left edge to
+                // (18, 0), and the curve back down to the band.
+                path: {
+                    const w = Mini.FLARE_W;
+                    const h = Mini.FLARE_H;
+                    return `M 0 ${h} L ${w} ${h} L ${w} 0 C ${w} ${h * 0.55}, ${w * 0.55} ${h}, 0 ${h} Z`;
+                }
+            }
         }
     }
 
@@ -203,9 +434,22 @@ Item {
             id: mapItem
 
             enabled: root.mode !== "closed" && root.allowed
+            implicitWidth: root._mapW
+            implicitHeight: root._mapH
+            resizing: root.resizing
+            large: root.large
+            pinned: root.mode === "pinned"
+            frameInset: root.bezelSize
+            panelRadius: Math.max(0, Constants.size2Xl - root.bezelSize)
+            // A lift over the frame's colour drawn under it (not a colour of its own): the panel is
+            // exactly as opaque as the frame, whatever Theme.bgOpacity.
+            panelColor: Theme.bgSecondary
+            gridColor: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+            menuColor: Theme.bg
             scene: ToileService.scene
             view: root._cam
             currentPlace: ToileService.currentPlace
+            placesMask: ToileService.placesMask
             moving: root._moving
             animMs: Constants.animNormal
             windowColor: Theme.bgSecondary
@@ -215,11 +459,41 @@ Item {
             mutedColor: Theme.muted
             pinTextColor: Theme.opaqueBg
             fontFamily: Constants.fontFamily
-            onCenterRequested: (cx, cy, glide) => ToileService.center(cx, cy, glide)
-            onZoomRequested: (f, cx, cy) => ToileService.zoom(f, cx, cy)
-            onGotoRequested: (n) => ToileService.gotoPlace(n)
+            // Every request from the map is a use: a peek or a flash is then held.
+            onCenterRequested: (cx, cy, glide) => {
+                root._camRequest();
+                ToileService.center(cx, cy, glide);
+            }
+            onZoomRequested: (f, cx, cy) => {
+                root._camRequest();
+                ToileService.zoom(f, cx, cy);
+            }
+            onGotoRequested: (n) => {
+                root._camRequest();
+                ToileService.gotoPlace(n);
+            }
             // The callback runs in every case, a refusal before sending included.
-            onPlaceMoveRequested: (n, cx, cy) => ToileService.movePlace(n, cx, cy, (ok) => mapItem.placeMoveDone(ok))
+            onPlaceMoveRequested: (n, cx, cy) => {
+                ToileService.movePlace(n, cx, cy, (ok) => mapItem.placeMoveDone(ok));
+                root._used();
+            }
+            onForgetRequested: (n) => {
+                ToileService.forgetPlace(n);
+                root._used();
+            }
+            // The map's menu: place n (the lowest free one) at the canvas point it was opened on.
+            // The pin comes with toile's `place` and scene.
+            onSaveRequested: (n, cx, cy) => {
+                ToileService.savePlace(n, cx, cy);
+                root._used();
+            }
+            onMenuOpened: root._used()
+            onLargeToggleRequested: {
+                root.setLarge(!root.large);
+                root._used();
+            }
+            onPinToggleRequested: root.step(root.mode === "pinned" ? "unpin" : "pin")
+            onDismissRequested: root.dismiss()
         }
     }
 
@@ -237,6 +511,25 @@ Item {
         dwellMs: ToileService.dwellMs
         enabled: root.allowed && !root.blocked
         onDwelled: root.step("dwell")
+    }
+
+    // The map's size: animated with the durations setLarge chose.
+    Behavior on _mapW {
+        NumberAnimation {
+            id: sizeAnimW
+
+            duration: root._sizeMs
+            easing.type: root._sizeEasing
+        }
+    }
+
+    Behavior on _mapH {
+        NumberAnimation {
+            id: sizeAnimH
+
+            duration: root._sizeMs
+            easing.type: root._sizeEasing
+        }
     }
 
     Timer {

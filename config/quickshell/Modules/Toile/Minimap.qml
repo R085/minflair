@@ -41,6 +41,23 @@ import "minimap.js" as Mini
 //   placeMoveRequested(n, drop point); a right click during the drag, or a release off the map,
 //   cancels it.
 //
+// - context menu: a right click (a two-finger tap on a touchpad), or a press held still
+//   LONG_PRESS_MS: on a pin "Aller ici" (gotoRequested) and "Supprimer le lieu" (forgetRequested);
+//   on the map "Enregistrer un lieu ici" (saveRequested: the lowest free place number, the canvas
+//   point under the press; disabled with a hint when the nine are taken), "Agrandir / Réduire la
+//   carte" (largeToggleRequested) and "Épingler / Détacher la carte" (pinToggleRequested). A press elsewhere on the map closes it and does nothing else;
+// - keyboard, while the map has it (the host gives it a held map or an open menu): Escape closes
+//   the menu, else asks to dismiss the map (dismissRequested); F enlarges or reduces it; the Menu
+//   key or Shift + F10 opens the map's menu at the camera;
+// - the corner button (top left, shown while hovered): largeToggleRequested.
+//
+// Look: the host draws the frame's colour under the whole map; the map draws its panel (softer,
+// `panelColor`) `frameInset` pixels inside its top and left edges (the frame's bands run along
+// the other two), so the frame's band goes on around it. In the panel, a discreet grid in canvas
+// units: lines every power of two of canvas units, 24 to 48 map pixels apart, every other one
+// fading in or out as the fit changes scale (Mini.gridLevel), so it follows the map's zoom and
+// pan and no line pops. The content is clipped to the panel.
+//
 // Pointer feedback: an open hand over the map, a closed one while pressed; the window a click
 // would glide to is lit; a pin grows under the pointer (pointing hand), a dragged one too.
 Item {
@@ -63,21 +80,32 @@ Item {
     property color mutedColor: "#66ffffff"
     property color pinTextColor: "#000000"
     property string fontFamily: ""
+    property real frameInset: 0             // the frame's band inside the top and left edges
+    property real panelRadius: 0
+    property color panelColor: "transparent"
+    property color gridColor: "#0dffffff"
+    property color menuColor: "#202020"
+    property bool large: false              // enlarged (the menu's and the button's wording)
+    property bool pinned: false             // pinned by MOD + X (the menu's wording)
+    property bool resizing: false           // the host animates the map's size: the fit follows it
+    // The saved places' mask (bit n-1: place n), fresher than the scene's list; -1: read the scene.
+    property int placesMask: -1
 
     // ---- outputs
     readonly property bool hovered: hover.hovered
     readonly property bool dragging: area.dragging || root._pinDrag > 0
+    readonly property bool menuOpen: root._menu !== null
     // The fit drawn now (and used to read the pointer): map = canvas * s + o.
     readonly property var shown: ({ s: root._s, ox: root._ox, oy: root._oy })
 
     // ---- private
     property var _world: Mini.worldBounds(null, null, null, false)
-    readonly property var _fit: Mini.fit(root._world, root.width, root.height, Mini.MAP_PAD)
+    readonly property var _fit: Mini.shiftFit(Mini.fit(root._world, root.width - root.frameInset, root.height - root.frameInset, Mini.MAP_PAD), root.frameInset, root.frameInset)
     readonly property bool _frozen: area.pressed || root._pinDrag > 0
     property real _s: root._fit.s
     property real _ox: root._fit.ox
     property real _oy: root._fit.oy
-    readonly property bool _animateFit: root.animMs > 0 && !root._frozen
+    readonly property bool _animateFit: root.animMs > 0 && !root._frozen && !root.resizing
     // While the camera moves: follow toile's 33 ms steps smoothly; at rest: the fit's animation.
     // Plain properties, set by _syncFitAnim before the world changes: an animation takes the
     // duration it has when it starts, and a binding on `moving` could update after the world.
@@ -106,6 +134,27 @@ Item {
     property real _wheelAcc: 0
     property var _dragStart: null           // the camera centre (canvas) at the press
     property var _heldCentre: null          // a dragged camera's centre (canvas), until toile shows it
+    property var _menu: null                // the open menu: {kind: "place" | "map", n, x, y (map pixels)}
+    property bool _menuConfirm: false       // "Supprimer le lieu" asked once: the next asks toile
+    property var _longAt: null              // a press that may become a long press: {kind, n, x, y}
+    property int _pinSpent: 0               // a pin whose press opened or closed the menu: no goto, no drag
+    // The grid: its level from the fit drawn now, its lines over the panel.
+    readonly property var _gridLevel: Mini.gridLevel(root._s, Mini.GRID_PX)
+    readonly property var _gridX: Mini.gridRange(root._ox, root._s, root._gridLevel.step, root.frameInset, root.width)
+    readonly property var _gridY: Mini.gridRange(root._oy, root._s, root._gridLevel.step, root.frameInset, root.height)
+    readonly property int _gridXCount: root._gridX.count
+    readonly property int _gridYCount: root._gridY.count
+    readonly property var _menuEntries: {
+        const m = root._menu;
+        if (m === null)
+            return [];
+        if (m.kind === "place")
+            return [{ key: "goto", text: "Aller ici" }, { key: "forget", text: root._menuConfirm ? "Confirmer la suppression" : "Supprimer le lieu" }];
+        const free = root._freePlace;
+        return [free > 0 ? { key: "save", text: "Enregistrer un lieu ici" } : { key: "save", text: "Enregistrer un lieu ici", disabled: true, hint: "9 lieux déjà pris" }, { key: "large", text: root.large ? "Réduire la carte" : "Agrandir la carte" }, { key: "pin", text: root.pinned ? "Détacher la carte" : "Épingler la carte" }];
+    }
+    // The lowest free place number, 0 when the nine are taken.
+    readonly property int _freePlace: Mini.freePlace(root.placesMask >= 0 ? root.placesMask : Mini.placesMask(root.scene && Array.isArray(root.scene.places) ? root.scene.places : []))
     // The window a click would glide to, lit while the pointer is over the map (not over a pin:
     // a pin takes the hover).
     readonly property int _hoverWin: area.containsMouse && !area.pressed && root.scene && Array.isArray(root.scene.windows) ? Mini.hitWindow(root.scene.windows, root.shown, { x: area.mouseX, y: area.mouseY }) : -1
@@ -133,6 +182,81 @@ Item {
     signal zoomRequested(real f, real cx, real cy)
     signal gotoRequested(int n)
     signal placeMoveRequested(int n, real cx, real cy)
+    signal forgetRequested(int n)
+    signal saveRequested(int n, real cx, real cy)
+    signal largeToggleRequested()
+    signal pinToggleRequested()
+    signal dismissRequested()               // Escape with no menu open
+    signal menuOpened()
+
+    // The context menu at (x, y), map pixels: kind "place" (place n) or "map".
+    function openMenu(kind, n, x, y) {
+        root._flush();
+        root._longAt = null;
+        longPress.stop();
+        root._pinDrag = 0;
+        root._menuConfirm = false;
+        // The canvas point under the menu, read now: the fit may move while it is open.
+        const c = root._canvasAt(x, y);
+        root._menu = { kind: kind, n: n, x: x, y: y, cx: c.x, cy: c.y };
+        menu.current = -1;
+        menu.forceActiveFocus();
+        root.menuOpened();
+    }
+
+    function closeMenu() {
+        if (root._menu === null)
+            return;
+        const hadFocus = menu.activeFocus;
+        root._menuConfirm = false;
+        root._menu = null;
+        if (hadFocus)
+            root.forceActiveFocus();
+    }
+
+    function _menuRun(key) {
+        const m = root._menu;
+        // Forgetting a place is not undone: the first choice only asks to confirm (the menu stays,
+        // the row says so, the keyboard's light stays on it).
+        if (key === "forget" && m !== null && !root._menuConfirm) {
+            const lit = menu.current;
+            root._menuConfirm = true;
+            menu.current = lit;
+            return;
+        }
+        root.closeMenu();
+        if (m === null)
+            return;
+        if (key === "goto")
+            root._gotoPlace(m.n);
+        else if (key === "forget")
+            root.forgetRequested(m.n);
+        else if (key === "save" && root._freePlace > 0)
+            root.saveRequested(root._freePlace, m.cx, m.cy);
+        else if (key === "large")
+            root.largeToggleRequested();
+        else if (key === "pin")
+            root.pinToggleRequested();
+    }
+
+    // The keyboard's menu: at the camera's centre, else the panel's.
+    function _keyMenu() {
+        const c = root._cameraMini;
+        const x = c !== null ? c.x + c.w / 2 : (root.width + root.frameInset) / 2;
+        const y = c !== null ? c.y + c.h / 2 : (root.height + root.frameInset) / 2;
+        root.openMenu("map", 0, x, y);
+    }
+
+    // A press that may become a long press (held still LONG_PRESS_MS): the menu at the press.
+    function _armLongPress(kind, n, x, y) {
+        root._longAt = { kind: kind, n: n, x: x, y: y };
+        longPress.restart();
+    }
+
+    function _disarmLongPress() {
+        root._longAt = null;
+        longPress.stop();
+    }
 
     // The host's answer to placeMoveRequested: a refusal puts the pin back at once; an ok keeps
     // it where it was dropped until the next scene.
@@ -314,6 +438,9 @@ Item {
     onSceneChanged: {
         if (root.moving)
             root._sceneWhileMoving = true;
+        // A place's menu whose place is gone (forgotten): nothing left to act on.
+        if (root._menu !== null && root._menu.kind === "place" && root._placeOf(root._menu.n) === null)
+            root.closeMenu();
         if (root._pinAwaitScene) {
             root._pinAwaitScene = false;
             root._pinOverride = null;
@@ -354,6 +481,23 @@ Item {
             burst.stop();
             root._clearHeld();
             root._pinDrag = 0;
+            root._disarmLongPress();
+            root.closeMenu();
+        }
+    }
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Escape) {
+            if (root.menuOpen)
+                root.closeMenu();
+            else
+                root.dismissRequested();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_F && !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            root.largeToggleRequested();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+            root._keyMenu();
+            event.accepted = true;
         }
     }
     Component.onCompleted: {
@@ -433,21 +577,38 @@ Item {
         property bool moved: false
         readonly property bool dragging: area.pressed && area.moved
 
+        // This press does nothing more: it opened or closed the menu, or became a long press.
+        property bool spent: false
+
         objectName: "minimapArea"
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         preventStealing: true
         hoverEnabled: true
-        cursorShape: area.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        cursorShape: area.pressed && !area.spent ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onPressed: (mouse) => {
+            if (mouse.button !== Qt.LeftButton) {
+                // A right click (a touchpad's two-finger tap): the map's menu, unless a drag is on.
+                if (!(area.pressedButtons & Qt.LeftButton))
+                    root.openMenu("map", 0, mouse.x, mouse.y);
+                area.spent = !(area.pressedButtons & Qt.LeftButton) || area.spent;
+                return;
+            }
             area.start = Qt.point(mouse.x, mouse.y);
             area.moved = false;
+            area.spent = root.menuOpen;
+            if (root.menuOpen) {
+                root.closeMenu();   // a press beside the menu closes it, and only that
+                return;
+            }
+            root._armLongPress("map", 0, mouse.x, mouse.y);
         }
         onPositionChanged: (mouse) => {
-            if (!area.pressed)
-                return;     // a hover
+            if (!area.pressed || area.spent || !(area.pressedButtons & Qt.LeftButton))
+                return;     // a hover, or a press already spent
             if (!area.moved && Math.hypot(mouse.x - area.start.x, mouse.y - area.start.y) < root.dragThreshold)
                 return;
+            root._disarmLongPress();
             if (!area.moved) {
                 // The camera where it is when the drag starts (a glide may have gone on since
                 // the press), moved by the pointer's whole travel since the press.
@@ -457,6 +618,17 @@ Item {
             root._dragCamera(mouse.x, mouse.y, false);
         }
         onReleased: (mouse) => {
+            if (mouse.button !== Qt.LeftButton) {
+                if (!(area.pressedButtons & Qt.LeftButton))
+                    area.spent = false;     // a right click alone: nothing left of it
+                return;
+            }
+            root._disarmLongPress();
+            if (area.spent) {
+                area.spent = false;
+                area.moved = false;
+                return;
+            }
             if (area.moved)
                 root._dragCamera(mouse.x, mouse.y, true);
             else
@@ -465,8 +637,10 @@ Item {
             root._releaseHeld();
         }
         onCanceled: {
+            root._disarmLongPress();
             root._flush();
             area.moved = false;
+            area.spent = false;
             root._releaseHeld();
         }
         onWheel: (wheel) => root._wheel(wheel)
@@ -507,6 +681,25 @@ Item {
         onTriggered: root._heldCentre = null
     }
 
+    // A press held still: the context menu (runs only during a press).
+    Timer {
+        id: longPress
+
+        objectName: "minimapLongPressTimer"
+        interval: Mini.LONG_PRESS_MS
+        repeat: false
+        onTriggered: {
+            const a = root._longAt;
+            if (a === null)
+                return;
+            if (a.kind === "place")
+                root._pinSpent = a.n;
+            else
+                area.spent = true;
+            root.openMenu(a.kind, a.n, a.x, a.y);
+        }
+    }
+
     Timer {
         id: send
 
@@ -515,209 +708,386 @@ Item {
         onTriggered: root._flush()
     }
 
-    Repeater {
-        model: root.scene && Array.isArray(root.scene.windows) ? root.scene.windows : []
+    // The panel: the map's content, clipped inside the frame's band.
+    Item {
+        id: panel
 
-        delegate: Rectangle {
-            id: win
+        objectName: "minimapPanel"
+        x: root.frameInset
+        y: root.frameInset
+        width: Math.max(0, root.width - root.frameInset)
+        height: Math.max(0, root.height - root.frameInset)
+        clip: true
 
-            required property var modelData
-            required property int index
-            readonly property var box: Mini.minRect(Mini.miniRect(modelData, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
-            readonly property bool lit: win.index === root._hoverWin
-            readonly property color base: modelData.m ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.3) : root.windowColor
-
-            objectName: "minimapWindow" + win.index
-            x: box.x
-            y: box.y
-            width: box.w
-            height: box.h
-            radius: Math.min(2, width / 3, height / 3)
-            color: win.lit ? Qt.tint(win.base, Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.14)) : win.base
-            border.width: 1
-            border.color: modelData.f ? root.accentColor : (win.lit ? Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.6) : root.borderColor)
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: root.fastMs
-                }
-            }
-
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: root.fastMs
-                }
-            }
+        Rectangle {
+            objectName: "minimapPanelFill"
+            anchors.fill: parent
+            radius: root.panelRadius
+            color: root.panelColor
         }
-    }
 
-    Rectangle {
-        id: camera
+        // In the map's own pixels again: the children below place themselves in root's coordinates.
+        Item {
+            id: content
 
-        objectName: "minimapCamera"
-        visible: root._cameraMini !== null
-        x: root._cameraMini ? root._cameraMini.x : 0
-        y: root._cameraMini ? root._cameraMini.y : 0
-        width: root._cameraMini ? root._cameraMini.w : 0
-        height: root._cameraMini ? root._cameraMini.h : 0
-        radius: Math.min(3, width / 4, height / 4)
-        color: Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, area.dragging ? 0.14 : 0.08)
-        border.width: 1.5
-        border.color: root.fgColor
-    }
+            x: -root.frameInset
+            y: -root.frameInset
+            width: root.width
+            height: root.height
 
-    // The target of a glide, dashed.
-    Shape {
-        id: target
+            // The grid, under everything: one Rectangle per line, moved by the fit. A line 1 px
+            // wide stops on the corners' arc, measured from its own side nearest the edge.
+            Repeater {
+                model: root._gridXCount
 
-        objectName: "minimapTarget"
-        visible: root._targetMini !== null
-        x: root._targetMini ? root._targetMini.x : 0
-        y: root._targetMini ? root._targetMini.y : 0
-        width: root._targetMini ? root._targetMini.w : 0
-        height: root._targetMini ? root._targetMini.h : 0
+                delegate: Rectangle {
+                    id: vline
 
-        ShapePath {
-            strokeColor: root.fgColor
-            strokeWidth: 1
-            fillColor: "transparent"
-            strokeStyle: ShapePath.DashLine
-            dashPattern: [3, 3]
-            startX: 0
-            startY: 0
+                    required property int index
+                    readonly property int m: root._gridX.first + vline.index
 
-            PathLine {
-                x: target.width
-                y: 0
-            }
+                    objectName: "minimapGridV" + vline.index
+                    readonly property real inset: Mini.gridInset(Math.min(vline.x - root.frameInset, root.width - vline.x - 1), root.panelRadius)
 
-            PathLine {
-                x: target.width
-                y: target.height
-            }
-
-            PathLine {
-                x: 0
-                y: target.height
-            }
-
-            PathLine {
-                x: 0
-                y: 0
-            }
-        }
-    }
-
-    // The places: round numbered pins at the centre of their view. Meeting points, never a frame.
-    Repeater {
-        model: root.scene && Array.isArray(root.scene.places) ? root.scene.places : []
-
-        delegate: Item {
-            id: pin
-
-            required property var modelData
-            readonly property int n: modelData.n
-            readonly property bool held: root._pinDrag === pin.n
-            readonly property var centre: (root._pinOverride && root._pinOverride.n === pin.n) ? root._pinOverride : Mini.placeCentre(modelData, root.view.w, root.view.h)
-            readonly property var at: pin.held ? root._pinAt : (pin.centre ? Mini.toMini(pin.centre, root.shown) : null)
-            // The face only (the MouseArea keeps its size: a drag reads its pointer unscaled).
-            property real look: pin.held || (pinArea.containsMouse && !pinArea.pressed) ? 1.2 : (pinArea.pressed ? 0.9 : 1)
-
-            objectName: "minimapPin" + pin.n
-            visible: pin.at !== null
-            x: pin.at ? pin.at.x - Mini.PIN_SIZE / 2 : 0
-            y: pin.at ? pin.at.y - Mini.PIN_SIZE / 2 : 0
-            z: pin.held ? 2 : 1
-            width: Mini.PIN_SIZE
-            height: Mini.PIN_SIZE
-
-            Rectangle {
-                anchors.fill: parent
-                radius: width / 2
-                scale: pin.look
-                color: pin.n === root.currentPlace ? root.accentColor : root.mutedColor
-            }
-
-            Text {
-                anchors.centerIn: parent
-                scale: pin.look
-                text: String(pin.n)
-                textFormat: Text.PlainText
-                color: root.pinTextColor
-                font.family: root.fontFamily
-                font.pixelSize: 9
-                font.bold: true
-            }
-
-            Behavior on look {
-                NumberAnimation {
-                    duration: root.fastMs
-                    easing.type: Easing.OutQuad
+                    x: Math.round(vline.m * root._gridLevel.step * root._s + root._ox)
+                    y: root.frameInset + vline.inset
+                    width: 1
+                    height: Math.max(0, root.height - root.frameInset - 2 * vline.inset)
+                    color: root.gridColor
+                    opacity: vline.m % 2 === 0 ? 1 : root._gridLevel.fade
                 }
             }
 
-            MouseArea {
-                id: pinArea
+            Repeater {
+                model: root._gridYCount
 
-                property point start: Qt.point(0, 0)
-                property bool moved: false
-                property bool cancelled: false
+                delegate: Rectangle {
+                    id: hline
 
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                preventStealing: true
-                hoverEnabled: true
-                cursorShape: pin.held ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                onPressed: (mouse) => {
-                    if (mouse.button !== Qt.LeftButton) {
-                        // A right click during a drag cancels it; alone, it is not ours. (Qt 6.12:
-                        // if the right button goes up first, the left release then comes as
-                        // `canceled`; if the left goes up first, it is a release: this flag.)
-                        if (pinArea.pressedButtons & Qt.LeftButton) {
-                            pinArea.cancelled = true;
-                            root._pinDrag = 0;
-                        } else {
-                            mouse.accepted = false;
-                        }
-                        return;
+                    required property int index
+                    readonly property int m: root._gridY.first + hline.index
+
+                    objectName: "minimapGridH" + hline.index
+                    readonly property real inset: Mini.gridInset(Math.min(hline.y - root.frameInset, root.height - hline.y - 1), root.panelRadius)
+
+                    x: root.frameInset + hline.inset
+                    y: Math.round(hline.m * root._gridLevel.step * root._s + root._oy)
+                    width: Math.max(0, root.width - root.frameInset - 2 * hline.inset)
+                    height: 1
+                    color: root.gridColor
+                    opacity: hline.m % 2 === 0 ? 1 : root._gridLevel.fade
+                }
+            }
+
+        Repeater {
+            model: root.scene && Array.isArray(root.scene.windows) ? root.scene.windows : []
+
+            delegate: Rectangle {
+                id: win
+
+                required property var modelData
+                required property int index
+                readonly property var box: Mini.minRect(Mini.miniRect(modelData, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
+                readonly property bool lit: win.index === root._hoverWin
+                readonly property color base: modelData.m ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.3) : root.windowColor
+
+                objectName: "minimapWindow" + win.index
+                x: box.x
+                y: box.y
+                width: box.w
+                height: box.h
+                radius: Math.min(2, width / 3, height / 3)
+                color: win.lit ? Qt.tint(win.base, Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.14)) : win.base
+                border.width: 1
+                border.color: modelData.f ? root.accentColor : (win.lit ? Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.6) : root.borderColor)
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: root.fastMs
                     }
-                    pinArea.start = Qt.point(mouse.x, mouse.y);
-                    pinArea.moved = false;
-                    pinArea.cancelled = false;
                 }
-                onPositionChanged: (mouse) => {
-                    if (pinArea.cancelled || !(pinArea.pressedButtons & Qt.LeftButton))
-                        return;
-                    if (!pinArea.moved && Math.hypot(mouse.x - pinArea.start.x, mouse.y - pinArea.start.y) < root.dragThreshold)
-                        return;
-                    pinArea.moved = true;
-                    const p = pinArea.mapToItem(root, mouse.x - pinArea.start.x + Mini.PIN_SIZE / 2, mouse.y - pinArea.start.y + Mini.PIN_SIZE / 2);
-                    root._pinAt = p;
-                    root._pinDrag = pin.n;
-                }
-                onReleased: (mouse) => {
-                    if (mouse.button !== Qt.LeftButton)
-                        return;
-                    const wasDrag = pinArea.moved && !pinArea.cancelled;
-                    const wasCancelled = pinArea.cancelled;
-                    const p = pinArea.mapToItem(root, mouse.x - pinArea.start.x + Mini.PIN_SIZE / 2, mouse.y - pinArea.start.y + Mini.PIN_SIZE / 2);
-                    const pointer = pinArea.mapToItem(root, mouse.x, mouse.y);
-                    pinArea.moved = false;
-                    pinArea.cancelled = false;
-                    root._pinDrag = 0;
-                    if (wasCancelled)
-                        return;
-                    if (wasDrag)
-                        root._dropPin(pin.n, p.x, p.y, { x: pointer.x, y: pointer.y });
-                    else
-                        root._gotoPlace(pin.n);
-                }
-                onCanceled: {
-                    pinArea.moved = false;
-                    pinArea.cancelled = false;
-                    root._pinDrag = 0;
+
+                Behavior on border.color {
+                    ColorAnimation {
+                        duration: root.fastMs
+                    }
                 }
             }
         }
+
+        Rectangle {
+            id: camera
+
+            objectName: "minimapCamera"
+            visible: root._cameraMini !== null
+            x: root._cameraMini ? root._cameraMini.x : 0
+            y: root._cameraMini ? root._cameraMini.y : 0
+            width: root._cameraMini ? root._cameraMini.w : 0
+            height: root._cameraMini ? root._cameraMini.h : 0
+            radius: Math.min(3, width / 4, height / 4)
+            color: Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, area.dragging ? 0.14 : 0.08)
+            border.width: 1.5
+            border.color: root.fgColor
+        }
+
+        // The target of a glide, dashed.
+        Shape {
+            id: target
+
+            objectName: "minimapTarget"
+            visible: root._targetMini !== null
+            x: root._targetMini ? root._targetMini.x : 0
+            y: root._targetMini ? root._targetMini.y : 0
+            width: root._targetMini ? root._targetMini.w : 0
+            height: root._targetMini ? root._targetMini.h : 0
+
+            ShapePath {
+                strokeColor: root.fgColor
+                strokeWidth: 1
+                fillColor: "transparent"
+                strokeStyle: ShapePath.DashLine
+                dashPattern: [3, 3]
+                startX: 0
+                startY: 0
+
+                PathLine {
+                    x: target.width
+                    y: 0
+                }
+
+                PathLine {
+                    x: target.width
+                    y: target.height
+                }
+
+                PathLine {
+                    x: 0
+                    y: target.height
+                }
+
+                PathLine {
+                    x: 0
+                    y: 0
+                }
+            }
+        }
+
+        // The places: round numbered pins at the centre of their view. Meeting points, never a frame.
+        Repeater {
+            model: root.scene && Array.isArray(root.scene.places) ? root.scene.places : []
+
+            delegate: Item {
+                id: pin
+
+                required property var modelData
+                readonly property int n: modelData.n
+                readonly property bool held: root._pinDrag === pin.n
+                readonly property var centre: (root._pinOverride && root._pinOverride.n === pin.n) ? root._pinOverride : Mini.placeCentre(modelData, root.view.w, root.view.h)
+                readonly property var at: pin.held ? root._pinAt : (pin.centre ? Mini.toMini(pin.centre, root.shown) : null)
+                // The face only (the MouseArea keeps its size: a drag reads its pointer unscaled).
+                property real look: pin.held || (pinArea.containsMouse && !pinArea.pressed) ? 1.2 : (pinArea.pressed ? 0.9 : 1)
+
+                objectName: "minimapPin" + pin.n
+                visible: pin.at !== null
+                x: pin.at ? pin.at.x - Mini.PIN_SIZE / 2 : 0
+                y: pin.at ? pin.at.y - Mini.PIN_SIZE / 2 : 0
+                z: pin.held ? 2 : 1
+                width: Mini.PIN_SIZE
+                height: Mini.PIN_SIZE
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    scale: pin.look
+                    color: pin.n === root.currentPlace ? root.accentColor : root.mutedColor
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    scale: pin.look
+                    text: String(pin.n)
+                    textFormat: Text.PlainText
+                    color: root.pinTextColor
+                    font.family: root.fontFamily
+                    font.pixelSize: 9
+                    font.bold: true
+                }
+
+                Behavior on look {
+                    NumberAnimation {
+                        duration: root.fastMs
+                        easing.type: Easing.OutQuad
+                    }
+                }
+
+                MouseArea {
+                    id: pinArea
+
+                    property point start: Qt.point(0, 0)
+                    property bool moved: false
+                    property bool cancelled: false
+
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    preventStealing: true
+                    hoverEnabled: true
+                    cursorShape: pin.held ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                    onPressed: (mouse) => {
+                        const at = pinArea.mapToItem(root, mouse.x, mouse.y);
+                        if (mouse.button !== Qt.LeftButton) {
+                            // A right click during a drag cancels it; alone, it opens the place's
+                            // menu. (Qt 6.12: if the right button goes up first, the left release
+                            // then comes as `canceled`; if the left goes up first, it is a
+                            // release: this flag.)
+                            if (pinArea.pressedButtons & Qt.LeftButton) {
+                                pinArea.cancelled = true;
+                                root._pinDrag = 0;
+                                root._disarmLongPress();
+                            } else {
+                                root.openMenu("place", pin.n, at.x, at.y);
+                            }
+                            return;
+                        }
+                        pinArea.start = Qt.point(mouse.x, mouse.y);
+                        pinArea.moved = false;
+                        pinArea.cancelled = false;
+                        if (root.menuOpen) {
+                            root.closeMenu();   // a press beside the menu closes it, and only that
+                            root._pinSpent = pin.n;
+                            return;
+                        }
+                        root._pinSpent = 0;
+                        root._armLongPress("place", pin.n, at.x, at.y);
+                    }
+                    onPositionChanged: (mouse) => {
+                        if (pinArea.cancelled || root._pinSpent === pin.n || !(pinArea.pressedButtons & Qt.LeftButton))
+                            return;
+                        if (!pinArea.moved && Math.hypot(mouse.x - pinArea.start.x, mouse.y - pinArea.start.y) < root.dragThreshold)
+                            return;
+                        root._disarmLongPress();
+                        pinArea.moved = true;
+                        const p = pinArea.mapToItem(root, mouse.x - pinArea.start.x + Mini.PIN_SIZE / 2, mouse.y - pinArea.start.y + Mini.PIN_SIZE / 2);
+                        root._pinAt = p;
+                        root._pinDrag = pin.n;
+                    }
+                    onReleased: (mouse) => {
+                        if (mouse.button !== Qt.LeftButton)
+                            return;
+                        root._disarmLongPress();
+                        if (root._pinSpent === pin.n) {
+                            root._pinSpent = 0;
+                            pinArea.moved = false;
+                            pinArea.cancelled = false;
+                            return;
+                        }
+                        const wasDrag = pinArea.moved && !pinArea.cancelled;
+                        const wasCancelled = pinArea.cancelled;
+                        const p = pinArea.mapToItem(root, mouse.x - pinArea.start.x + Mini.PIN_SIZE / 2, mouse.y - pinArea.start.y + Mini.PIN_SIZE / 2);
+                        const pointer = pinArea.mapToItem(root, mouse.x, mouse.y);
+                        pinArea.moved = false;
+                        pinArea.cancelled = false;
+                        root._pinDrag = 0;
+                        if (wasCancelled)
+                            return;
+                        if (wasDrag)
+                            root._dropPin(pin.n, p.x, p.y, { x: pointer.x, y: pointer.y });
+                        else
+                            root._gotoPlace(pin.n);
+                    }
+                    onCanceled: {
+                        root._disarmLongPress();
+                        if (root._pinSpent === pin.n)
+                            root._pinSpent = 0;
+                        pinArea.moved = false;
+                        pinArea.cancelled = false;
+                        root._pinDrag = 0;
+                    }
+                }
+            }
+        }
+        }
+    }
+
+    // The corner button: enlarge or reduce the map. Shown while the pointer is on the map.
+    Item {
+        id: sizeButton
+
+        readonly property bool shown: root.hovered && root.enabled && !root.dragging
+
+        objectName: "minimapSizeButton"
+        x: root.frameInset + 6
+        y: root.frameInset + 6
+        width: 22
+        height: 22
+        opacity: sizeButton.shown ? 1 : 0
+        visible: sizeButton.opacity > 0
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 7
+            color: root.menuColor
+            border.width: 1
+            border.color: sizeArea.containsMouse ? Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.5) : root.borderColor
+        }
+
+        // Two corners: outwards to enlarge, inwards to reduce.
+        Shape {
+            anchors.fill: parent
+
+            ShapePath {
+                strokeColor: root.fgColor
+                strokeWidth: 1.5
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+
+                PathSvg {
+                    path: root.large ? "M 10 6 L 10 10 L 6 10 M 12 16 L 12 12 L 16 12" : "M 6 10 L 6 6 L 10 6 M 16 12 L 16 16 L 12 16"
+                }
+            }
+        }
+
+        MouseArea {
+            id: sizeArea
+
+            objectName: "minimapSizeArea"
+            anchors.fill: parent
+            enabled: sizeButton.shown
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                root.closeMenu();
+                root.largeToggleRequested();
+            }
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: root.fastMs
+            }
+        }
+    }
+
+    MinimapMenu {
+        id: menu
+
+        readonly property var at: root._menu === null ? Qt.point(0, 0) : Mini.menuAt(root._menu.x, root._menu.y, menu.width, menu.height, root.width, root.height, root.frameInset, 4)
+
+        objectName: "minimapMenu"
+        z: 10
+        visible: root._menu !== null
+        x: menu.at.x
+        y: menu.at.y
+        entries: root._menuEntries
+        title: root._menu !== null && root._menu.kind === "place" ? "Lieu " + root._menu.n : ""
+        fastMs: root.fastMs
+        bgColor: root.menuColor
+        borderColor: root.borderColor
+        fgColor: root.fgColor
+        mutedColor: root.mutedColor
+        hoverColor: Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.1)
+        fontFamily: root.fontFamily
+        onActivated: (key) => root._menuRun(key)
+        onDismissed: root.closeMenu()
     }
 }

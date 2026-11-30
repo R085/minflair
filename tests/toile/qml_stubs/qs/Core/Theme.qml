@@ -4,6 +4,12 @@ import QtQuick
 // Test stand-in for Minflair's qs.Core Theme.
 QtObject {
     property color bg: "#202020"
+    property color opaqueBg: "#202020"
+    property color bgSecondary: "#0f8899ff"
+    property color fg: "#e0e0e0"
+    property color muted: "#66e0e0e0"
+    property color border: "#1ae0e0e0"
+    property color accent: "#5c9cf5"
     property color shadow: "#80000000"
     property bool isDark: true
 }

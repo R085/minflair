@@ -28,6 +28,12 @@ Item {
     property var zooms: []
     property var gotos: []
     property var moves: []
+    property var forgets: []
+    property var saves: []
+    property int larges: 0
+    property int pinToggles: 0
+    property int dismisses: 0
+    property int menus: 0
 
     width: 400
     height: 300
@@ -45,6 +51,12 @@ Item {
         onZoomRequested: (f, cx, cy) => bench.zooms.push({ f: f, x: cx, y: cy, t: Date.now() })
         onGotoRequested: (n) => bench.gotos.push(n)
         onPlaceMoveRequested: (n, cx, cy) => bench.moves.push({ n: n, x: cx, y: cy })
+        onForgetRequested: (n) => bench.forgets.push(n)
+        onSaveRequested: (n, cx, cy) => bench.saves.push({ n: n, x: cx, y: cy })
+        onLargeToggleRequested: bench.larges++
+        onPinToggleRequested: bench.pinToggles++
+        onDismissRequested: bench.dismisses++
+        onMenuOpened: bench.menus++
     }
 
     TestCase {
@@ -77,11 +89,21 @@ Item {
             map.currentPlace = 2;
             map._pinOverride = null;     // a drop of an earlier test, never confirmed by a scene
             map._clearHeld();
+            map.closeMenu();
+            map.large = false;
+            map.pinned = false;
             map.animMs = 0;
             bench.centers = [];
             bench.zooms = [];
             bench.gotos = [];
             bench.moves = [];
+            bench.forgets = [];
+            bench.saves = [];
+            map.placesMask = -1;
+            bench.larges = 0;
+            bench.pinToggles = 0;
+            bench.dismisses = 0;
+            bench.menus = 0;
             mouseMove(bench, 5, 5);
             wait(60);   // past the 33 ms bound of the previous test
         }
@@ -122,13 +144,8 @@ Item {
             const cam = findChild(map, "minimapCamera");
             verify(cam.width >= 10 && cam.height >= 6, cam.width + "x" + cam.height);
             // The whole world fits: the window at 1e6 is on the map, at least 3 x 3.
-            let tiny = null;
-            for (let i = 0; i < map.children.length; i++) {
-                const c = map.children[i];
-                if (c.border && c.width >= 2.99 && c.width <= 3.01 && c.height >= 2.99 && c.height <= 3.01)
-                    tiny = c;
-            }
-            verify(tiny !== null, "a 3 x 3 window");
+            const tiny = findChild(map, "minimapWindow1");
+            verify(tiny !== null && tiny.width >= 2.99 && tiny.width <= 3.01 && tiny.height >= 2.99 && tiny.height <= 3.01, "a 3 x 3 window");
             verify(tiny.x >= 0 && tiny.x + 3 <= 288.01 && tiny.y >= 0 && tiny.y + 3 <= 180.01);
         }
 
@@ -682,12 +699,278 @@ Item {
             map.moving = false;
         }
 
-        function test_right_click_alone_does_nothing() {
+        function test_right_click_opens_a_menu_and_sends_nothing() {
             const p = findChild(map, "minimapPin2");
             mouseClick(p, 7, 7, Qt.RightButton);
-            const c = mini({ x: 2500, y: 1500 });
+            verify(map.menuOpen);
+            compare(map._menu.kind, "place");
+            compare(map._menu.n, 2);
+            const menu = findChild(map, "minimapMenu");
+            verify(menu.visible);
+            compare(menu.title, "Lieu 2");
+            compare(findChild(map, "minimapMenuRow_goto").children[0].text, "Aller ici");
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Supprimer le lieu");
+            compare(findChild(map, "minimapMenuRow_forget").children[0].textFormat, Text.PlainText);
+            const c = mini({ x: 500, y: 1500 });
             mouseClick(map, c.x, c.y, Qt.RightButton);
+            compare(map._menu.kind, "map", "another right click: the map's menu there");
+            compare(menu.title, "");
+            compare(findChild(map, "minimapMenuRow_large").children[0].text, "Agrandir la carte");
+            compare(findChild(map, "minimapMenuRow_pin").children[0].text, "Épingler la carte");
+            map.large = true;
+            map.pinned = true;
+            compare(findChild(map, "minimapMenuRow_large").children[0].text, "Réduire la carte");
+            compare(findChild(map, "minimapMenuRow_pin").children[0].text, "Détacher la carte");
+            compare(bench.menus, 2);
             compare(bench.moves.length + bench.gotos.length + bench.centers.length + bench.zooms.length, 0);
+        }
+
+        function test_menu_lies_inside_the_map() {
+            mouseClick(map, 280, 175, Qt.RightButton);
+            const menu = findChild(map, "minimapMenu");
+            verify(menu.x >= 0 && menu.y >= 0 && menu.x + menu.width <= 288 && menu.y + menu.height <= 180,
+                JSON.stringify([menu.x, menu.y, menu.width, menu.height]));
+        }
+
+        function test_menu_actions() {
+            mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_forget"), 10, 10);
+            compare(bench.forgets, [], "first a confirmation");
+            verify(map.menuOpen);
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Confirmer la suppression");
+            mouseClick(findChild(map, "minimapMenuRow_forget"), 10, 10);
+            compare(bench.forgets, [5]);
+            verify(!map.menuOpen, "closed after its action");
+            mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_goto"), 10, 10);
+            compare(bench.gotos, [5]);
+            mouseClick(map, 150, 100, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_large"), 10, 10);
+            compare(bench.larges, 1);
+            mouseClick(map, 150, 100, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_pin"), 10, 10);
+            compare(bench.pinToggles, 1);
+            compare(bench.centers.length, 0, "a click on a row is not a map click");
+        }
+
+        function test_a_press_beside_the_menu_only_closes_it() {
+            mouseClick(map, 150, 100, Qt.RightButton);
+            verify(map.menuOpen);
+            const c = mini({ x: 2500, y: 1500 });
+            mouseClick(map, c.x, c.y);
+            verify(!map.menuOpen);
+            compare(bench.centers.length, 0, "no glide");
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            mouseClick(findChild(map, "minimapPin5"), 7, 7);
+            verify(!map.menuOpen);
+            compare(bench.gotos.length, 0, "no goto");
+            // The next click is a click again.
+            mouseClick(map, c.x, c.y);
+            compare(bench.centers.length, 1);
+        }
+
+        function test_right_click_during_a_camera_drag_opens_no_menu() {
+            const start = cameraCentre();
+            mousePress(map, start.x, start.y);
+            mouseMove(map, start.x + 20, start.y, 5);
+            mousePress(map, start.x + 20, start.y, Qt.RightButton);
+            mouseRelease(map, start.x + 20, start.y, Qt.RightButton);
+            verify(!map.menuOpen);
+            mouseRelease(map, start.x + 20, start.y);
+            verify(bench.centers.length >= 1, "the drag went on");
+        }
+
+        function test_long_press_opens_the_menu() {
+            const c = mini({ x: 2500, y: 1500 });
+            mousePress(map, c.x, c.y);
+            verify(findChild(map, "minimapLongPressTimer").running);
+            wait(Mini.LONG_PRESS_MS + 100);
+            verify(map.menuOpen);
+            compare(map._menu.kind, "map");
+            mouseMove(map, c.x + 30, c.y, 5);
+            mouseRelease(map, c.x + 30, c.y);
+            compare(bench.centers.length, 0, "the long press neither glides nor drags");
+            verify(map.menuOpen, "still open after the release");
+            map.closeMenu();
+            // On a pin: its menu, no goto, no drag.
+            const p = findChild(map, "minimapPin2");
+            mousePress(p, 7, 7);
+            wait(Mini.LONG_PRESS_MS + 100);
+            verify(map.menuOpen);
+            compare(map._menu.kind, "place");
+            mouseRelease(p, 7, 7);
+            compare(bench.gotos.length + bench.moves.length, 0);
+            map.closeMenu();
+            // A press that moves is a drag, never a long press.
+            mousePress(map, c.x, c.y);
+            mouseMove(map, c.x + 10, c.y, 5);
+            verify(!findChild(map, "minimapLongPressTimer").running);
+            wait(Mini.LONG_PRESS_MS + 100);
+            verify(!map.menuOpen);
+            mouseRelease(map, c.x + 10, c.y);
+        }
+
+        function test_keyboard() {
+            map.forceActiveFocus();
+            keyClick(Qt.Key_F);
+            compare(bench.larges, 1, "F: enlarge / reduce");
+            keyClick(Qt.Key_F, Qt.ShiftModifier);
+            compare(bench.larges, 1, "Shift + F (a capital typed) does nothing");
+            keyClick(Qt.Key_Escape);
+            compare(bench.dismisses, 1, "Escape without a menu: dismiss");
+            keyClick(Qt.Key_Menu);
+            verify(map.menuOpen, "the Menu key: the map's menu");
+            compare(map._menu.kind, "map");
+            const cam = cameraCentre();
+            fuzzyCompare(map._menu.x, cam.x, 0.01, "at the camera");
+            const menu = findChild(map, "minimapMenu");
+            verify(menu.activeFocus);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            compare(menu.current, 2);
+            keyClick(Qt.Key_Return);
+            compare(bench.pinToggles, 1, "the third row");
+            verify(!map.menuOpen);
+            verify(map.activeFocus, "the keyboard back to the map");
+            keyClick(Qt.Key_F10, Qt.ShiftModifier);
+            verify(map.menuOpen);
+            keyClick(Qt.Key_Escape);
+            verify(!map.menuOpen, "Escape closes the menu first");
+            compare(bench.dismisses, 1);
+            keyClick(Qt.Key_Escape);
+            compare(bench.dismisses, 2);
+        }
+
+        function test_size_button_shows_while_hovered() {
+            const b = findChild(map, "minimapSizeButton");
+            verify(!b.shown);
+            mouseMove(map, 150, 100);
+            tryVerify(() => b.shown && b.visible, 1000);
+            mouseClick(findChild(map, "minimapSizeArea"), 11, 11);
+            compare(bench.larges, 1);
+            compare(bench.centers.length, 0, "not a map click");
+        }
+
+        function test_a_forgotten_place_closes_its_menu() {
+            mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            verify(map.menuOpen);
+            const sc = JSON.parse(JSON.stringify(bench.scene0));
+            sc.places = [sc.places[0]];
+            map.scene = sc;
+            verify(!map.menuOpen);
+        }
+
+        function test_grid_follows_the_fit() {
+            const lv = map._gridLevel;
+            const spacing = lv.step * map.shown.s;
+            verify(spacing >= 24 && spacing < 48, String(spacing));
+            verify(map._gridXCount >= 288 / 48 - 1 && map._gridYCount >= 180 / 48 - 1);
+            // Each line at its canvas multiple, through the fit drawn now.
+            for (let i = 0; i < map._gridXCount; i++) {
+                const line = findChild(map, "minimapGridV" + i);
+                const m = map._gridX.first + i;
+                compare(line.x, Math.round(Mini.toMini({ x: m * lv.step, y: 0 }, map.shown).x));
+                compare(line.opacity, m % 2 === 0 ? 1 : lv.fade);
+                verify(Qt.colorEqual(line.color, map.gridColor));
+            }
+            // A larger world (a far window): a coarser scale, the lines follow.
+            const sc = JSON.parse(JSON.stringify(bench.scene0));
+            sc.windows.push({ x: 60000, y: 30000, w: 1000, h: 800, f: false, m: false });
+            map.scene = sc;
+            const lv2 = map._gridLevel;
+            verify(lv2.step > lv.step, lv2.step + " > " + lv.step);
+            const h0 = findChild(map, "minimapGridH0");
+            compare(h0.y, Math.round(Mini.toMini({ x: 0, y: map._gridY.first * lv2.step }, map.shown).y));
+        }
+
+        function test_forget_confirmed_from_the_keyboard() {
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            const menu = findChild(map, "minimapMenu");
+            verify(menu.activeFocus);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            compare(menu.current, 1);
+            keyClick(Qt.Key_Return);
+            compare(bench.forgets, []);
+            compare(menu.current, 1, "the light stays on the row to confirm");
+            keyClick(Qt.Key_Return);
+            compare(bench.forgets, [2]);
+            // A menu opened again asks again.
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Supprimer le lieu");
+        }
+
+        function test_grid_lines_stop_at_the_panel_corners() {
+            map.frameInset = 8;
+            map.panelRadius = 16;
+            for (let i = 0; i < map._gridXCount; i++) {
+                const line = findChild(map, "minimapGridV" + i);
+                const d = Math.min(line.x - 8, 288 - line.x - 1);
+                fuzzyCompare(line.y, 8 + Mini.gridInset(d, 16), 1e-6);
+                fuzzyCompare(line.y + line.height, 180 - Mini.gridInset(d, 16), 1e-6);
+            }
+            for (let j = 0; j < map._gridYCount; j++) {
+                const h = findChild(map, "minimapGridH" + j);
+                const d = Math.min(h.y - 8, 180 - h.y - 1);
+                fuzzyCompare(h.x, 8 + Mini.gridInset(d, 16), 1e-6);
+            }
+            map.frameInset = 0;
+            map.panelRadius = 0;
+        }
+
+        function test_save_a_place_here() {
+            const c = mini({ x: 1000, y: 700 });
+            mouseClick(map, c.x, c.y, Qt.RightButton);
+            const row = findChild(map, "minimapMenuRow_save");
+            compare(row.children[0].text, "Enregistrer un lieu ici");
+            compare(row.children[0].textFormat, Text.PlainText);
+            mouseClick(row, 10, 10);
+            compare(bench.saves.length, 1);
+            compare(bench.saves[0].n, 1, "the lowest free number (2 and 5 are saved)");
+            const want = Mini.toCanvas(c, map.shown);
+            fuzzyCompare(bench.saves[0].x, want.x, 1 / map.shown.s);
+            fuzzyCompare(bench.saves[0].y, want.y, 1 / map.shown.s);
+            verify(!map.menuOpen);
+            compare(bench.centers.length, 0, "no camera move");
+            // The service's mask, fresher than the scene, decides.
+            map.placesMask = 0b000011111;
+            mouseClick(map, c.x, c.y, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_save"), 10, 10);
+            compare(bench.saves[1].n, 6);
+        }
+
+        function test_save_disabled_when_nine_places_are_saved() {
+            map.placesMask = 0x1ff;
+            mouseClick(map, 150, 100, Qt.RightButton);
+            const row = findChild(map, "minimapMenuRow_save");
+            verify(row.off);
+            compare(findChild(row, "minimapMenuHint").text, "9 lieux déjà pris");
+            mouseClick(row, 10, 10);
+            compare(bench.saves.length, 0, "a click does nothing");
+            verify(map.menuOpen, "and keeps the menu");
+            // The keyboard skips it.
+            const menu = findChild(map, "minimapMenu");
+            keyClick(Qt.Key_Down);
+            compare(menu.current, 1, "the first usable row");
+            keyClick(Qt.Key_Up);
+            compare(menu.current, 2, "wrapping past the disabled one");
+            menu.current = 0;
+            keyClick(Qt.Key_Return);
+            compare(bench.saves.length, 0);
+            // A place forgotten: available again.
+            map.placesMask = 0x1ff & ~(1 << 6);
+            const again = findChild(map, "minimapMenuRow_save");
+            verify(!again.off);
+            mouseClick(again, 10, 10);
+            compare(bench.saves[0].n, 7);
+        }
+
+        function test_disabled_closes_the_menu() {
+            mouseClick(map, 150, 100, Qt.RightButton);
+            verify(map.menuOpen);
+            map.enabled = false;
+            verify(!map.menuOpen);
         }
 
         function test_disabled_sends_nothing() {

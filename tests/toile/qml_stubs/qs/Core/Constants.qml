@@ -5,6 +5,7 @@ import QtQuick
 // A test sets durationFactor to 0 for power saver / Hyprland's animations off.
 QtObject {
     property real durationFactor: 1
+    property string fontFamily: ""
     property int sizeXs: 8
     property int sizeMd: 14
     property int sizeLg: 16

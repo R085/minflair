@@ -13,4 +13,6 @@ QtObject {
     function mayWriteHyprConfig(notify) {
         return !hyprConfigLocked;
     }
+
+    signal windowActivated(string address)
 }

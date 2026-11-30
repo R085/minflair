@@ -66,6 +66,9 @@ function _flag(token) {
 function parseEvent(data) {
     if (typeof data !== "string" || data.length === 0 || data.length > LINE_MAX)
         return null;
+    // "press": a pointer press that went to no layer surface, while leased (`presses 1`). No field.
+    if (data === "press")
+        return { kind: "press" };
     var comma = data.indexOf(",");
     if (comma <= 0)
         return null;
@@ -457,6 +460,25 @@ function cmdPlace(n, cx, cy) {
     if (!_place(n) || !isCoord(cx) || !isCoord(cy))
         return null;
     return "toile place " + n + " " + _fixed(cx, 3) + " " + _fixed(cy, 3);
+}
+
+// Save place n (toile's `save <n> <cx> <cy>`): created or replaced, the view at the zoom aimed at
+// centred on the canvas point (cx, cy). toile answers "ok" and posts `place` with the new mask.
+function cmdSave(n, cx, cy) {
+    if (!_place(n) || !isCoord(cx) || !isCoord(cy))
+        return null;
+    return "toile save " + n + " " + _fixed(cx, 3) + " " + _fixed(cy, 3);
+}
+
+// Ask toile for `press` events (on) for its 60 s lease, renewed by asking again, or stop them.
+function cmdPresses(on) {
+    return "toile presses " + (on === true ? "1" : "0");
+}
+
+// Forget saved place n (toile's `forget <n>`): toile drops it from its saved state and sends
+// `place` with the new mask.
+function cmdForget(n) {
+    return _place(n) ? "toile forget " + n : null;
 }
 
 // Service logic, kept pure so that node can test it. The QML only does the I/O and the timers.

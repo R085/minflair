@@ -4,3 +4,4 @@ singleton AppState 1.0 AppState.qml
 singleton HyprlandService 1.0 HyprlandService.qml
 singleton DisplayProfileService 1.0 DisplayProfileService.qml
 singleton SystemInfoService 1.0 SystemInfoService.qml
+singleton ToileService 1.0 ToileService.qml

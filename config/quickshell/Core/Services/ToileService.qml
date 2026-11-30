@@ -51,6 +51,9 @@ Item {
     readonly property bool shellReady: SettingsService.settingsLoaded
     property var _state: Proto.initialState()
     property int _watchers: 0
+    property int _pressers: 0               // consumers of `press` events (a held minimap)
+    property bool _pressPending: false
+    property int _hellosOk: 0               // successful hellos: a lease asked before the last one is stale
     property real _lastWatchMs: 0
     property bool _watchPending: false
     property int _helloSeq: 0
@@ -69,6 +72,9 @@ Item {
     signal viewRest()
     // A `view` event of a camera in motion (not a hello replay, not the rest).
     signal viewMoved()
+    // A pointer press toile saw go to no layer surface (a window, the empty canvas, the frame's
+    // band), while someone asked for presses.
+    signal press()
 
     function hello() {
         helloRetryTimer.stop();
@@ -89,10 +95,16 @@ Item {
             }
             toileService._helloTries = 0;
             toileService._setState(Proto.replayHello(toileService._state, h, held));
+            if (toileService.available)
+                toileService._hellosOk++;
             if (toileService.available && toileService._watchers > 0) {
                 toileService._sendWatch(true);
                 toileService.refreshScene();
             }
+            // toile drops a presses lease taken before its hello at the first press: (re)lease
+            // after each successful hello only.
+            if (toileService.available && toileService._pressers > 0)
+                toileService._sendPresses(true);
         });
     }
 
@@ -117,6 +129,61 @@ Item {
                 toileService._sendWatch(false);
             }
         }
+    }
+
+    // Reference-counted like watch: presses(true) while a consumer needs `press` events (a held
+    // minimap), presses(false) when it no longer does. While anyone asks, the service renews
+    // toile's 60 s lease itself (one one-shot timer); nobody asking, no timer and `presses 0`.
+    function presses(on) {
+        if (on) {
+            toileService._pressers++;
+            if (toileService._pressers === 1)
+                toileService._sendPresses(true);
+        } else {
+            if (toileService._pressers === 0)
+                return ;
+
+            toileService._pressers--;
+            if (toileService._pressers === 0) {
+                pressRenewTimer.stop();
+                toileService._sendPresses(false);
+            }
+        }
+    }
+
+    // Only once toile answered hello (`available` comes from its reply alone).
+    function _sendPresses(on) {
+        if (!toileService.available)
+            return ;
+
+        if (!on) {
+            ipc.request(Proto.cmdPresses(false), null);
+            return ;
+        }
+        if (toileService._pressPending)
+            return ;
+
+        toileService._pressPending = true;
+        pressRenewTimer.stop();
+        const hellos = toileService._hellosOk;
+        ipc.request(Proto.cmdPresses(true), function(text) {
+            toileService._pressPending = false;
+            // A hello came back while this was out (toile reloaded): lease again, after it.
+            if (hellos !== toileService._hellosOk && toileService.available && toileService._pressers > 0) {
+                toileService._sendPresses(true);
+                return ;
+            }
+            let delay = toileService.available ? Proto.watchRenewDelay(toileService._pressers, text === "ok") : null;
+            if (delay === null) {
+                pressRenewTimer.stop();
+                // Released while the request was out: make sure toile stops too.
+                if (toileService.available && toileService._pressers === 0 && text === "ok")
+                    ipc.request(Proto.cmdPresses(false), null);
+                return ;
+            }
+            pressRenewTimer.interval = delay;
+            pressRenewTimer.restart();
+        });
     }
 
     function refreshScene() {
@@ -157,6 +224,17 @@ Item {
 
     function movePlace(n, cx, cy, cb) {
         return toileService._command(Proto.cmdPlace(n, cx, cy), cb);
+    }
+
+    // Save place n at the canvas point (cx, cy) (toile's `save` verb, created or replaced); the
+    // mask comes back as a `place` event.
+    function savePlace(n, cx, cy, cb) {
+        return toileService._command(Proto.cmdSave(n, cx, cy), cb);
+    }
+
+    // Forget saved place n (toile's `forget` verb); the mask comes back as a `place` event.
+    function forgetPlace(n, cb) {
+        return toileService._command(Proto.cmdForget(n), cb);
     }
 
     function _command(cmd, cb) {
@@ -249,6 +327,7 @@ Item {
             toileService._sceneFlight = Proto.sceneIdle();
             toileService._lastWatchMs = 0;
             renewTimer.stop();
+            pressRenewTimer.stop();
         }
     }
 
@@ -261,7 +340,7 @@ Item {
         if (ev === null)
             return ;
 
-        if (ev.kind !== "notice" && ev.kind !== "hud") {
+        if (ev.kind !== "notice" && ev.kind !== "hud" && ev.kind !== "press") {
             if (toileService._helloInFlight)
                 toileService._heldEvents = Proto.holdEvent(toileService._heldEvents, ev);
 
@@ -281,6 +360,10 @@ Item {
             break;
         case "hud":
             toileService.hudCommand(ev.what);
+            break;
+        case "press":
+            if (toileService._pressers > 0)
+                toileService.press();
             break;
         case "view":
             toileService._renewWatch();
@@ -438,6 +521,14 @@ Item {
 
         repeat: false
         onTriggered: toileService._sendWatch(true)
+    }
+
+    // The presses lease's renewal: armed only while someone asks for presses.
+    Timer {
+        id: pressRenewTimer
+
+        repeat: false
+        onTriggered: toileService._sendPresses(true)
     }
 
 }
