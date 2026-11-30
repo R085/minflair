@@ -37,6 +37,7 @@ var BACKOFF_FIRST_MS = 250;
 var BACKOFF_MAX_MS = 16000;
 var BACKOFF_TRIES = 8;
 var STABLE_CONNECTION_MS = 5000;
+var TRANSITION_MS_MAX = 10000;   // toile's HUD_TRANSITION_MS_MAX (hud_proto.hpp)
 
 var RE_DIGITS = /^[0-9]+$/;
 var RE_DECIMAL = /^-?[0-9]+(\.[0-9]+)?$/;
@@ -77,6 +78,16 @@ function parseEvent(data) {
     case "overview":
         on = _flag(rest);
         return on === null ? null : { kind: kind, on: on };
+    case "fullscreen":
+        // "fullscreen,<1|0>,<ms>": a canvas window entered (1) or left (0) Hyprland's real
+        // fullscreen, its transition between its box and the screen lasting ms (0: instant). Fields
+        // 1 and 2 are read; any later field is a newer toile's and is ignored.
+        f = rest.split(",");
+        if (f.length < 2)
+            return null;
+        on = _flag(f[0]);
+        a = _int(f[1], 0, TRANSITION_MS_MAX);
+        return (on === null || a === null) ? null : { kind: "fullscreen", on: on, ms: a };
     case "place":
         f = rest.split(",");
         if (f.length !== 2)
@@ -165,6 +176,9 @@ function parseHello(text) {
     var o = _json(text, HELLO_MAX);
     if (!_isObject(o) || o.proto !== PROTO)
         return null;
+    // "fullscreen" (retours-3) is absent from an older toile's reply: not in a fullscreen then.
+    if (o.fullscreen !== undefined && !_isBit(o.fullscreen))
+        return null;
     if (typeof o.active !== "boolean" || !_isBit(o.maximized) || !_isBit(o.overview)
         || !_isInt(o.place, 0, PLACE_COUNT) || !_isInt(o.places, 0, PLACES_MASK_MAX)
         || typeof o.monitor !== "string" || o.monitor.length > MONITOR_MAX || !RE_PRINTABLE.test(o.monitor))
@@ -174,6 +188,7 @@ function parseHello(text) {
         active: o.active,
         maximized: o.maximized === 1,
         overview: o.overview === 1,
+        fullscreen: o.fullscreen === 1,
         place: o.place,
         places: o.places,
         monitor: o.monitor
@@ -272,6 +287,8 @@ function initialState() {
         active: false,
         maximized: false,
         overview: false,
+        fullscreen: false,      // a canvas window in Hyprland's real fullscreen
+        fullscreenMs: 0,        // the last change's transition time (0: instant)
         currentPlace: 0,
         placesMask: 0,
         monitor: "",
@@ -286,6 +303,8 @@ function _copy(s) {
         active: s.active,
         maximized: s.maximized,
         overview: s.overview,
+        fullscreen: s.fullscreen,
+        fullscreenMs: s.fullscreenMs,
         currentPlace: s.currentPlace,
         placesMask: s.placesMask,
         monitor: s.monitor,
@@ -297,13 +316,20 @@ function _copy(s) {
 function applyHello(state, hello) {
     var s = _copy(state);
     if (hello === null || hello === undefined) {
+        // toile gone: no canvas window can hold the screen any more.
         s.available = false;
+        s.fullscreen = false;
+        s.fullscreenMs = 0;
         return s;
     }
     s.available = true;
     s.active = hello.active;
     s.maximized = hello.maximized;
     s.overview = hello.overview;
+    // A snapshot, not a transition: what it changes lands at once.
+    if (s.fullscreen !== (hello.fullscreen === true))
+        s.fullscreenMs = 0;
+    s.fullscreen = hello.fullscreen === true;
     s.currentPlace = hello.place;
     s.placesMask = hello.places;
     s.monitor = hello.monitor;
@@ -325,6 +351,10 @@ function applyEvent(state, ev) {
     case "overview":
         s.overview = ev.on;
         break;
+    case "fullscreen":
+        s.fullscreen = ev.on;
+        s.fullscreenMs = ev.ms;
+        break;
     case "place":
         s.currentPlace = ev.current;
         s.placesMask = ev.mask;
@@ -338,6 +368,15 @@ function applyEvent(state, ev) {
     default:
         break;
     }
+    return s;
+}
+
+// The event socket was lost: events may be missed, among them the end of a fullscreen. The HUD
+// must never stay hidden on a stale claim: fullscreen off, at once (the next hello restores it).
+function clearFullscreen(state) {
+    var s = _copy(state);
+    s.fullscreen = false;
+    s.fullscreenMs = 0;
     return s;
 }
 

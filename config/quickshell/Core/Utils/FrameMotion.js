@@ -12,11 +12,6 @@
 // Top-level declarations are `var` and `function` only: tests/toile/load_qmljs.mjs reads them as
 // properties of a vm context.
 
-// toile's curve for a window's way into the real fullscreen and back (toile's FULLSCREEN_BEZIER,
-// plugin/src/hypr/frame_hooks.cpp: cubic-bezier(0.25, 1, 0.5, 1), an ease-out that never
-// overshoots), as QML's Easing.BezierSpline control points.
-var CURVE = [0.25, 1, 0.5, 1, 1, 1];
-
 function clamp01(v) {
     return v > 0 ? (v < 1 ? v : 1) : 0;     // NaN -> 0
 }
@@ -39,11 +34,25 @@ function frameTop(baseHeight, travelHeight, radius, p) {
     return baseHeight + barShift(travelHeight, radius, p);
 }
 
-// The hole the frame leaves open, in screen coordinates: {x, y, w, h}. `top` is the frame's top edge
-// (frameTop), `band` the side and bottom bands' thickness at rest.
-function hole(width, height, top, band, radius, p) {
-    var side = inset(band, radius, p);
-    return { x: side, y: top, w: width - 2 * side, h: height - top - side };
+// When the frame leaves and for how long (ConvexFullscreenMotion). Two sources:
+// - toile (`toileHere`: its canvas is on this screen): `toile>>fullscreen,<1|0>,<ms>` for a canvas
+//   window, posted in the same dispatch as Hyprland's own event, with the window's own transition
+//   time: the frame leaves at that instant, for that time;
+// - Hyprland's `fullscreen` event and the mode query (`hyprFs`): any other window, and the fallback
+//   without toile, for `fallbackMs`.
+// The frame is gone while either says so.
+function fullscreenOf(toileHere, toileFs, hyprFs) {
+    return (toileHere === true && toileFs === true) || hyprFs === true;
+}
+
+// The time of the movement that starts now. toile's when the change is toile's: its claim is on,
+// or Hyprland's is off too (the way back from a canvas window). 0 with the animations off.
+function transitionMs(toileHere, toileFs, toileMs, hyprFs, fallbackMs, animationsOn) {
+    if (animationsOn !== true)
+        return 0;
+    var byToile = toileHere === true && (toileFs === true || hyprFs !== true);
+    var ms = byToile ? toileMs : fallbackMs;
+    return isFinite(ms) && ms > 0 ? ms : 0;
 }
 
 // Whether anything of the frame is still to draw.

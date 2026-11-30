@@ -92,7 +92,7 @@ const HELLO = '{"proto":1,"active":true,"maximized":1,"overview":0,"place":3,"pl
 
 test("parseHello_applies_state", () => {
     const h = P.parseHello(HELLO + "\n");
-    same(h, { proto: 1, active: true, maximized: true, overview: false, place: 3, places: 5, monitor: "HDMI-A-2" });
+    same(h, { proto: 1, active: true, maximized: true, overview: false, fullscreen: false, place: 3, places: 5, monitor: "HDMI-A-2" });
     // A HUD that restarts gets the whole state at once, without waiting for a change.
     const s = P.applyHello(P.initialState(), h);
     assert.equal(s.available, true);
@@ -104,7 +104,7 @@ test("parseHello_applies_state", () => {
     assert.equal(s.monitor, "HDMI-A-2");
     // An empty monitor (no canvas view) is valid.
     const off = P.parseHello('{"proto":1,"active":false,"maximized":0,"overview":0,"place":0,"places":0,"monitor":""}');
-    same(off, { proto: 1, active: false, maximized: false, overview: false, place: 0, places: 0, monitor: "" });
+    same(off, { proto: 1, active: false, maximized: false, overview: false, fullscreen: false, place: 0, places: 0, monitor: "" });
 });
 
 test("parseHello_rejects", () => {
@@ -481,4 +481,61 @@ test("placeDots_fail_closed", () => {
         assert.equal(d[9].shown, true);
         assert.equal(d.filter((x) => x.current).length, 1);
     }
+});
+
+test("fullscreen_event_reads_fields_one_and_two", () => {
+    same(P.parseEvent("fullscreen,1,400"), { kind: "fullscreen", on: true, ms: 400 });
+    same(P.parseEvent("fullscreen,0,0"), { kind: "fullscreen", on: false, ms: 0 });
+    same(P.parseLine("toile>>fullscreen,1,10000"), { kind: "fullscreen", on: true, ms: 10000 });
+    // A newer toile's extra field is ignored, never a reason to drop the event.
+    same(P.parseEvent("fullscreen,1,250,ease"), { kind: "fullscreen", on: true, ms: 250 });
+    for (const bad of ["fullscreen,1", "fullscreen,2,400", "fullscreen,1,-5", "fullscreen,1,10001",
+                       "fullscreen,1,4.5", "fullscreen,,400", "fullscreen,1,", "fullscreen,yes,400"])
+        assert.equal(P.parseEvent(bad), null, bad);
+});
+
+test("fullscreen_state_from_events_and_hello", () => {
+    let s = P.applyHello(P.initialState(), P.parseHello(HELLO));
+    assert.equal(s.fullscreen, false, "an older toile's hello: not in a fullscreen");
+    s = P.applyEvent(s, P.parseEvent("fullscreen,1,320"));
+    assert.equal(s.fullscreen, true);
+    assert.equal(s.fullscreenMs, 320);
+    s = P.applyEvent(s, P.parseEvent("fullscreen,0,0"));
+    assert.equal(s.fullscreen, false);
+    assert.equal(s.fullscreenMs, 0, "a closed fullscreen window: at once");
+    // hello's "fullscreen": a snapshot, landing at once.
+    const h = P.parseHello(HELLO.replace('"overview":0', '"overview":0,"fullscreen":1'));
+    assert.equal(h.fullscreen, true);
+    s = P.applyHello(s, h);
+    assert.equal(s.fullscreen, true);
+    assert.equal(s.fullscreenMs, 0);
+    assert.equal(P.parseHello(HELLO.replace('"overview":0', '"overview":0,"fullscreen":2')), null);
+});
+
+test("fullscreen_never_outlives_toile_or_the_socket", () => {
+    // toile unloaded: `ready,0`, and no `fullscreen,0` after it.
+    let s = P.applyHello(P.initialState(), P.parseHello(HELLO));
+    s = P.applyEvent(s, P.parseEvent("fullscreen,1,400"));
+    s = P.applyEvent(s, P.parseEvent("ready,0"));
+    assert.equal(s.fullscreen, false);
+    assert.equal(s.fullscreenMs, 0);
+    // The event socket lost: events may be missed.
+    s = P.applyHello(P.initialState(), P.parseHello(HELLO));
+    s = P.applyEvent(s, P.parseEvent("fullscreen,1,400"));
+    const lost = P.clearFullscreen(s);
+    assert.equal(lost.fullscreen, false);
+    assert.equal(lost.fullscreenMs, 0);
+    assert.equal(lost.available, true, "only the fullscreen claim goes");
+    assert.equal(s.fullscreen, true, "pure");
+    // toile gone at the hello (no reply): no claim either.
+    const gone = P.applyHello(s, null);
+    assert.equal(gone.fullscreen, false);
+});
+
+test("fullscreen_held_over_the_hello_reply", () => {
+    // An event during the hello wins over the reply.
+    const held = P.holdEvent([], P.parseEvent("fullscreen,1,300"));
+    const s = P.replayHello(P.initialState(), P.parseHello(HELLO), held);
+    assert.equal(s.fullscreen, true);
+    assert.equal(s.fullscreenMs, 300);
 });

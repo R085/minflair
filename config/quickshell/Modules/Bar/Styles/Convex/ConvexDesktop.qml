@@ -26,19 +26,22 @@ PanelWindow {
     property int barHeight: BarStyleConfig.barHeight("convex")
     property real animatedBarHeight: barHeight
     property int bezelSize: Constants.sizeXs
-    property bool hasFullscreen: (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen) ? HyprlandService.isTrueFullscreen : false
+    // Hyprland's own path: its `fullscreen` event, then the mode query (HyprlandService).
+    readonly property bool hyprFullscreen: (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen) ? HyprlandService.isTrueFullscreen : false
+    // A real fullscreen window: from toile's event for a canvas window (its instant, its window's
+    // time), else from Hyprland's path (ConvexFullscreenMotion).
+    readonly property bool hasFullscreen: fsMotion.hidden
     // The frame's presence (1 shown, 0 gone for a real fullscreen window): the ONE progress the bar,
-    // its capsules, the frame and the input mask all follow (FrameMotion), on toile's curve for the
-    // window's own way into the fullscreen and back, for the same time (Hyprland's windowsMove,
-    // speed 4 in Minflair's animations: 400 ms; Constants.animUltraSlow). The bar and the capsules
-    // slide up, the bands slide out past the screen's edges with their rounded corners; nothing
-    // fades. Instant with Minflair's animations off.
-    property real fsTransitionProg: hasFullscreen ? 0 : 1
+    // its capsules, the frame and the input mask all follow (FrameMotion), on the window's curve
+    // (OutCubic) for the window's own time. The bar and the capsules slide up, the bands slide out
+    // past the screen's edges with their rounded corners; nothing fades. Instant with the
+    // animations off.
+    readonly property real fsTransitionProg: fsMotion.progress
     readonly property int frameRadius: shellFrameContainer.innerRadius
     // How far up the bar goes (<= 0): its height, or the capsule's when that is taller, plus the
     // frame's inner radius; the frame's top edge stays glued to the base bar's bottom.
     readonly property real barShift: FrameMotion.barShift(Math.max(root.barHeight, barContainer.height), root.frameRadius, root.fsTransitionProg)
-    readonly property real frameTop: root.barHeight + root.barShift
+    readonly property real frameTop: FrameMotion.frameTop(root.barHeight, Math.max(root.barHeight, barContainer.height), root.frameRadius, root.fsTransitionProg)
     // The side and bottom bands' inner edges, from the screen's edges (input: never below 0).
     readonly property real bandInset: Math.max(0, FrameMotion.inset(root.bezelSize, root.frameRadius, root.fsTransitionProg))
     // toile's canvas is on this screen (both names known; never without toile).
@@ -115,6 +118,17 @@ PanelWindow {
         bottom: true
         left: true
         right: true
+    }
+
+    ConvexFullscreenMotion {
+        id: fsMotion
+
+        toileHere: root.toileHere
+        toileFullscreen: root.toile.fullscreen
+        toileMs: root.toile.fullscreenMs
+        hyprFullscreen: root.hyprFullscreen
+        animationsOn: Constants.durationFactor > 0
+        fallbackMs: Constants.animUltraSlow
     }
 
     ConvexExclusions {
@@ -243,15 +257,6 @@ PanelWindow {
                 AppState.peekCenter();
 
         }
-    }
-
-    Behavior on fsTransitionProg {
-        NumberAnimation {
-            duration: Constants.animUltraSlow
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: FrameMotion.CURVE
-        }
-
     }
 
     mask: Region {
