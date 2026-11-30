@@ -76,7 +76,10 @@ Item {
     readonly property real baseH: idleH + (smoothNotifH - idleH) * notifProgress
     readonly property real currentWidth: Math.round(baseW + (smoothExpandedW - baseW) * openProgress)
     readonly property real currentHeight: Math.round(baseH + (smoothExpandedH - baseH) * openProgress)
-    readonly property real currentRadius: Math.round(Constants.sizeLg + (Constants.size3Xl - Constants.sizeLg) * openProgress)
+    // The notch's bottom corners: the bar's (sizeLg) at rest and with a notification, the frame's
+    // (Constants.frameRadius, the windows' one, as the sidebars' and the drawer's) once its panel is
+    // open.
+    readonly property real currentRadius: Math.round(Constants.sizeLg + (Constants.frameRadius - Constants.sizeLg) * openProgress)
 
     function syncDimensions() {
         if (width > 0)
