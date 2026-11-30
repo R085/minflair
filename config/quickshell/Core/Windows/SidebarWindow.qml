@@ -129,6 +129,8 @@ Item {
         openDuration: root.animationDuration
         closeDuration: root.closeDuration
         animationsOn: root.animationsOn
+        // The content is cut along the panel's shape while it morphs.
+        shape: bg
         onFoldDone: {
             if (root.isOpen)
                 return;
@@ -144,11 +146,11 @@ Item {
         Shape {
             id: bg
 
+            // The curve renderer antialiases the path itself, at any size and fractional place: no
+            // multisampled layer (it was reallocated on every frame of a morph, as the surface
+            // grows, and resampled at the surface's fractional position, which blurred its edge).
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            layer.enabled: true
-            layer.smooth: true
-            layer.samples: 4
 
             ShapePath {
                 strokeWidth: 0

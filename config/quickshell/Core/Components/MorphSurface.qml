@@ -1,4 +1,6 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import "../Utils/Morph.js" as Morph
 
 // A surface that morphs: it is born from a seed (an element of the HUD already on screen), changes
@@ -6,12 +8,13 @@ import "../Utils/Morph.js" as Morph
 // another appears. The pattern of ConvexCenter, taken out once. Its sibling EdgeMorph runs the
 // same timeline for a panel whose content its host already holds (the sidebars, the drawer).
 //
-// One morph, three overlapping times on one linear `progress` (0..1):
-//   1. the outgoing content fades and shrinks to 0.96 (first 30 %);
-//   2. the container goes from its current geometry to the target one (OutQuint over
-//      `openDuration` when opening or switching, OutCubic over `closeDuration` when folding into
-//      the seed), radius included;
-//   3. the incoming content grows from 0.94 to 1 and shows (last 60 %).
+// One morph on one linear `progress` (0..1). The container goes from its current geometry to the
+// target one (OutQuint over `openDuration` when opening or switching, OutCubic over
+// `closeDuration` when folding into the seed), radius included; the contents' looks are points of
+// that same course (Morph.courseAt), read in the same binding pass, never a frame or a curve
+// behind it:
+//   1. the outgoing content fades and shrinks to 0.96 over the first 30 % of the container's way;
+//   2. the incoming content grows from 0.94 to 1 and shows over its last 60 %.
 //
 // Geometry: the surface places itself in its parent's coordinates (x, y, width, height), from
 // `seed` (same coordinates). The open rectangle has the incoming content's implicit size and keeps
@@ -19,7 +22,11 @@ import "../Utils/Morph.js" as Morph
 // seed live.
 //
 // Drawing: the surface draws nothing of its own. The host's children (a background using `radius`,
-// a shape) are drawn under the content, which sits at z 1, anchored to `anchorCorner`.
+// a shape) are drawn under the content, which sits at z 1, anchored to `anchorCorner`. Sharp on
+// every frame: while busy each content is drawn into a layer of its own size, at whole pixels and
+// never resampled (the scale applies inside the layer); with `shape` (the host's background,
+// filling the surface) that layer is cut along it, antialiased, instead of the surface's
+// rectangle.
 //
 // One implementation: the timeline is Morph.js's reducer (stepState / rectAt / maskOf / settle),
 // tested by node; this file only feeds it the live target and drives `progress`.
@@ -39,6 +46,9 @@ Item {
     property int openDuration: 500          // host: Constants.animExpressive
     property int closeDuration: 250         // host: Constants.animNormal
     property bool animationsOn: true        // host: Constants.durationFactor > 0
+    // The background the contents are cut along while busy (an item filling the surface), or null
+    // for the surface's rectangle.
+    property Item shape: null
 
     // ---- outputs
     readonly property bool busy: tl.state.busy
@@ -52,6 +62,8 @@ Item {
     readonly property var currentItem: tl.inSlot === 0 ? slotA.item : (tl.inSlot === 1 ? slotB.item : null)
     readonly property var currentRect: tl.hold ? tl.hold : Morph.rectAt(tl.state, tl.progress, targetRect)
     readonly property real radius: currentRect.r
+    // The container's course (0..1) the geometry and the looks are all at.
+    readonly property real course: Morph.courseAt(tl.state, tl.progress)
 
     // Where the surface goes: the seed when folded, else the incoming content's size at the corner.
     readonly property var targetRect: tl.state.key === "" || !currentItem ? Morph.copyRect(_seed()) : _openRect(currentItem)
@@ -75,9 +87,10 @@ Item {
             return { opacity: 0, scale: Morph.IN_SCALE };
         if (!tl.state.busy)
             return { opacity: 1, scale: 1 };
+        const c = Morph.courseAt(tl.state, tl.progress);
         if (i === tl.inSlot)
-            return Morph.incomingFrom(tl.progress, tl.start[i]);
-        return Morph.outgoingFrom(tl.progress, tl.start[i]);
+            return Morph.incomingFrom(c, tl.start[i]);
+        return Morph.outgoingFrom(c, tl.start[i]);
     }
 
     function _unload(i) {
@@ -212,22 +225,62 @@ Item {
         }
     }
 
-    // One content slot, at `corner` of the surface, scaled about that corner.
-    component Slot: Loader {
+    // One content slot, at `corner` of the surface, scaled about that corner. The layer (busy only)
+    // is the content's own size at whole pixels; the scale applies inside it.
+    component Slot: Item {
+        id: slot
+
         property var look: ({ opacity: 1, scale: 1 })
         property int corner: Qt.TopLeftCorner
         property bool morphing: false
+        property Item shape: null
+        property alias active: loader.active
+        property alias sourceComponent: loader.sourceComponent
+        readonly property alias item: loader.item
 
-        active: false
-        asynchronous: false
-        visible: active
+        visible: loader.active
         z: 1
+        width: loader.width
+        height: loader.height
         x: (corner & 1) && parent ? parent.width - width : 0
         y: (corner & 2) && parent ? parent.height - height : 0
         opacity: look.opacity
-        scale: look.scale
-        transformOrigin: (corner & 1) ? ((corner & 2) ? Item.BottomRight : Item.TopRight) : ((corner & 2) ? Item.BottomLeft : Item.TopLeft)
-        layer.enabled: morphing && active
+        layer.enabled: morphing && loader.active
+        layer.smooth: true
+        layer.effect: slot.shape ? slotMask : null
+
+        Loader {
+            id: loader
+
+            active: false
+            asynchronous: false
+            transformOrigin: (slot.corner & 1) ? ((slot.corner & 2) ? Item.BottomRight : Item.TopRight) : ((slot.corner & 2) ? Item.BottomLeft : Item.TopLeft)
+            scale: slot.look.scale
+        }
+
+        // The surface's background over this slot's area: the mask of its layer, while busy only.
+        ShaderEffectSource {
+            id: slotShape
+
+            sourceItem: slot.layer.enabled ? slot.shape : null
+            sourceRect: Qt.rect(slot.x, slot.y, slot.width, slot.height)
+            width: slot.width
+            height: slot.height
+            live: true
+            hideSource: false
+            visible: false
+        }
+
+        Component {
+            id: slotMask
+
+            MultiEffect {
+                maskEnabled: true
+                maskSource: slotShape
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
+        }
     }
 
     QtObject {
@@ -263,6 +316,7 @@ Item {
         look: root._look(0)
         corner: root.anchorCorner
         morphing: root.busy
+        shape: root.shape
     }
 
     Slot {
@@ -272,5 +326,6 @@ Item {
         look: root._look(1)
         corner: root.anchorCorner
         morphing: root.busy
+        shape: root.shape
     }
 }

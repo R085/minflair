@@ -9,9 +9,13 @@
 // Top-level declarations are `var` and `function` only: tests/toile/load_qmljs.mjs reads them as
 // properties of a vm context.
 
-var OUT_END = 0.3;          // the outgoing content is gone after the first 30 % of the timeline
+// The content's phases are points of the CONTAINER'S COURSE (its eased progress, `course`), not of
+// the clock: the content and its surface follow the same timeline on the same curve, so that the
+// content never trails its container (a phase on the linear clock under an OutQuint geometry showed
+// the content only once the surface had done 92 % of its way).
+var OUT_END = 0.3;          // the outgoing content is gone once the container has done 30 % of its way
 var OUT_SCALE = 0.96;
-var IN_START = 0.4;         // the incoming content shows during the last 60 %
+var IN_START = 0.4;         // the incoming content shows over the last 60 % of the container's way
 var IN_SCALE = 0.94;
 
 function clamp01(v) {
@@ -54,27 +58,29 @@ function unionRect(a, b) {
                 Math.max(a.r || 0, b.r || 0));
 }
 
-// The look of the content leaving: faded and shrunk to 0.96 over the first 30 %.
-function outgoing(p) {
-    var q = phase(p, 0, OUT_END);
+// The look of the content leaving at `course` (0..1, the container's eased progress): faded and
+// shrunk to 0.96 over the first 30 % of the container's way.
+function outgoing(course) {
+    var q = phase(course, 0, OUT_END);
     return { opacity: 1 - q, scale: 1 - (1 - OUT_SCALE) * q };
 }
 
-// The look of the content arriving: from nothing at 0.94 to full size over the last 60 %.
-function incoming(p) {
-    var q = phase(p, IN_START, 1);
+// The look of the content arriving at `course`: from nothing at 0.94 to full size over the last
+// 60 % of the container's way.
+function incoming(course) {
+    var q = phase(course, IN_START, 1);
     return { opacity: q, scale: IN_SCALE + (1 - IN_SCALE) * q };
 }
 
 // The same phases, starting from the look a slot had when the target changed mid-course (so a
 // retarget never makes a content flash). With {1, 1} and {0, 0.94} they equal outgoing / incoming.
-function outgoingFrom(p, start) {
-    var q = phase(p, 0, OUT_END);
+function outgoingFrom(course, start) {
+    var q = phase(course, 0, OUT_END);
     return { opacity: start.opacity * (1 - q), scale: lerp(start.scale, OUT_SCALE, q) };
 }
 
-function incomingFrom(p, start) {
-    var q = phase(p, IN_START, 1);
+function incomingFrom(course, start) {
+    var q = phase(course, IN_START, 1);
     return { opacity: lerp(start.opacity, 1, q), scale: lerp(start.scale, 1, q) };
 }
 
@@ -97,6 +103,12 @@ function maskRect(openRect, key, busy) {
 function ease(p, opening) {
     var t = 1 - clamp01(p);
     return opening ? 1 - t * t * t * t * t : 1 - t * t * t;
+}
+
+// The container's course at linear progress p: the eased fraction of its way, the one value the
+// geometry (rectAt) and the content's look (edgeLook, MorphSurface's slots) both read. At rest: 1.
+function courseAt(state, p) {
+    return state.busy ? ease(clamp01(p), state.opening) : 1;
 }
 
 // ---- The timeline, as a reducer. State: {seed, key, settledKey, busy, opening, progress (linear,
@@ -130,7 +142,7 @@ function rectAt(state, p, to) {
     var target = to || state.to;
     if (!state.busy)
         return copyRect(target);
-    return mixRect(state.from, target, ease(clamp01(p), state.opening));
+    return mixRect(state.from, target, courseAt(state, p));
 }
 
 // The window mask of a timeline: while busy, the union of where it started and where it goes (so
@@ -221,11 +233,13 @@ function edgeSeed(open, edge, depth, length, along, r) {
     return rect(edge === RIGHT_EDGE ? open.x + open.w - dep : open.x, open.y + start, dep, len, r);
 }
 
-// The look of a single content during an edge morph's timeline: at rest, shown when open and
-// gone when folded; opening, it grows in over the last 60 %; folding, it fades out over the first
-// 30 %, each from the look it had when the target changed (`start`).
+// The look of a single content during an edge morph's timeline (linear progress p): at rest,
+// shown when open and gone when folded; opening, it grows in over the last 60 % of the container's
+// way; folding, it fades out over the first 30 % of it, each from the look it had when the target
+// changed (`start`). The same course as the geometry: content and container move together.
 function edgeLook(state, p, start) {
     if (!state.busy)
         return state.key === "" ? { opacity: 0, scale: IN_SCALE } : { opacity: 1, scale: 1 };
-    return state.opening ? incomingFrom(p, start) : outgoingFrom(p, start);
+    var c = courseAt(state, p);
+    return state.opening ? incomingFrom(c, start) : outgoingFrom(c, start);
 }

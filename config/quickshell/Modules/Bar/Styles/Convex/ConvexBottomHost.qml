@@ -180,6 +180,8 @@ Item {
         openDuration: Constants.animExpressive
         closeDuration: Constants.animNormal
         animationsOn: root.animationsOn
+        // The content is cut along the drawer's shape while it morphs.
+        shape: bg
         Keys.forwardTo: (loader.item && loader.item.initialFocusItem) ? [loader.item.initialFocusItem] : []
         Keys.enabled: root.isOpen
         Keys.onEscapePressed: {
