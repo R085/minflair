@@ -379,6 +379,18 @@ PanelWindow {
             height: root.isPill ? (barStrip.height + 40) : 0
         }
 
+        // Notification bubbles under the capsule (Island)
+        Region {
+            // Only the Island style has bubbles (bubbleMask); any other has none.
+            readonly property var styleItem: barStrip.currentStyleItem
+            readonly property var band: (root.isPill && styleItem && styleItem.bubbleMask) ? styleItem.bubbleMask : null
+
+            x: band ? Math.floor(barStrip.x + band.x) : 0
+            y: band ? Math.floor(barStrip.y + band.y) : 0
+            width: band ? Math.ceil(band.w) + 1 : 0
+            height: band ? Math.ceil(band.h) + 1 : 0
+        }
+
         // Expandable Host Overlay
         Region {
             property bool isActive: root.hasExpandableHost && root.activeHost && root.activeHost.isOverlayActive

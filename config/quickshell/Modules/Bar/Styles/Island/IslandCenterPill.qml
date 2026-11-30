@@ -16,6 +16,8 @@ IslandBackground {
     readonly property bool isTarget: islandBar.activeIslandTarget === "center" && (islandBar.isOpen || islandBar.isRemoving)
     readonly property bool hasActiveNotifications: notifLayer.hasActiveNotifications
     readonly property bool isRemovingNotif: notifLayer.isRemovingNotif
+    // The notification in the capsule is hovered (the bubbles under it pause too).
+    readonly property bool isNotifHovered: notifLayer.isHovered
     property real notifProgress: (hasActiveNotifications && !isRemovingNotif) ? 1 : 0
     readonly property bool hasActiveOsd: OsdService.isOpen && !hasActiveNotifications && openProgress === 0
     property real osdProgress: hasActiveOsd ? 1 : 0

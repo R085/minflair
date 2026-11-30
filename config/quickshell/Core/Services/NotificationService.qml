@@ -18,6 +18,39 @@ Item {
     })
     property var groupRepresentationIds: ({
     })
+    // Island mode: the bubbles under the capsule (NotificationBubbleStack), registered by the
+    // island bar while it exists. A notification that comes while the capsule or the bubbles
+    // already show one joins the bubbles instead of replacing the capsule's.
+    property var bubbleHost: null
+
+    // Shows `nd` (id `id`): in the capsule (the active list) or as a bubble. One already shown is
+    // updated in place: the capsule's stays first, a bubble keeps its place.
+    function showPopup(id, nd) {
+        for (let i = 0; i < activeListModel.count; i++) {
+            if (activeListModel.get(i).id == id) {
+                if (i > 0)
+                    activeListModel.move(i, 0, 1);
+
+                pruneActiveNotifications();
+                return ;
+            }
+        }
+        if (bubbleHost) {
+            if (bubbleHost.has(id)) {
+                bubbleHost.refresh(nd);
+                return ;
+            }
+            if (activeListModel.count > 0 || bubbleHost.count > 0) {
+                bubbleHost.push(nd);
+                return ;
+            }
+        }
+        activeListModel.insert(0, {
+            "id": id,
+            "notifData": nd
+        });
+        pruneActiveNotifications();
+    }
 
     function pruneActiveNotifications() {
         let maxCount = 1;
@@ -51,13 +84,9 @@ Item {
             "id": timestamp,
             "notifData": nd
         });
-        if (!dndEnabled) {
-            activeListModel.insert(0, {
-                "id": timestamp,
-                "notifData": nd
-            });
-            pruneActiveNotifications();
-        }
+        if (!dndEnabled)
+            showPopup(timestamp, nd);
+
     }
 
     function dismissNotification(id) {
@@ -100,6 +129,9 @@ Item {
                 break;
             }
         }
+        if (bubbleHost)
+            bubbleHost.remove(id);
+
         if (notificationObjects[id]) {
             notificationObjects[id].destroy(1000);
             delete notificationObjects[id];
@@ -134,6 +166,9 @@ Item {
         };
         groupRepresentationIds = {
         };
+        if (bubbleHost)
+            bubbleHost.clear();
+
         for (let id in notificationObjects) {
             notificationObjects[id].destroy();
         }
@@ -217,23 +252,9 @@ Item {
                     historyListModel.move(historyIndex, 0, 1);
 
                 if (!dndEnabled) {
-                    let activeIndex = -1;
-                    for (let i = 0; i < activeListModel.count; i++) {
-                        if (activeListModel.get(i).id == repId) {
-                            activeIndex = i;
-                            break;
-                        }
-                    }
                     repData.popup = true;
                     repData.startProgress();
-                    if (activeIndex > 0)
-                        activeListModel.move(activeIndex, 0, 1);
-                    else if (activeIndex === -1)
-                        activeListModel.insert(0, {
-                        "id": repId,
-                        "notifData": repData
-                    });
-                    pruneActiveNotifications();
+                    showPopup(repId, repData);
                 }
             }
         }
@@ -280,25 +301,9 @@ Item {
             });
 
         }
-        if ((!dndEnabled || nd.urgency === 2) && nd.popup) {
-            let activeUpdated = false;
-            for (let i = 0; i < activeListModel.count; i++) {
-                if (activeListModel.get(i).id == notification.id) {
-                    if (i > 0)
-                        activeListModel.move(i, 0, 1);
+        if ((!dndEnabled || nd.urgency === 2) && nd.popup)
+            showPopup(notification.id, nd);
 
-                    activeUpdated = true;
-                    break;
-                }
-            }
-            if (!activeUpdated)
-                activeListModel.insert(0, {
-                "id": notification.id,
-                "notifData": nd
-            });
-
-            pruneActiveNotifications();
-        }
         while (historyListModel.count > 50)removeHistoryItem(historyListModel.count - 1)
     }
 

@@ -67,6 +67,8 @@ Item {
     readonly property int calculatedIconSize: Math.max(Constants.sizeLg, Math.round(textContentHeight))
 
     implicitHeight: layout.implicitHeight
+    // Its width unwrapped (a bubble hugs it; the capsule sets its own width).
+    implicitWidth: layout.implicitWidth + Constants.sizeSm * 2
 
     RowLayout {
         id: layout
