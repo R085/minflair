@@ -190,11 +190,13 @@ Item {
             verify(counter.settledOpen, "the counter shows");
             const rc = bubble("c").currentRect;
             compare(counter.currentRect.y, rc.y + rc.h + stack.gap, "under the last bubble");
-            // Its label.
+            // Its label (in EdgeMorph's scaler, inside the content's item).
+            const scaler = findChild(counter, "edgeMorphScaler");
+            verify(scaler.parent === counter.contentItem);
             let label = null;
-            for (let i = 0; i < counter.contentItem.children.length; i++) {
-                if (counter.contentItem.children[i].text !== undefined)
-                    label = counter.contentItem.children[i];
+            for (let i = 0; i < scaler.children.length; i++) {
+                if (scaler.children[i].text !== undefined)
+                    label = scaler.children[i];
             }
             compare(label.text, "+2");
             mouseClick(counter);

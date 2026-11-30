@@ -129,6 +129,42 @@ Item {
             reset();
         }
 
+        // A host's own seed (a notification bubble, from the notch): born from it, folded into it,
+        // the content still scaled about the edge's anchor.
+        function test_an_explicit_seed() {
+            const seed = { x: 900, y: 0, w: 120, h: 40, r: 16 };
+            const open = { x: 800, y: 60, w: 320, h: 80, r: 16 };
+            const b = createTemporaryObject(factory, scene, { seedRect: seed, openRect: open, edge: Qt.TopEdge });
+            verify(scene.sameRect(b.seed, seed), JSON.stringify(b.seed));
+            verify(scene.sameRect(b.currentRect, seed));
+            b.open = true;
+            tryVerify(() => b.settledOpen, 2000);
+            verify(scene.sameRect(b.currentRect, open));
+            compare(JSON.stringify(b.anchorPoint), JSON.stringify({ x: 160, y: 0 }), "the middle of its top side");
+            b.open = false;
+            tryVerify(() => !b.shown, 2000);
+            verify(scene.sameRect(b.currentRect, seed));
+            compare(b.folds, 1);
+            // Live: the seed follows its host.
+            b.seedRect = { x: 880, y: 0, w: 160, h: 40, r: 16 };
+            compare(b.currentRect.w, 160);
+        }
+
+        // Created open, then closed in the same turn: folded already, and foldDone says so once.
+        function test_born_and_dismissed_in_one_turn() {
+            const b = createTemporaryObject(factory, scene, { openRect: scene.rightOpen, open: true });
+            b.open = false;
+            compare(b.folds, 1);
+            wait(0);
+            compare(b.folds, 1, "once");
+            compare(b.opens, 0);
+            compare(b.shown, false);
+            // Created open and left open: no foldDone, it opens.
+            const c = createTemporaryObject(factory, scene, { openRect: scene.rightOpen, open: true });
+            tryVerify(() => c.settledOpen, 2000);
+            compare(c.folds, 0);
+        }
+
         function test_folded_at_rest() {
             compare(panel.shown, false);
             compare(panel.visible, false, "nothing drawn folded");

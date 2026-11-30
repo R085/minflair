@@ -25,6 +25,9 @@ import "../Utils/Morph.js" as Morph
 // `openRect` facing that edge, `seedDepth` across (the frame's band the panel's shape starts from)
 // and `seedLength` along, centred at fraction `along` of that side (0.5 the middle, 0 the left or
 // top end): that point stays fixed through the whole morph, and the content scales about it.
+// A host whose panel is born from something other than the frame's band (a notification bubble,
+// from the notch's body) gives its own `seedRect` instead; `edge` and `along` then only place the
+// fixed point the content scales about.
 //
 // Drawing: the surface places itself at `currentRect` and clips. Its children are its background
 // (a shape filling it, using `radius`); `contentData` goes into an item that has the open rect's
@@ -41,7 +44,8 @@ import "../Utils/Morph.js" as Morph
 // on its final state at once, never busy; a cut mid-course settles at once.
 //
 // Created with `open` already true (a panel loaded to be shown), it opens from the seed once the
-// event loop has run, so that the host's geometry is known.
+// event loop has run, so that the host's geometry is known. Closed again before that (born and
+// dismissed in the same turn), it is folded already: foldDone tells the host, which may wait for it.
 Item {
     id: root
 
@@ -54,6 +58,8 @@ Item {
     property real seedDepth: 0
     property real seedLength: 2 * root._radiusOf(root.openRect)
     property real seedRadius: root._radiusOf(root.openRect)
+    // An explicit seed ({x, y, w, h, r}, live), or null for the sliver of the frame's edge.
+    property var seedRect: null
     property int openDuration: 500          // host: Constants.animExpressive
     property int closeDuration: 250         // host: Constants.animNormal
     property bool animationsOn: true        // host: Constants.durationFactor > 0
@@ -69,7 +75,7 @@ Item {
     readonly property bool shown: tl.state.busy || tl.state.key !== ""
     readonly property bool settledOpen: !tl.state.busy && tl.state.key !== ""
     readonly property real progress: tl.progress
-    readonly property var seed: Morph.edgeSeed(root._open, root.edge, root.seedDepth, root.seedLength, root.along, root.seedRadius)
+    readonly property var seed: root.seedRect ? (Morph.copyRect(root.seedRect) || Morph.rect(0, 0, 0, 0, 0)) : Morph.edgeSeed(root._open, root.edge, root.seedDepth, root.seedLength, root.along, root.seedRadius)
     readonly property var targetRect: tl.state.key === "" ? Morph.copyRect(root.seed) : root._open
     readonly property var currentRect: tl.hold ? tl.hold : Morph.rectAt(tl.state, tl.progress, root.targetRect)
     readonly property real radius: root.currentRect.r
@@ -84,7 +90,8 @@ Item {
 
     readonly property var _open: Morph.copyRect(root.openRect) || Morph.rect(0, 0, 0, 0, 0)
 
-    // A fold, or an opening, came to its end (never for the state the surface was created in).
+    // A fold, or an opening, came to its end (never for the state the surface was created in, but
+    // for a birth undone in the same turn).
     signal foldDone()
     signal openDone()
 
@@ -99,8 +106,15 @@ Item {
     // The single entry point: `open` changed. Starts from the current geometry and look.
     function _retarget() {
         const key = root.open ? "open" : "";
-        if (key === tl.state.key)
+        if (key === tl.state.key) {
+            // Closed before its opening even started: folded already, and its host may wait.
+            if (key === "" && !tl.state.busy && tl.pendingBirth) {
+                tl.pendingBirth = false;
+                root.foldDone();
+            }
             return;
+        }
+        tl.pendingBirth = false;
         // Snapshot before anything moves, held while the timeline changes, so that no binding
         // ever sees a half-made state.
         const now = Morph.copyRect(root.currentRect);
@@ -157,8 +171,11 @@ Item {
     Component.onCompleted: {
         tl.state = Morph.initialState(root.seed);
         tl.ready = true;
-        if (root.open)
-            Qt.callLater(root._retarget);
+        // A fresh closure: several surfaces (bubbles) may be born in the same turn.
+        if (root.open) {
+            tl.pendingBirth = true;
+            Qt.callLater(() => root._retarget());
+        }
     }
 
     QtObject {
@@ -167,6 +184,7 @@ Item {
         property var state: Morph.initialState({ x: 0, y: 0, w: 0, h: 0, r: 0 })
         property real progress: 1
         property bool ready: false
+        property bool pendingBirth: false
         property var hold: null
         property var holdLook: null
         property var holdMask: null
