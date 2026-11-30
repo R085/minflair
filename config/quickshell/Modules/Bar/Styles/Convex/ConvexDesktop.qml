@@ -8,6 +8,7 @@ import qs.Core
 import qs.Core.Services
 import qs.Modules.Bar
 import qs.Modules.Bar.Components
+import "../../../../Core/Utils/FrameMotion.js" as FrameMotion
 import "../../../../Core/Utils/toile_proto.js" as Proto
 
 PanelWindow {
@@ -25,8 +26,24 @@ PanelWindow {
     property int barHeight: BarStyleConfig.barHeight("convex")
     property real animatedBarHeight: barHeight
     property int bezelSize: Constants.sizeXs
-    property bool hasFullscreen: (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen) ? HyprlandService.isTrueFullscreen : false
-    property real fsTransitionProg: hasFullscreen ? 0 : 1
+    // Hyprland's own path: its `fullscreen` event, then the mode query (HyprlandService).
+    readonly property bool hyprFullscreen: (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen) ? HyprlandService.isTrueFullscreen : false
+    // A real fullscreen window: from toile's event for a canvas window (its instant, its window's
+    // time), else from Hyprland's path (ConvexFullscreenMotion).
+    readonly property bool hasFullscreen: fsMotion.hidden
+    // The frame's presence (1 shown, 0 gone for a real fullscreen window): the ONE progress the bar,
+    // its capsules, the frame and the input mask all follow (FrameMotion), on the window's curve
+    // (OutCubic) for the window's own time. The bar and the capsules slide up, the bands slide out
+    // past the screen's edges with their rounded corners; nothing fades. Instant with the
+    // animations off.
+    readonly property real fsTransitionProg: fsMotion.progress
+    readonly property int frameRadius: shellFrameContainer.innerRadius
+    // How far up the bar goes (<= 0): its height, or the capsule's when that is taller, plus the
+    // frame's inner radius; the frame's top edge stays glued to the base bar's bottom.
+    readonly property real barShift: FrameMotion.barShift(Math.max(root.barHeight, barContainer.height), root.frameRadius, root.fsTransitionProg)
+    readonly property real frameTop: FrameMotion.frameTop(root.barHeight, Math.max(root.barHeight, barContainer.height), root.frameRadius, root.fsTransitionProg)
+    // The side and bottom bands' inner edges, from the screen's edges (input: never below 0).
+    readonly property real bandInset: Math.max(0, FrameMotion.inset(root.bezelSize, root.frameRadius, root.fsTransitionProg))
     // toile's canvas is on this screen (both names known; never without toile).
     readonly property var toile: ToileService
     readonly property bool toileHere: toile.available && Proto.appliesToScreen(root.screen ? root.screen.name : "", toile.monitor)
@@ -103,6 +120,17 @@ PanelWindow {
         right: true
     }
 
+    ConvexFullscreenMotion {
+        id: fsMotion
+
+        toileHere: root.toileHere
+        toileFullscreen: root.toile.fullscreen
+        toileMs: root.toile.fullscreenMs
+        hyprFullscreen: root.hyprFullscreen
+        animationsOn: Constants.durationFactor > 0
+        fallbackMs: Constants.animUltraSlow
+    }
+
     ConvexExclusions {
         hasFullscreen: root.hasFullscreen
         barHeight: root.barHeight
@@ -139,6 +167,7 @@ PanelWindow {
             activeBarStyle: root.activeBarStyle
             bezelSize: root.bezelSize
             fsTransitionProg: root.fsTransitionProg
+            frameTop: root.frameTop
         }
 
         Item {
@@ -153,13 +182,17 @@ PanelWindow {
             anchors.right: parent.right
             height: (activeItem && (activeItem.centerHeight || 0) > root.barHeight) ? activeItem.centerHeight : root.barHeight
             transformOrigin: Item.Top
-            opacity: root.fsTransitionProg * switchOpacity
-            visible: opacity > 0.01
+            opacity: switchOpacity
+            visible: opacity > 0.01 && FrameMotion.shown(root.fsTransitionProg)
             transform: [
                 Translate {
                     id: convexBarTranslate
 
                     y: 0
+                },
+                // A real fullscreen window: up and off the screen, with the frame's top edge.
+                Translate {
+                    y: root.barShift
                 }
             ]
 
@@ -226,45 +259,37 @@ PanelWindow {
         }
     }
 
-    Behavior on fsTransitionProg {
-        NumberAnimation {
-            duration: Constants.animNormal
-            easing.type: Easing.InOutCubic
-        }
-
-    }
-
     mask: Region {
-        // Top border + Bar
+        // Top border + Bar: where the base bar is drawn, moved with it.
         Region {
             x: 0
             y: 0
             width: root.isConvexMode ? root.width : 0
-            height: root.isConvexMode ? (root.barHeight * root.fsTransitionProg) : 0
+            height: root.isConvexMode ? Math.max(0, Math.round(root.frameTop)) : 0
         }
 
         // Left border
         Region {
             x: 0
-            y: root.barHeight * root.fsTransitionProg
-            width: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg) : 0
+            y: Math.max(0, Math.round(root.frameTop))
+            width: root.isConvexMode ? Math.round(root.bandInset) : 0
             height: root.isConvexMode ? root.height : 0
         }
 
         // Right border
         Region {
-            x: root.width - (root.bezelSize * root.fsTransitionProg)
-            y: root.barHeight * root.fsTransitionProg
-            width: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg) : 0
+            x: root.width - Math.round(root.bandInset)
+            y: Math.max(0, Math.round(root.frameTop))
+            width: root.isConvexMode ? Math.round(root.bandInset) : 0
             height: root.isConvexMode ? root.height : 0
         }
 
         // Bottom border
         Region {
-            x: root.bezelSize * root.fsTransitionProg
-            y: root.height - (root.bezelSize * root.fsTransitionProg)
-            width: root.isConvexMode ? (root.width - (2 * root.bezelSize * root.fsTransitionProg)) : 0
-            height: root.isConvexMode ? (root.bezelSize * root.fsTransitionProg) : 0
+            x: Math.round(root.bandInset)
+            y: root.height - Math.round(root.bandInset)
+            width: root.isConvexMode ? (root.width - 2 * Math.round(root.bandInset)) : 0
+            height: root.isConvexMode ? Math.round(root.bandInset) : 0
         }
 
         // Active Panels Overlay (Full Screen for Clicks/Focus). Not for a peek of the capsule's
@@ -292,7 +317,7 @@ PanelWindow {
             x: isConvexExpanded ? (cX - pad) : 0
             y: 0
             width: isConvexExpanded ? (cW + 2 * pad) : 0
-            height: isConvexExpanded ? (cH + 2 * pad) : 0
+            height: isConvexExpanded ? Math.max(0, cH + 2 * pad + Math.round(root.barShift)) : 0
         }
 
         // toile's minimap: exactly the surface on every frame of its morph (the union of where it

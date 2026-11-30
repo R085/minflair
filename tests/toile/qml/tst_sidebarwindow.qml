@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import QtTest
 import qs.Core
 import "../../../config/quickshell/Core/Windows"
@@ -70,12 +71,26 @@ Item {
             compare(m.busy, false);
         }
 
+        function test_content_is_cut_along_the_panel_s_shape() {
+            // G1: the morph cuts the content along the panel's background, which is drawn by the
+            // curve renderer alone (no multisampled layer reallocated on every frame of a morph).
+            const s = createTemporaryObject(factory, scene);
+            const m = scene.morphOf(s);
+            verify(m.shape, "a shape to cut the content along");
+            compare(m.shape.parent, m);
+            compare(m.shape.layer.enabled, false);
+            compare(m.shape.preferredRendererType, Shape.CurveRenderer);
+        }
+
         function test_right_sidebar_is_born_from_the_right_band() {
             const s = createTemporaryObject(factory, scene);
             const m = scene.morphOf(s);
-            // 400 + 2 x 16 wide; 500 + 2 x (28 + 16) high, centred.
+            // 400 + 2 x 16 wide; 500 + 2 x (16 + 16) high (flare and padding), centred.
             compare(s.openRect.w, 432);
             compare(s.openRect.x, 1920 - 432);
+            compare(s.openRect.h, 564);
+            compare(s.openRect.r, Constants.frameRadius, "the windows' radius");
+            compare(s.flareHeight, Constants.frameFlare);
             compare(m.edge, Qt.RightEdge);
             compare(m.seed.x, 1912, "on the band (8 px)");
             compare(m.seed.w, 8);

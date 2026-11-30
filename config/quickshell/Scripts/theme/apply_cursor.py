@@ -3,6 +3,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -58,7 +59,9 @@ def apply_cursor(theme_name, size, home=None, is_enabled=None):
 
     # 3. Update ~/.config/hypr/envs.lua for persistence across reboots
     envs_lua = home / ".config" / "hypr" / "envs.lua"
-    if envs_lua.is_file():
+    # The beta HUD (MINFLAIR_HYPR_READONLY=1) never writes the user's Hyprland configuration: the
+    # session it runs in loads it.
+    if envs_lua.is_file() and os.environ.get("MINFLAIR_HYPR_READONLY") != "1":
         try:
             content = envs_lua.read_text(encoding="utf-8")
             # The replacement is a function so the value is inserted literally.

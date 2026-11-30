@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Core
 import qs.Core.Services
+import "../Utils/toile_proto.js" as Proto
 pragma Singleton
 
 Item {
@@ -48,6 +49,40 @@ Item {
     property bool hyprPrefsLoaded: false
     property bool isSyncing: false
     property bool isTrueFullscreen: false
+    // The beta (Quickshell run from a worktree, not ~/.config/quickshell) never writes the user's
+    // Hyprland configuration (~/.config/hypr): the session it runs in loads it. A setting changed
+    // there applies to nothing saved, and says so.
+    readonly property bool hyprConfigLocked: Proto.isBetaShell(Quickshell.shellDir, String(Quickshell.env("HOME") || ""))
+    readonly property string hyprConfigLockedText: "Réglage non enregistré dans la bêta"
+    // The environment of every process that may write ~/.config/hypr: in the beta, its scripts
+    // write nothing there (update_hypr_prefs.py, hypr_monitors.py, apply_cursor.py, the theme's
+    // Hyprland applier read MINFLAIR_HYPR_READONLY).
+    readonly property var hyprConfigEnv: hyprConfigLocked ? ({
+        "MINFLAIR_HYPR_READONLY": "1"
+    }) : ({})
+    property bool _applySilent: false
+
+    // True when the user's Hyprland configuration may be written; else, with `notify`, a short
+    // notice in the capsule.
+    function mayWriteHyprConfig(notify) {
+        if (!hyprConfigLocked)
+            return true;
+
+        if (notify)
+            OsdService.displayNotice(hyprConfigLockedText, 3000);
+
+        return false;
+    }
+
+    // ~/.config/hypr/userprefs.lua, through update_hypr_prefs.py (refused in the beta).
+    function _patchUserPrefs(jsonArgs, notify) {
+        if (!mayWriteHyprConfig(notify))
+            return ;
+
+        patchUserPrefsProc.command = ["python3", Quickshell.shellDir + "/Core/Services/scripts/update_hypr_prefs.py", JSON.stringify(jsonArgs)];
+        patchUserPrefsProc.running = false;
+        patchUserPrefsProc.running = true;
+    }
 
     function reloadHyprPrefs() {
         if (!readHyprPrefsProc.running)
@@ -62,10 +97,12 @@ Item {
         checkFullscreenProc.running = true;
     }
 
-    function applyHyprlandSettings() {
+    // `silent`: an automatic change (the power profile), never a notice in the beta.
+    function applyHyprlandSettings(silent) {
         if (!hyprPrefsLoaded || isSyncing || DisplayProfileService.gameModeActive)
             return ;
 
+        hyprlandService._applySilent = silent === true;
         applySettingsTimer.restart();
     }
 
@@ -85,10 +122,13 @@ Item {
                     }
                 }
             };
+            if (!mayWriteHyprConfig(false))
+                return ;
+
             animationsProc.command = ["python3", Quickshell.shellDir + "/Core/Services/scripts/update_hypr_prefs.py", JSON.stringify(jsonArgs)];
             animationsProc.running = true;
         } else {
-            applyHyprlandSettings();
+            applyHyprlandSettings(true);
         }
     }
 
@@ -116,9 +156,7 @@ Item {
                     "enabled": enableAnimations
                 }
             };
-            patchUserPrefsProc.command = ["python3", Quickshell.shellDir + "/Core/Services/scripts/update_hypr_prefs.py", JSON.stringify(jsonArgs)];
-            patchUserPrefsProc.running = false;
-            patchUserPrefsProc.running = true;
+            hyprlandService._patchUserPrefs(jsonArgs, true);
         }
     }
     onAnimationSpeedFactorChanged: {
@@ -351,9 +389,7 @@ Item {
                     }
                 }
             };
-            patchUserPrefsProc.command = ["python3", Quickshell.shellDir + "/Core/Services/scripts/update_hypr_prefs.py", JSON.stringify(jsonArgs)];
-            patchUserPrefsProc.running = false;
-            patchUserPrefsProc.running = true;
+            hyprlandService._patchUserPrefs(jsonArgs, !hyprlandService._applySilent);
         }
     }
 
@@ -389,9 +425,8 @@ Item {
                     "no_warps": cursorNoWarps
                 }
             };
-            patchUserPrefsProc.command = ["python3", Quickshell.shellDir + "/Core/Services/scripts/update_hypr_prefs.py", JSON.stringify(jsonArgs)];
-            patchUserPrefsProc.running = false;
-            patchUserPrefsProc.running = true;
+            // The live change above applies; only saving it is refused in the beta.
+            hyprlandService._patchUserPrefs(jsonArgs, true);
         }
     }
 
@@ -414,6 +449,8 @@ Item {
 
     Process {
         id: animationsProc
+
+        environment: hyprlandService.hyprConfigEnv
     }
 
     Process {
@@ -422,6 +459,8 @@ Item {
 
     Process {
         id: patchUserPrefsProc
+
+        environment: hyprlandService.hyprConfigEnv
     }
 
     Process {

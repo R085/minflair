@@ -12,11 +12,16 @@ Item {
     property color borderColor: "transparent"
     property int borderWidth: 0
     property real cornerRadius: Constants.size2Xl
+    // The concave join to the band, on the bottom edge (the drawer's); the other edges use
+    // cornerRadius for both, as before.
+    property real flareRadius: cornerRadius
     property int edge: Qt.BottomEdge // Qt.TopEdge, Qt.BottomEdge, Qt.RightEdge, Qt.LeftEdge
     // Bounded by the width, so that the path stays whole while the drawer is born from the band
     // (EdgeMorph): a top or bottom drawer holds two flares and two corners across its width.
     readonly property real rx: Math.max(0, Math.min(cornerRadius, (edge === Qt.TopEdge || edge === Qt.BottomEdge) ? width / 4 : width / 2))
     readonly property real ry: Math.max(0.1, Math.min(cornerRadius, height / 2.1))
+    readonly property real fx: Math.max(0, Math.min(flareRadius, (edge === Qt.TopEdge || edge === Qt.BottomEdge) ? width / 4 : width / 2))
+    readonly property real fy: Math.max(0.1, Math.min(flareRadius, height / 2.1))
     readonly property real w: width
     readonly property real h: height
 
@@ -53,7 +58,10 @@ Item {
                         pRight += `Z`;
                         return pRight;
                     } else if (root.edge === Qt.BottomEdge) {
-                        return `M 0 ${h} ` + `A ${rx} ${ry} 0 0 0 ${rx} ${Math.max(0, h - ry)} ` + `L ${rx} ${ry} ` + `A ${rx} ${ry} 0 0 1 ${2 * rx} 0 ` + `L ${Math.max(2 * rx, w - 2 * rx)} 0 ` + `A ${rx} ${ry} 0 0 1 ${Math.max(rx, w - rx)} ${ry} ` + `L ${Math.max(rx, w - rx)} ${Math.max(0, h - ry)} ` + `A ${rx} ${ry} 0 0 0 ${w} ${h} Z`;
+                        // A flare (fx, fy) out of the band on each side, then a convex corner (rx, ry).
+                        let fx = root.fx;
+                        let fy = root.fy;
+                        return `M 0 ${h} ` + `A ${fx} ${fy} 0 0 0 ${fx} ${Math.max(0, h - fy)} ` + `L ${fx} ${ry} ` + `A ${rx} ${ry} 0 0 1 ${fx + rx} 0 ` + `L ${Math.max(fx + rx, w - fx - rx)} 0 ` + `A ${rx} ${ry} 0 0 1 ${Math.max(fx, w - fx)} ${ry} ` + `L ${Math.max(fx, w - fx)} ${Math.max(0, h - fy)} ` + `A ${fx} ${fy} 0 0 0 ${w} ${h} Z`;
                     } else if (root.edge === Qt.TopEdge) {
                         let pTop = `M 0 0 `;
                         pTop += `A ${rx} ${ry} 0 0 1 ${rx} ${ry} `;

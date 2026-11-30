@@ -18,6 +18,14 @@ QtObject {
     property int size3Xl: 32
     property int size4Xl: 40
     property int size5Xl: 48
+    // The one curve of the frame (G3, third real-test feedback): the windows' corner radius, as
+    // Hyprland draws it (decoration:rounding, read live by HyprlandService, set in Minflair's window
+    // settings), for the frame's inner corners and the convex corners of every panel born from it
+    // (sidebars, drawer), so that a window maximized into the frame meets it corner to corner.
+    readonly property int frameRadius: Math.max(0, HyprlandService.hyprRounding)
+    // The one concave join between a band of the frame and what grows out of it (the bar's
+    // capsules: 18 x 16; sidebars, drawer, the minimap's corner).
+    readonly property int frameFlare: sizeLg
     // Gaming bar surface height. The surface, its exclusive zone and the overlay
     // must always use the same value, so it lives here as a single source of truth.
     property int gamingBarHeight: size3Xl + 2

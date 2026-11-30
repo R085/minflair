@@ -299,11 +299,11 @@ test("edgeLook_follows_the_timeline", () => {
     let s = M.stepState(folded, "open", true, open);
     const start = M.edgeLook(folded, 1, null);
     same(M.edgeLook(s, 0, start), plain(M.incoming(0)), "opening: the incoming phase");
-    same(M.edgeLook(s, 0.7, start), plain(M.incoming(0.7)));
+    same(M.edgeLook(s, 0.7, start), plain(M.incoming(M.ease(0.7, true))), "at the container's course");
     s = M.settle(s);
     same(M.edgeLook(s, 1, null), { opacity: 1, scale: 1 }, "open at rest");
     const c = M.stepState(s, "", true);
-    same(M.edgeLook(c, 0.15, { opacity: 1, scale: 1 }), plain(M.outgoing(0.15)), "folding: the outgoing phase");
+    same(M.edgeLook(c, 0.15, { opacity: 1, scale: 1 }), plain(M.outgoing(M.ease(0.15, false))), "folding: the outgoing phase");
     // Reopened mid-fold: from the look it had, no flash.
     const mid = M.edgeLook(c, 0.15, { opacity: 1, scale: 1 });
     const r = M.stepState(Object.assign({}, c, { rect: M.rectAt(c, 0.15) }), "open", true, open);
@@ -311,4 +311,54 @@ test("edgeLook_follows_the_timeline", () => {
     near(M.edgeLook(r, 0, mid).scale, mid.scale, "same scale at the turn");
     // Animations off: the final look at once.
     same(M.edgeLook(M.stepState(folded, "open", false, open), 0, start), { opacity: 1, scale: 1 });
+});
+
+test("courseAt_is_the_geometry's_eased_progress", () => {
+    const seedR = { x: 1912, y: 508, w: 8, h: 64, r: 0 };
+    const open = { x: 1420, y: 240, w: 500, h: 600, r: 0 };
+    const folded = M.initialState(seedR);
+    assert.equal(M.courseAt(folded, 0.3), 1, "at rest: 1");
+    for (const opening of [true, false]) {
+        const s = opening ? M.stepState(folded, "open", true, open)
+                          : M.stepState(M.settle(M.stepState(folded, "open", true, open)), "", true);
+        for (let i = 0; i <= 20; i++) {
+            const p = i / 20;
+            const c = M.courseAt(s, p);
+            near(c, M.ease(p, opening), `course at ${p}`);
+            // The geometry is at that course: its width is from.w + (to.w - from.w) * course.
+            const r = M.rectAt(s, p);
+            near(r.w, s.from.w + (s.to.w - s.from.w) * c, `width at ${p}`);
+        }
+    }
+});
+
+test("content_and_container_share_one_course", () => {
+    // Review G1: the content's phases are points of the container's way, not of the clock. When
+    // the content starts to show, the container has done exactly IN_START of its way; folding, the
+    // content is gone exactly when the container has done OUT_END of it.
+    const seedR = { x: 1912, y: 508, w: 8, h: 64, r: 0 };
+    const open = { x: 1420, y: 240, w: 500, h: 600, r: 0 };
+    const folded = M.initialState(seedR);
+    const s = M.stepState(folded, "open", true, open);
+    const start = M.edgeLook(folded, 1, null);
+    let firstShown = null;
+    for (let i = 0; i <= 1000 && firstShown === null; i++) {
+        if (M.edgeLook(s, i / 1000, start).opacity > 0)
+            firstShown = i / 1000;
+    }
+    assert.ok(firstShown !== null);
+    const done = (p) => (M.rectAt(s, p).w - s.from.w) / (s.to.w - s.from.w);
+    assert.ok(done(firstShown) >= M.IN_START - 0.01 && done(firstShown) <= M.IN_START + 0.02,
+              `the content shows when the container has done ${done(firstShown)} of its way`);
+    // At every point, the content's scale is the incoming phase of the container's done fraction.
+    for (let i = 0; i <= 50; i++) {
+        const p = i / 50;
+        near(M.edgeLook(s, p, start).scale, M.incomingFrom(done(p), start).scale, `scale at ${p}`);
+    }
+    const c = M.stepState(M.settle(s), "", true);
+    const back = (p) => (M.rectAt(c, p).w - c.from.w) / (c.to.w - c.from.w);
+    for (let i = 0; i <= 50; i++) {
+        const p = i / 50;
+        near(M.edgeLook(c, p, { opacity: 1, scale: 1 }).opacity, M.outgoing(back(p)).opacity, `fold opacity at ${p}`);
+    }
 });

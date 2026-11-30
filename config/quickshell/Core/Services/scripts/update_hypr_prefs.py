@@ -133,8 +133,17 @@ def update_lua(content, updates):
     return "\n".join(out_lines)
 
 
+# The beta HUD (Quickshell run from a worktree) sets MINFLAIR_HYPR_READONLY=1: the session it runs in
+# loads the user's Hyprland configuration (~/.config/hypr), which it must never write.
+def hypr_readonly():
+    return os.environ.get("MINFLAIR_HYPR_READONLY") == "1"
+
+
 def main():
     if len(sys.argv) < 2:
+        return
+    if hypr_readonly():
+        print("update_hypr_prefs: read-only (beta), nothing written", file=sys.stderr)
         return
 
     try:

@@ -27,6 +27,12 @@ Item {
     property bool active: false
     property bool maximized: false
     property bool overview: false
+    // A canvas window is in Hyprland's real fullscreen (`toile>>fullscreen`, hello's "fullscreen"),
+    // and the time its transition takes (0: instant; set before `fullscreen` changes, so that a
+    // consumer reading it on that change gets this transition's time). Cleared on `ready,0` and
+    // when the event socket is lost: the HUD never stays hidden on a stale claim.
+    property bool fullscreen: false
+    property int fullscreenMs: 0
     property int currentPlace: 0
     property int placesMask: 0
     property string monitor: ""
@@ -228,6 +234,8 @@ Item {
         toileService.active = s.active;
         toileService.maximized = s.maximized;
         toileService.overview = s.overview;
+        toileService.fullscreenMs = s.fullscreenMs;
+        toileService.fullscreen = s.fullscreen;
         toileService.currentPlace = s.currentPlace;
         toileService.placesMask = s.placesMask;
         toileService.monitor = s.monitor;
@@ -390,6 +398,8 @@ Item {
                 toileService._connectedAt = Date.now();
                 toileService.hello();
             } else {
+                // Events may be lost until the next hello: no fullscreen claim survives that.
+                toileService._setState(Proto.clearFullscreen(toileService._state));
                 // Accept-then-close keeps counting towards the 8 tries; 5 s up starts afresh.
                 let up = toileService._connectedAt > 0 ? Date.now() - toileService._connectedAt : 0;
                 toileService._reconnects = Proto.reconnectTries(toileService._reconnects, up);

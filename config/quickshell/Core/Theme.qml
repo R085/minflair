@@ -368,6 +368,8 @@ QtObject {
     }
 
     applyThemeProc: Process {
+        // In the beta the Hyprland applier writes nothing (~/.config/hypr is the session's).
+        environment: HyprlandService.hyprConfigEnv
         onExited: function(exitCode) {
             if (exitCode === 0)
                 root.themeApplied();

@@ -45,12 +45,16 @@ Item {
     readonly property bool isOpen: activeWidgetId !== ""
     property bool _visible: false
     readonly property bool isCompactWidget: displayedWidgetId === "powerMenu" || displayedWidgetId === "screenshot"
-    property int cornerRadius: isCompactWidget ? Constants.sizeMd : Constants.sizeLg * 2
+    // The frame's curve (the windows' radius; a compact panel keeps a small one) and its concave
+    // join to the band.
+    property int cornerRadius: isCompactWidget ? Constants.sizeMd : Constants.frameRadius
+    property int flareRadius: Constants.frameFlare
     property int contentPadding: isCompactWidget ? 0 : Constants.sizeLg
     property color backgroundColor: Theme.bg
     property real contentWidth: loader.item ? (loader.item.implicitWidth > 0 ? loader.item.implicitWidth : loader.item.width) : 0
     property real contentHeight: loader.item ? (loader.item.implicitHeight > 0 ? loader.item.implicitHeight : loader.item.height) : 0
-    property real safeMarginX: cornerRadius * 2 + (contentPadding * 2)
+    // A flare and the padding on each side.
+    property real safeMarginX: (flareRadius + contentPadding) * 2
     property real safeMarginY: isCompactWidget ? 0 : (contentPadding * 2)
     property real contentCrossFade: 1
     property real targetWidth: contentWidth > 0 ? contentWidth + safeMarginX : 0
@@ -180,6 +184,8 @@ Item {
         openDuration: Constants.animExpressive
         closeDuration: Constants.animNormal
         animationsOn: root.animationsOn
+        // The content is cut along the drawer's shape while it morphs.
+        shape: bg
         Keys.forwardTo: (loader.item && loader.item.initialFocusItem) ? [loader.item.initialFocusItem] : []
         Keys.enabled: root.isOpen
         Keys.onEscapePressed: {
@@ -200,6 +206,7 @@ Item {
             anchors.fill: parent
             color: root.backgroundColor
             cornerRadius: root.cornerRadius
+            flareRadius: root.flareRadius
             edge: root.edge
             enableShadow: false
         }

@@ -72,10 +72,11 @@ Item {
             compare(d.visible, true);
             verify(m.busy);
             compare(m.edge, Qt.BottomEdge);
-            // 600 x 400 content, + 2 x 32 + 2 x 16 across, + 2 x 16 high: standing on the band.
-            compare(d.openRect.w, 696);
+            // 600 x 400 content, + 2 x (16 flare + 16 padding) across, + 2 x 16 high: standing on
+            // the band.
+            compare(d.openRect.w, 664);
             compare(d.openRect.h, 432);
-            compare(d.openRect.x, 612);
+            compare(d.openRect.x, 628);
             compare(d.openRect.y, 1080 - 8 - 432);
             compare(m.seed.y, 1072, "on the band's inner side");
             compare(m.seed.h, 0);
@@ -84,7 +85,7 @@ Item {
             compare(m.currentRect.h, 0);
             tryCompare(m, "busy", false, 2000);
             compare(m.currentRect.y, d.openRect.y);
-            compare(m.currentRect.w, 696);
+            compare(m.currentRect.w, 664);
             const c = findChild(d, "LauncherContent");
             verify(c);
             verify(c.resets >= 1, "the launcher is reset when it opens");
@@ -135,10 +136,10 @@ Item {
             AppState.openWidgets = ["powerMenu"];
             compare(d.isOpen, true);
             compare(m.busy, false, "a switch is not a fold");
-            verify(d.smoothWidth > 328, "glides: " + d.smoothWidth);
-            // 300 x 120, compact: + 2 x 14 across, nothing high.
-            tryCompare(d, "smoothWidth", 328, 2000);
-            compare(m.currentRect.w, 328);
+            verify(d.smoothWidth > 332, "glides: " + d.smoothWidth);
+            // 300 x 120, compact: + 2 x 16 (the flares) across, nothing high.
+            tryCompare(d, "smoothWidth", 332, 2000);
+            compare(m.currentRect.w, 332);
             compare(m.currentRect.h, 120);
             compare(m.currentRect.y, 1080 - 8 - 120);
             compare(d.fullCloses, 0);
@@ -176,6 +177,19 @@ Item {
             compare(narrow.rx, 10, "a quarter of the width");
             const wide = createTemporaryObject(shapeFactory, scene, { width: 696 });
             compare(wide.rx, 32, "the radius asked for");
+            compare(narrow.fx, 10, "the flare too: a quarter of the width");
+        }
+
+        function test_flare_is_the_frame_s() {
+            // G3: the drawer's concave join to the band is the frame's flare, its convex corners
+            // the windows' radius.
+            const d = createTemporaryObject(factory, scene);
+            AppState.openWidget("launcher");
+            compare(d.cornerRadius, Constants.frameRadius);
+            compare(d.flareRadius, Constants.frameFlare);
+            const shape = createTemporaryObject(shapeFactory, scene, { width: 696, flareRadius: 16 });
+            compare(shape.fx, 16);
+            compare(shape.rx, 32);
         }
     }
 }

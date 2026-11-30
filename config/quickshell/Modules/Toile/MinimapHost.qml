@@ -181,10 +181,14 @@ Item {
         // Denied (convex mode left, a fullscreen window, toile gone): folded at once, no morph
         // over what now owns the screen.
         animationsOn: Mini.morphAnimates(Constants.durationFactor, root.allowed)
+        // The map is cut along the corner's shape while it morphs (never past its rounded corner).
+        shape: cornerShape
 
         // The frame thickening in its corner: the frame's colour, only the inner corner rounded
         // (the others lie against the bands). Nothing drawn when folded.
         Rectangle {
+            id: cornerShape
+
             anchors.fill: parent
             visible: surface.busy || surface.settledKey !== ""
             color: Theme.bg
