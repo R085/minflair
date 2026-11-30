@@ -29,6 +29,13 @@ var SCROLL_ZOOM_PER_PX = 0.005;   // a two-finger scroll's zoom, as on toile's c
 var HELD_SETTLE_MS = 300;      // a dragged camera waits at most this long for toile's view
 var LEAVE_MS = 400;            // pointer out of a peek -> it folds
 var FLASH_MS = 1200;           // shown after a change of place
+var LONG_PRESS_MS = 500;       // a press held still this long opens the context menu
+var GRID_PX = 24;              // the grid's lines are 24 to 48 map pixels apart
+var GRID_LINES_MAX = 256;      // per direction: a bound, never reached by a sane map
+var LARGE_FRACTION = 0.45;     // the enlarged map: at most 45 % of the screen's width and height
+var FLARE_W = 18;              // the concave flares, as the top capsule's (ConvexShape): along the band
+var FLARE_H = 16;              // and across it (Constants.sizeLg + 2, Constants.sizeLg)
+var FLARE_GROW = 48;           // the flares grow over the morph's first 48 px past the seed
 
 function _num(v) {
     return typeof v === "number" && isFinite(v);
@@ -289,6 +296,93 @@ function inside(r, p) {
     return r !== null && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }
 
+// The fit `f` moved by (dx, dy) map pixels: a map whose content lies `dx`, `dy` from its origin.
+function shiftFit(f, dx, dy) {
+    var x = _num(dx) ? dx : 0;
+    var y = _num(dy) ? dy : 0;
+    return { s: f.s, ox: f.ox + x, oy: f.oy + y };
+}
+
+// The grid's level for a fit of scale s (map pixels per canvas unit): lines every `step` canvas
+// units (a power of two), `step * s` in [px, 2 px) map pixels apart. Every other line (odd
+// multiples of step) is drawn at `fade`, 0 just before those lines merge into the next level
+// (zooming out) and 1 just after they split from it (zooming in): no line ever pops.
+function gridLevel(s, px) {
+    var g = _num(px) && px > 0 ? px : GRID_PX;
+    if (!_num(s) || !(s > 0))
+        return { step: 1, fade: 0 };
+    var k = Math.ceil(Math.log(g / s) / Math.LN2);
+    if (!_num(k))
+        return { step: 1, fade: 0 };
+    var step = Math.pow(2, k);
+    var p = step * s;
+    if (p < g) {            // a rounding of log2 at an exact power
+        step *= 2;
+        p *= 2;
+    }
+    return { step: step, fade: Math.max(0, Math.min(1, (p - g) / g)) };
+}
+
+// The grid lines of one direction between the map pixels lo and hi: line m lies at map pixel
+// m * step * s + o; {first: the first m, count}. At most GRID_LINES_MAX.
+function gridRange(o, s, step, lo, hi) {
+    var d = s * step;
+    if (!_num(o) || !_num(d) || !(d > 0) || !_num(lo) || !_num(hi) || hi < lo)
+        return { first: 0, count: 0 };
+    var first = Math.ceil((lo - o) / d);
+    var last = Math.floor((hi - o) / d);
+    if (!_num(first) || !_num(last) || last < first)
+        return { first: 0, count: 0 };
+    return { first: first, count: Math.min(GRID_LINES_MAX, last - first + 1) };
+}
+
+// The enlarged map on a screen of w x h: the map's aspect, at most LARGE_FRACTION of the
+// screen's width and height, never smaller than the normal map. Whole pixels.
+function largeSize(w, h) {
+    var sw = _num(w) && w > 0 ? w : 0;
+    var sh = _num(h) && h > 0 ? h : 0;
+    var aspect = MAP_W / MAP_H;
+    var mw = Math.min(sw * LARGE_FRACTION, sh * LARGE_FRACTION * aspect);
+    if (!(mw > MAP_W))
+        return { w: MAP_W, h: MAP_H };
+    return { w: Math.round(mw), h: Math.round(mw / aspect) };
+}
+
+// How grown the concave flares are for a surface of w x h born from a seed of seedW x seedH:
+// 0 on the seed, 1 once FLARE_GROW pixels larger in both directions.
+function flareGrowth(w, h, seedW, seedH) {
+    if (!_num(w) || !_num(h))
+        return 0;
+    var g = Math.min(w - (_num(seedW) ? seedW : 0), h - (_num(seedH) ? seedH : 0)) / FLARE_GROW;
+    return Math.max(0, Math.min(1, g));
+}
+
+// While the map changes size, anchored at its bottom-right corner (bx, by): the rectangle both
+// sizes fit in (the larger of each), so every frame lies inside it; `r` (the surface's own mask,
+// or null) is kept inside too. null when nothing.
+function resizeMask(r, bx, by, fromW, fromH, toW, toH) {
+    var w = Math.max(_num(fromW) ? fromW : 0, _num(toW) ? toW : 0);
+    var h = Math.max(_num(fromH) ? fromH : 0, _num(toH) ? toH : 0);
+    var box = _num(bx) && _num(by) && w > 0 && h > 0 ? { x: bx - w, y: by - h, w: w, h: h } : null;
+    if (box === null)
+        return _rect(r) ? { x: r.x, y: r.y, w: r.w, h: r.h } : null;
+    return _rect(r) && r.w > 0 && r.h > 0 ? _union(box, r) : box;
+}
+
+// The context menu's top-left corner: at the pointer (x, y), moved to lie whole inside the map's
+// panel [lo, w - m] x [lo, h - m] (m a margin) when it can; the panel's corner when it cannot.
+function menuAt(x, y, menuW, menuH, w, h, lo, m) {
+    var a = _num(lo) ? lo : 0;
+    var g = _num(m) ? m : 0;
+    var px = _num(x) ? x : 0;
+    var py = _num(y) ? y : 0;
+    var x0 = a + g;
+    var y0 = a + g;
+    var x1 = (_num(w) ? w : 0) - g - (_num(menuW) ? menuW : 0);
+    var y1 = (_num(h) ? h : 0) - g - (_num(menuH) ? menuH : 0);
+    return { x: Math.max(x0, Math.min(x1, px)), y: Math.max(y0, Math.min(y1, py)) };
+}
+
 // The active corner of a screen of w x h: 8 x 8 (the frame is always shown).
 function cornerRect(w, h) {
     return { x: w - CORNER, y: h - CORNER, w: CORNER, h: CORNER };
@@ -325,13 +419,18 @@ function maskRegion(r) {
 //   "closed";
 //   "peek"     shown by resting in the corner: folds LEAVE_MS after the pointer left it (never
 //              during a drag: the host holds the timer);
-//   "overview" shown by toile's overview: folds when the overview ends, unless hovered;
+//   "held"     a peek or a flash the map was used in (it moved the camera, moved a pin, opened
+//              its menu, changed size): stays until a click elsewhere or Escape ("dismiss"), MOD +
+//              X, or a sidebar or drawer;
+//   "overview" shown by toile's overview: folds when the overview ends, unless hovered (using
+//              the map does not change that);
 //   "flash"    shown FLASH_MS after a change of place, when it was closed;
 //   "pinned"   MOD + X: stays until MOD + X.
 // Events: "dwell", "leave" (the leave timer fired), "overview1", "overview0", "place" (to n > 0),
-// "flashEnd", "toggle" (hud,minimap), "block" (a sidebar or drawer opened: it takes the screen,
-// a pinned map stays), "deny" (toile gone, another screen, fullscreen, the shell not in convex
-// mode). ctx: {hovered, blocked (a sidebar or drawer is open)}.
+// "flashEnd", "toggle" (hud,minimap), "used" (a request from the map), "dismiss" (a click
+// elsewhere, Escape), "pin" / "unpin" (its menu), "block" (a sidebar or drawer opened: it takes
+// the screen, a pinned map stays), "deny" (toile gone, another screen, fullscreen, the shell not
+// in convex mode). ctx: {hovered, blocked (a sidebar or drawer is open)}.
 function nextMode(mode, ev, ctx) {
     var hovered = !!(ctx && ctx.hovered);
     var blocked = !!(ctx && ctx.blocked);
@@ -339,7 +438,16 @@ function nextMode(mode, ev, ctx) {
     case "deny":
         return "closed";
     case "toggle":
-        return mode === "pinned" ? "closed" : "pinned";
+        // A held map is already kept: MOD + X puts it away, as it does a pinned one.
+        return mode === "pinned" || mode === "held" ? "closed" : "pinned";
+    case "used":
+        return mode === "peek" || mode === "flash" ? "held" : mode;
+    case "dismiss":
+        return mode === "held" ? "closed" : mode;
+    case "pin":
+        return mode === "closed" ? mode : "pinned";
+    case "unpin":
+        return mode === "pinned" ? "held" : mode;
     case "dwell":
         if (blocked)
             return mode;
@@ -349,9 +457,9 @@ function nextMode(mode, ev, ctx) {
     case "overview1":
         if (blocked && mode === "closed")
             return mode;
-        return mode === "pinned" ? mode : "overview";
+        return mode === "pinned" || mode === "held" ? mode : "overview";
     case "overview0":
-        if (mode === "pinned" || mode === "closed")
+        if (mode === "pinned" || mode === "closed" || mode === "held")
             return mode;
         return hovered ? "peek" : "closed";
     case "place":

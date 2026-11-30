@@ -31,6 +31,9 @@ PanelWindow {
     readonly property var toile: ToileService
     readonly property bool toileHere: toile.available && Proto.appliesToScreen(root.screen ? root.screen.name : "", toile.monitor)
     readonly property bool needsFocus: root.isConvexMode && AppState.isFocusWidgetOpen && convexPanels.hasAnyDrawerOpen
+    // toile's minimap, held after use or with its menu open: the keyboard on demand (Escape, its
+    // menu) and a grab whose clearing (a click outside this window) dismisses it.
+    readonly property bool minimapFocus: root.isConvexMode && convexPanels.minimapWantsFocus && !root.needsFocus
     // The capsule's panel is open as a peek and nothing else is open: only the capsule takes clicks.
     readonly property bool isPeekAlone: convexPanels.isConvexCenterOpen && !convexPanels.hasAnyPanelOpen && AppState.centerPeek
 
@@ -40,8 +43,8 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: needsFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    focusable: needsFocus
+    WlrLayershell.keyboardFocus: needsFocus ? WlrKeyboardFocus.Exclusive : (minimapFocus ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+    focusable: needsFocus || minimapFocus
     color: "transparent"
     Component.onCompleted: {
         activeBarStyle = SettingsService.barStyle;
@@ -89,11 +92,19 @@ PanelWindow {
     HyprlandFocusGrab {
         id: surfaceFocusGrab
 
-        active: root.focusable
+        active: root.needsFocus
         windows: [root]
         onCleared: {
             slurpCheckProcess.running = true;
         }
+    }
+
+    HyprlandFocusGrab {
+        id: minimapFocusGrab
+
+        active: root.minimapFocus
+        windows: [root]
+        onCleared: convexPanels.minimapDismiss()
     }
 
     anchors {

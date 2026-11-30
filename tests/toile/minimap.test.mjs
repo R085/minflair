@@ -319,3 +319,108 @@ test("targetZoom_is_toile_target_not_the_glide_frame", () => {
     assert.equal(M.targetZoom(0.7, true, null, { zoom: 0.25 }), 0.25, "our own glide");
     assert.equal(M.targetZoom(0.7, true, { zoom: 0 }, null), 0.7, "nothing better known");
 });
+
+test("held_mode_after_using_the_map", () => {
+    const out = { hovered: false, blocked: false };
+    const over = { hovered: true, blocked: false };
+    // Used from a peek or a flash: held; the other modes keep their own rule.
+    assert.equal(M.nextMode("peek", "used", out), "held");
+    assert.equal(M.nextMode("flash", "used", out), "held");
+    assert.equal(M.nextMode("overview", "used", out), "overview", "opened by the overview: as before");
+    assert.equal(M.nextMode("pinned", "used", out), "pinned");
+    assert.equal(M.nextMode("closed", "used", out), "closed");
+    // Held: no leave, no flash end, the overview neither opens nor folds it.
+    for (const ev of ["leave", "flashEnd", "dwell", "place", "overview1", "overview0"])
+        assert.equal(M.nextMode("held", ev, out), "held", ev);
+    // A click elsewhere, Escape, MOD + X, a sidebar, a denial fold it.
+    for (const ev of ["dismiss", "toggle", "block", "deny"])
+        assert.equal(M.nextMode("held", ev, over), "closed", ev);
+    // dismiss touches a held map only.
+    for (const m of ["closed", "peek", "overview", "flash", "pinned"])
+        assert.equal(M.nextMode(m, "dismiss", out), m, m);
+    // The menu's pin and unpin.
+    for (const m of ["peek", "held", "overview", "flash"])
+        assert.equal(M.nextMode(m, "pin", out), "pinned", m);
+    assert.equal(M.nextMode("closed", "pin", out), "closed");
+    assert.equal(M.nextMode("pinned", "unpin", out), "held");
+    assert.equal(M.nextMode("peek", "unpin", out), "peek");
+});
+
+test("grid_level_steps_by_powers_of_two_and_never_pops", () => {
+    for (const s of [1e-4, 0.003, 0.0125, 0.1, 0.5, 1, 3, 17]) {
+        const g = M.gridLevel(s, 24);
+        const p = g.step * s;
+        assert.ok(p >= 24 - 1e-9 && p < 48 + 1e-9, `${s}: ${p}`);
+        near(Math.log2(g.step), Math.round(Math.log2(g.step)), 1e-9, "a power of two");
+        assert.ok(g.fade >= 0 && g.fade <= 1);
+    }
+    // Across a level change the drawn lines are continuous: just above the threshold the odd lines
+    // are gone (fade ~0), just below, the new odd lines (the old lines 2 mod 4) are whole (fade ~1).
+    const above = M.gridLevel(24.001 / 256, 24);
+    const below = M.gridLevel(23.999 / 256, 24);
+    assert.equal(above.step, 256);
+    assert.equal(below.step, 512);
+    near(above.fade, 0, 1e-3);
+    near(below.fade, 1, 1e-3);
+    // Exact power: never under the bound.
+    const exact = M.gridLevel(24 / 64, 24);
+    assert.equal(exact.step * (24 / 64), 24);
+    // Garbage: a usable level.
+    for (const bad of [0, -1, NaN, Infinity, null])
+        same(M.gridLevel(bad, 24), { step: 1, fade: 0 });
+});
+
+test("grid_range_covers_the_panel_and_is_bounded", () => {
+    // Lines every 32 map pixels from o = 5: 5, 37, 69, ... within [0, 100] -> m 0..2 (5, 37, 69, 101 out).
+    same(M.gridRange(5, 1, 32, 0, 100), { first: 0, count: 3 });
+    same(M.gridRange(-60, 0.5, 64, 8, 288), { first: 3, count: 8 });   // m 3 (36) .. m 10 (260); m 11 (292) is out
+    const r = M.gridRange(-60, 0.5, 64, 8, 288);
+    for (let i = 0; i < r.count; i++) {
+        const x = (r.first + i) * 64 * 0.5 - 60;
+        assert.ok(x >= 8 && x <= 288, String(x));
+    }
+    assert.equal(M.gridRange(0, 1e12, 1, 0, 1e9).count, 1, "one line at 0, the next beyond");
+    assert.equal(M.gridRange(0, 1, 1e-9, 0, 1e9).count, 256, "bounded");
+    for (const bad of [[NaN, 1, 1, 0, 10], [0, 0, 1, 0, 10], [0, 1, 1, 10, 0], [0, 1, -1, 0, 10]])
+        same(M.gridRange(...bad), { first: 0, count: 0 });
+});
+
+test("large_size_keeps_the_aspect_within_the_screen", () => {
+    same(M.largeSize(1920, 1080), { w: 778, h: 486 });
+    same(M.largeSize(2560, 1440), { w: 1037, h: 648 });
+    const tall = M.largeSize(1080, 1920);
+    assert.ok(tall.w <= 1080 * 0.45 + 0.5 && tall.h <= 1920 * 0.45, JSON.stringify(tall));
+    near(tall.w / tall.h, 1.6, 0.01);
+    // A small screen or none: never smaller than the normal map.
+    same(M.largeSize(800, 600), { w: 360, h: 225 });
+    same(M.largeSize(600, 400), { w: 288, h: 180 });
+    same(M.largeSize(0, 0), { w: 288, h: 180 });
+    same(M.largeSize(NaN, 1080), { w: 288, h: 180 });
+});
+
+test("flare_growth_and_resize_mask", () => {
+    assert.equal(M.flareGrowth(8, 8, 8, 8), 0, "on the seed");
+    near(M.flareGrowth(32, 200, 8, 8), 0.5, 1e-9);
+    assert.equal(M.flareGrowth(288, 180, 8, 8), 1);
+    assert.equal(M.flareGrowth(NaN, 180, 8, 8), 0);
+    // Anchored at the bottom-right corner (1912, 1072): the larger size of both.
+    same(M.resizeMask(null, 1912, 1072, 288, 180, 778, 486), { x: 1134, y: 586, w: 778, h: 486 });
+    same(M.resizeMask(null, 1912, 1072, 778, 486, 288, 180), { x: 1134, y: 586, w: 778, h: 486 });
+    // The surface's own mask stays inside.
+    same(M.resizeMask({ x: 1000, y: 900, w: 10, h: 10 }, 1912, 1072, 288, 180, 288, 180), { x: 1000, y: 892, w: 912, h: 180 });
+    same(M.resizeMask({ x: 1, y: 2, w: 3, h: 4 }, NaN, 0, 0, 0, 0, 0), { x: 1, y: 2, w: 3, h: 4 });
+    assert.equal(M.resizeMask(null, 0, 0, 0, 0, 0, 0), null);
+});
+
+test("menu_lies_inside_the_panel", () => {
+    same(M.menuAt(100, 50, 120, 60, 288, 180, 8, 4), { x: 100, y: 50 });
+    same(M.menuAt(250, 170, 120, 60, 288, 180, 8, 4), { x: 164, y: 116 });
+    same(M.menuAt(0, 0, 120, 60, 288, 180, 8, 4), { x: 12, y: 12 });
+    // Larger than the panel: its corner.
+    same(M.menuAt(100, 100, 400, 400, 288, 180, 8, 4), { x: 12, y: 12 });
+});
+
+test("shift_fit_moves_the_offset_only", () => {
+    same(M.shiftFit({ s: 0.5, ox: 10, oy: 20 }, 8, 8), { s: 0.5, ox: 18, oy: 28 });
+    same(M.shiftFit({ s: 0.5, ox: 10, oy: 20 }, NaN, 0), { s: 0.5, ox: 10, oy: 20 });
+});
