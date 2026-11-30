@@ -36,6 +36,8 @@ var LARGE_FRACTION = 0.45;     // the enlarged map: at most 45 % of the screen's
 var FLARE_W = 18;              // the concave flares, as the top capsule's (ConvexShape): along the band
 var FLARE_H = 16;              // and across it (Constants.sizeLg + 2, Constants.sizeLg)
 var FLARE_GROW = 48;           // the flares grow over the morph's first 48 px past the seed
+var OWN_REST_GUARD_MS = 150;   // a rest this soon after a camera request from the map: not its end
+var GRAB_SETTLE_MS = 300;      // the keyboard handed back this soon after the menu's grab: not a click
 
 function _num(v) {
     return typeof v === "number" && isFinite(v);
@@ -413,6 +415,47 @@ function maskRegion(r) {
     var x0 = Math.floor(r.x);
     var y0 = Math.floor(r.y);
     return { x: x0, y: y0, w: Math.ceil(r.x + r.w) - x0, h: Math.ceil(r.y + r.h) - y0 };
+}
+
+// A held map has no grab (toile routes every gesture natively under a seat grab): it learns of a
+// "click elsewhere" from what such a click causes, and folds (dismiss) on:
+//   "windowInactive"  the shell's window lost the keyboard (it takes it on demand, by a click on
+//                     the map): a click on a window. Not within GRAB_SETTLE_MS after the menu's
+//                     grab ended, when Hyprland hands the keyboard back by itself;
+//   "windowActivated" Hyprland focused a window (a click on one, even when the shell never had
+//                     the keyboard). Not while a camera motion the map started is under way
+//                     (toile may focus on its way);
+//   "viewMoved"       the camera moves and the map did not ask (a pan, a swipe, a pinch on the
+//                     canvas), the pointer off the map, no drag on it.
+// ctx: {sinceMenuMs (since the menu closed; Infinity if never), ownMotion, hovered, dragging}.
+function dismissOn(ev, ctx) {
+    var c = ctx || {};
+    switch (ev) {
+    case "windowInactive":
+        return !(_num(c.sinceMenuMs) && c.sinceMenuMs >= 0 && c.sinceMenuMs < GRAB_SETTLE_MS);
+    case "windowActivated":
+        return c.ownMotion !== true;
+    case "viewMoved":
+        return c.ownMotion !== true && c.hovered !== true && c.dragging !== true;
+    default:
+        return false;
+    }
+}
+
+// Is the camera's motion still the map's at a rest, `sinceRequestMs` after the map's last camera
+// request? A rest that close may be the previous command's, arriving after the next was sent.
+function ownMotionAfterRest(sinceRequestMs) {
+    return _num(sinceRequestMs) && sinceRequestMs >= 0 && sinceRequestMs < OWN_REST_GUARD_MS;
+}
+
+// A grid line's inset at both ends, inside a panel with rounded corners of radius r: the line lies
+// `d` from the nearest edge across it; within r of that edge it stops at the corner's arc.
+function gridInset(d, r) {
+    if (!_num(d) || !_num(r) || !(r > 0) || d >= r)
+        return 0;
+    var dd = Math.max(0, d);
+    var k = r - dd;
+    return r - Math.sqrt(Math.max(0, r * r - k * k));
 }
 
 // When the map shows. Modes:

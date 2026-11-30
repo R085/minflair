@@ -49,6 +49,9 @@ Item {
     property bool isSyncing: false
     property bool isTrueFullscreen: false
 
+    // Hyprland focused a window (activewindowv2 with an address): toile's held minimap folds.
+    signal windowActivated(string address)
+
     function reloadHyprPrefs() {
         if (!readHyprPrefsProc.running)
             readHyprPrefsProc.running = true;
@@ -463,6 +466,9 @@ Item {
                     hyprlandService.checkFullscreen();
             } else if (event.name === "activewindow" || event.name === "activewindowv2" || event.name === "workspace" || event.name === "workspacev2") {
                 hyprlandService.checkFullscreen();
+                // A window took the focus (not "none": an empty address).
+                if (event.name === "activewindowv2" && event.data !== "" && event.data !== ",")
+                    hyprlandService.windowActivated(event.data);
             } else if (event.name === "configreloaded") {
                 if (DisplayProfileService.gameModeActive)
                     reapplyGameModeTimer.restart();

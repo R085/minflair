@@ -19,11 +19,12 @@ Item {
     // Its input regions, for ConvexDesktop's mask: {x, y, w, h} in whole pixels, or null.
     readonly property var minimapMask: minimapHost.maskRegion
     readonly property var minimapCorner: minimapHost.cornerRegion
-    // The minimap wants the keyboard and a click-outside grab (held after use, or its menu open).
-    readonly property bool minimapWantsFocus: minimapHost.wantsFocus
+    // The minimap wants the keyboard on demand (it shows) and a click-outside grab (its menu).
+    readonly property bool minimapWantsKeyboard: minimapHost.wantsKeyboard
+    readonly property bool minimapWantsGrab: minimapHost.wantsGrab
 
-    // A click outside the window (the grab cleared) or Escape: the minimap's menu closes and a
-    // held map folds.
+    // A click outside the window while the minimap's menu is open (the grab cleared): the menu
+    // closes and a held map folds.
     function minimapDismiss() {
         minimapHost.dismiss();
     }

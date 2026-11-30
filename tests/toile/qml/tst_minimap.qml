@@ -731,6 +731,10 @@ Item {
         function test_menu_actions() {
             mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
             mouseClick(findChild(map, "minimapMenuRow_forget"), 10, 10);
+            compare(bench.forgets, [], "first a confirmation");
+            verify(map.menuOpen);
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Confirmer la suppression");
+            mouseClick(findChild(map, "minimapMenuRow_forget"), 10, 10);
             compare(bench.forgets, [5]);
             verify(!map.menuOpen, "closed after its action");
             mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
@@ -806,6 +810,8 @@ Item {
             map.forceActiveFocus();
             keyClick(Qt.Key_F);
             compare(bench.larges, 1, "F: enlarge / reduce");
+            keyClick(Qt.Key_F, Qt.ShiftModifier);
+            compare(bench.larges, 1, "Shift + F (a capital typed) does nothing");
             keyClick(Qt.Key_Escape);
             compare(bench.dismisses, 1, "Escape without a menu: dismiss");
             keyClick(Qt.Key_Menu);
@@ -871,6 +877,41 @@ Item {
             verify(lv2.step > lv.step, lv2.step + " > " + lv.step);
             const h0 = findChild(map, "minimapGridH0");
             compare(h0.y, Math.round(Mini.toMini({ x: 0, y: map._gridY.first * lv2.step }, map.shown).y));
+        }
+
+        function test_forget_confirmed_from_the_keyboard() {
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            const menu = findChild(map, "minimapMenu");
+            verify(menu.activeFocus);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Down);
+            compare(menu.current, 1);
+            keyClick(Qt.Key_Return);
+            compare(bench.forgets, []);
+            compare(menu.current, 1, "the light stays on the row to confirm");
+            keyClick(Qt.Key_Return);
+            compare(bench.forgets, [2]);
+            // A menu opened again asks again.
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Supprimer le lieu");
+        }
+
+        function test_grid_lines_stop_at_the_panel_corners() {
+            map.frameInset = 8;
+            map.panelRadius = 16;
+            for (let i = 0; i < map._gridXCount; i++) {
+                const line = findChild(map, "minimapGridV" + i);
+                const d = Math.min(line.x - 8, 288 - line.x);
+                fuzzyCompare(line.y, 8 + Mini.gridInset(d, 16), 1e-6);
+                fuzzyCompare(line.y + line.height, 180 - Mini.gridInset(d, 16), 1e-6);
+            }
+            for (let j = 0; j < map._gridYCount; j++) {
+                const h = findChild(map, "minimapGridH" + j);
+                const d = Math.min(h.y - 8, 180 - h.y);
+                fuzzyCompare(h.x, 8 + Mini.gridInset(d, 16), 1e-6);
+            }
+            map.frameInset = 0;
+            map.panelRadius = 0;
         }
 
         function test_disabled_closes_the_menu() {

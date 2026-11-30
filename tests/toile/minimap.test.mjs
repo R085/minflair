@@ -424,3 +424,34 @@ test("shift_fit_moves_the_offset_only", () => {
     same(M.shiftFit({ s: 0.5, ox: 10, oy: 20 }, 8, 8), { s: 0.5, ox: 18, oy: 28 });
     same(M.shiftFit({ s: 0.5, ox: 10, oy: 20 }, NaN, 0), { s: 0.5, ox: 10, oy: 20 });
 });
+
+test("held_map_dismiss_signals", () => {
+    // Keyboard lost: a click elsewhere, unless the menu's grab just ended.
+    assert.equal(M.dismissOn("windowInactive", { sinceMenuMs: Infinity }), true);
+    assert.equal(M.dismissOn("windowInactive", { sinceMenuMs: 5000 }), true);
+    assert.equal(M.dismissOn("windowInactive", { sinceMenuMs: 50 }), false);
+    assert.equal(M.dismissOn("windowInactive", {}), true);
+    // A window focused: unless the map's own glide is under way.
+    assert.equal(M.dismissOn("windowActivated", { ownMotion: false }), true);
+    assert.equal(M.dismissOn("windowActivated", { ownMotion: true }), false);
+    // The camera moved by something else, the pointer off the map.
+    assert.equal(M.dismissOn("viewMoved", { ownMotion: false, hovered: false, dragging: false }), true);
+    assert.equal(M.dismissOn("viewMoved", { ownMotion: true }), false);
+    assert.equal(M.dismissOn("viewMoved", { ownMotion: false, hovered: true }), false);
+    assert.equal(M.dismissOn("viewMoved", { ownMotion: false, dragging: true }), false);
+    assert.equal(M.dismissOn("nonsense", {}), false);
+    // A rest right after a request is not the end of the map's motion.
+    assert.equal(M.ownMotionAfterRest(10), true);
+    assert.equal(M.ownMotionAfterRest(500), false);
+    assert.equal(M.ownMotionAfterRest(NaN), false);
+});
+
+test("grid_lines_stop_at_the_rounded_corners", () => {
+    assert.equal(M.gridInset(16, 16), 0, "past the radius: whole");
+    assert.equal(M.gridInset(40, 16), 0);
+    near(M.gridInset(0, 16), 16, 1e-9, "on the edge: the whole radius");
+    near(M.gridInset(8, 16), 16 - Math.sqrt(256 - 64), 1e-9);
+    assert.equal(M.gridInset(5, 0), 0, "square corners");
+    near(M.gridInset(-3, 16), 16, 1e-9);
+    assert.equal(M.gridInset(NaN, 16), 0);
+});

@@ -7,7 +7,9 @@ import "../../../config/quickshell/Modules/Toile/minimap.js" as Mini
 
 // MinimapHost with the fake ToileService (tests/toile/qml_stubs): how long the map stays (a used
 // peek is held until dismissed, the overview keeps its rule), its menu's actions reaching toile,
-// the enlarged map and its mask, the flares joining the bands.
+// the enlarged map and its mask, the flares joining the bands. A held map never asks for a grab
+// (toile would route every canvas gesture natively under it): it folds on the signs a click
+// elsewhere leaves (the window's keyboard lost, a window focused, a camera move it did not ask).
 Item {
     id: bench
 
@@ -66,6 +68,10 @@ Item {
             tryVerify(() => host.map === null, 2000, "folded");
             compare(host.large, false);
             ToileService.calls = [];
+            host.windowActive = true;
+            host._ownMotion = false;
+            host._lastCamRequestMs = NaN;
+            host._menuClosedMs = NaN;
             mouseMove(bench, 5, 5);
         }
 
@@ -84,13 +90,77 @@ Item {
             mouseClick(host.map, 150, 100);
             compare(verbs(), ["center"]);
             compare(host.mode, "held");
-            verify(host.wantsFocus, "the keyboard and the click-outside grab");
+            verify(host.wantsKeyboard, "the keyboard on demand");
+            verify(!host.wantsGrab, "never a grab while merely held: toile's gestures go on");
             mouseMove(bench, 5, 5);
             wait(Mini.LEAVE_MS * 2);
             compare(host.mode, "held", "no leave timer after a camera move from the map");
-            host.dismiss();     // ConvexDesktop: the focus grab cleared
+            host.windowActive = false;     // a click on a window took the keyboard back
             compare(host.mode, "closed");
-            verify(!host.wantsFocus);
+            verify(!host.wantsKeyboard);
+        }
+
+        function test_held_map_folds_when_a_window_is_focused() {
+            openPeek();
+            mouseClick(host.map, 150, 100);
+            compare(host.mode, "held");
+            // During the glide the map started, a focus change is toile's own doing.
+            ToileService.viewMoved();
+            HyprlandService.windowActivated("5a1b2c");
+            compare(host.mode, "held", "ignored while the map's own motion runs");
+            wait(Mini.OWN_REST_GUARD_MS + 20);
+            ToileService.viewRest();
+            HyprlandService.windowActivated("5a1b2c");
+            compare(host.mode, "closed", "a click on a window, the shell never had the keyboard");
+        }
+
+        function test_held_map_folds_on_a_camera_move_it_did_not_ask() {
+            openPeek();
+            mouseClick(host.map, 150, 100);
+            compare(host.mode, "held");
+            ToileService.viewMoved();       // the map's glide: its own
+            compare(host.mode, "held");
+            wait(Mini.OWN_REST_GUARD_MS + 20);
+            ToileService.viewRest();
+            // A pan with the pointer on the map is no sign (a gesture over the map is not toile's).
+            mouseMove(host.map, 150, 100);
+            tryCompare(host, "hovered", true, 1000);
+            ToileService.viewMoved();
+            compare(host.mode, "held");
+            ToileService.viewRest();
+            // A pan, a swipe or a pinch on the canvas, the pointer off the map: a click elsewhere.
+            mouseMove(bench, 5, 5);
+            tryCompare(host, "hovered", false, 1000);
+            ToileService.viewMoved();
+            compare(host.mode, "closed");
+        }
+
+        function test_a_rest_right_after_a_request_keeps_the_motion_the_maps() {
+            openPeek();
+            mouseClick(host.map, 150, 100);
+            mouseMove(bench, 5, 5);
+            tryCompare(host, "hovered", false, 1000);
+            // The previous command's rest, arriving just after the next command was sent.
+            ToileService.viewRest();
+            ToileService.viewMoved();
+            compare(host.mode, "held");
+        }
+
+        function test_keyboard_handed_back_after_the_menu_is_no_click() {
+            openPeek();
+            mouseClick(host.map, 150, 100, Qt.RightButton);
+            verify(host.menuOpen);
+            verify(host.wantsGrab, "the open menu: a short-lived grab");
+            compare(host.mode, "held");
+            mouseClick(findChild(host.map, "minimapMenuRow_large"), 10, 10);
+            verify(!host.menuOpen);
+            verify(!host.wantsGrab, "released with the menu");
+            host.windowActive = false;      // Hyprland hands the keyboard back as the grab ends
+            compare(host.mode, "held");
+            host.windowActive = true;
+            wait(Mini.GRAB_SETTLE_MS + 50);
+            host.windowActive = false;
+            compare(host.mode, "closed");
         }
 
         function test_escape_dismisses_a_held_map() {
@@ -116,7 +186,7 @@ Item {
             tryVerify(() => host.map !== null, 2000);
             mouseClick(host.map, 150, 100);
             compare(host.mode, "overview", "opened by the overview: unchanged by a use");
-            verify(!host.wantsFocus);
+            verify(!host.wantsGrab);
             mouseMove(bench, 5, 5);
             ToileService.overview = false;
             compare(host.mode, "closed");
@@ -128,10 +198,15 @@ Item {
             mouseClick(pin, 7, 7, Qt.RightButton);
             verify(host.menuOpen);
             compare(host.mode, "held", "opening the menu is a use");
-            verify(host.wantsFocus);
+            verify(host.wantsGrab);
             const row = findChild(host.map, "minimapMenuRow_forget");
             verify(row && row.visible);
             mouseClick(row, 10, 10);
+            compare(ToileService.calls.filter((x) => x.verb === "forget").length, 0, "asks to confirm first");
+            const confirm = findChild(host.map, "minimapMenuRow_forget");
+            compare(confirm.children[0].text, "Confirmer la suppression");
+            verify(host.menuOpen);
+            mouseClick(confirm, 10, 10);
             const c = ToileService.calls.filter((x) => x.verb === "forget");
             compare(c.length, 1);
             compare(c[0].n, 2);
@@ -153,11 +228,22 @@ Item {
             tryVerify(() => host.map !== null, 2000);
             mouseClick(host.map, 150, 100, Qt.RightButton);
             verify(host.menuOpen);
-            verify(host.wantsFocus);
+            verify(host.wantsGrab);
             host.dismiss();
             verify(!host.menuOpen);
             compare(host.mode, "pinned");
-            verify(!host.wantsFocus);
+            verify(!host.wantsGrab);
+        }
+
+        function test_a_sidebar_closes_a_pinned_maps_menu() {
+            host.step("toggle");
+            tryVerify(() => host.map !== null, 2000);
+            mouseClick(host.map, 150, 100, Qt.RightButton);
+            verify(host.wantsGrab);
+            host.blocked = true;
+            compare(host.mode, "pinned", "a pinned map stays");
+            verify(!host.menuOpen, "its menu does not");
+            verify(!host.wantsGrab);
         }
 
         function test_menu_pins_and_unpins() {

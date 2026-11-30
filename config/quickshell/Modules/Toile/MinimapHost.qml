@@ -27,13 +27,26 @@ import "minimap.js" as Mini
 // - pinned: `hud,minimap` (MOD + X in toile) toggles pinned / closed; the map's menu pins and
 //   unpins it too;
 // - held: a peek or a flash the map was used in (a camera move, a pin moved or forgotten, its
-//   menu, its size): it stays until a click elsewhere or Escape (`dismiss()`), MOD + X, or a
-//   sidebar or drawer. Opened by the overview, the map keeps the overview's rule.
-// A sidebar or drawer that opens folds it, unless pinned.
+//   menu, its size): it stays until a click elsewhere, Escape, MOD + X, or a sidebar or drawer.
+//   Opened by the overview, the map keeps the overview's rule.
+// A sidebar or drawer that opens folds it (and closes its menu), unless pinned.
 //
-// Keyboard: only while `wantsFocus` (held, or its menu open). ConvexDesktop then takes a focus
-// grab on its window (a click outside it calls dismiss()) and the keyboard on demand; the map
-// reads Escape (the menu, then the map), F (enlarge / reduce) and the Menu key. Never otherwise.
+// A held map takes NO grab: under a Hyprland seat grab toile routes every gesture natively (no
+// pan, swipe, pinch or MOD drag on the canvas), keeps the keyboard in the shell and eats the
+// releasing click. It learns of a click elsewhere from what the click causes (Mini.dismissOn):
+// - the shell's window loses the keyboard. While the map shows, ConvexDesktop gives the window
+//   the keyboard on demand (`wantsKeyboard`), so a click on the map takes it and a click on a
+//   window takes it back (`windowActive`, the window's Window.active);
+// - Hyprland focuses a window (HyprlandService.windowActivated), when the shell never had the
+//   keyboard (a map used by its wheel or a pinch only);
+// - toile's camera moves and the map did not ask (a pan, a swipe, a pinch on the canvas), the
+//   pointer off the map.
+// A click on the empty canvas focuses nothing and moves no camera: the map stays (Escape, MOD +
+// X, or a gesture then). Only the open menu, a short-lived popup, takes a grab (`wantsGrab`, one
+// per window in ConvexDesktop): a click outside it calls dismiss().
+//
+// Keyboard (when the window has it): the map reads Escape (the menu, then the map), F (enlarge /
+// reduce) and the Menu key.
 //
 // Size: `large` enlarges the map to Mini.largeSize of the screen, anchored at the corner, and back
 // (the map, the menu and the F key ask). The map's size is animated (OutQuint over
@@ -77,8 +90,11 @@ Item {
     readonly property bool hovered: zone.hovered || (root.map !== null && root.map.hovered === true)
     readonly property bool dragging: root.map !== null && root.map.dragging === true
     readonly property bool menuOpen: root.map !== null && root.map.menuOpen === true
-    // The keyboard and a click-outside grab are wanted (ConvexDesktop): held, or the menu open.
-    readonly property bool wantsFocus: root.allowed && root.mode !== "closed" && (root.mode === "held" || root.menuOpen)
+    // ConvexDesktop: the keyboard on demand while the map shows; a grab while its menu is open.
+    readonly property bool wantsKeyboard: root.allowed && root.mode !== "closed"
+    readonly property bool wantsGrab: root.allowed && root.mode !== "closed" && root.menuOpen
+    // The shell's window has the keyboard (a test sets it).
+    property bool windowActive: Window.active
     property bool large: false
     readonly property bool resizing: sizeAnimW.running || sizeAnimH.running
 
@@ -87,6 +103,9 @@ Item {
     property bool _moving: false
     property bool _watching: false
     property bool _settled: false           // a change of place after the first state flashes
+    property bool _ownMotion: false         // the camera moves because the map asked
+    property real _lastCamRequestMs: NaN
+    property real _menuClosedMs: NaN
     readonly property bool _leaveWanted: root.mode === "peek" && !root.hovered && !root.dragging
     readonly property var _largeSize: Mini.largeSize(root.width, root.height)
     // The map's size: its target (_mapW0/_mapH0) and the animated one the map takes.
@@ -127,6 +146,21 @@ Item {
         root.step("used");
     }
 
+    // A camera request from the map: the motion it starts is the map's own, until its rest.
+    function _camRequest() {
+        root._ownMotion = true;
+        root._lastCamRequestMs = Date.now();
+        root._used();
+    }
+
+    // A sign of a click elsewhere (Mini.dismissOn): a held map folds, a menu closes.
+    function _signal(ev) {
+        if (root.mode === "closed")
+            return;
+        if (Mini.dismissOn(ev, { sinceMenuMs: Date.now() - root._menuClosedMs, ownMotion: root._ownMotion, hovered: root.hovered, dragging: root.dragging }))
+            root.dismiss();
+    }
+
     // Folded: the next opening is at the normal size.
     function _foldedCheck() {
         if (!surface.busy && surface.settledKey === "" && root.large)
@@ -152,19 +186,31 @@ Item {
             root.map.closeMenu();
         root._syncWatch();
     }
-    onWantsFocusChanged: {
-        // The menu takes the keyboard itself; a held map gives it to the map (Escape, F).
-        if (root.wantsFocus && root.map !== null && !root.menuOpen)
-            root.map.forceActiveFocus();
-    }
+
     onAllowedChanged: {
         if (!root.allowed)
             root.step("deny");
         root._syncWatch();
     }
     onBlockedChanged: {
-        if (root.blocked)
-            root.step("block");
+        if (!root.blocked)
+            return;
+        if (root.map !== null)
+            root.map.closeMenu();   // a pinned map stays, its menu (and its grab) not
+        root.step("block");
+    }
+    onWindowActiveChanged: {
+        if (!root.windowActive)
+            root._signal("windowInactive");
+    }
+    onMenuOpenChanged: {
+        if (!root.menuOpen)
+            root._menuClosedMs = Date.now();
+    }
+    onMapChanged: {
+        // The map reads the keys whenever the window has them (Escape, F, the Menu key).
+        if (root.map !== null && !root.blocked)
+            root.map.forceActiveFocus();
     }
     on_LeaveWantedChanged: {
         if (root._leaveWanted)
@@ -188,12 +234,17 @@ Item {
 
         // Motion comes from `view` events only: a hello replay changes the view without a rest.
         function onViewMoved() {
-            if (root._watching)
-                root._moving = true;
+            if (!root._watching)
+                return;
+            root._moving = true;
+            if (root.mode === "held")
+                root._signal("viewMoved");
         }
 
         function onViewRest() {
             root._moving = false;
+            if (!Mini.ownMotionAfterRest(Date.now() - root._lastCamRequestMs))
+                root._ownMotion = false;
         }
 
         function onSceneChanged() {
@@ -232,6 +283,15 @@ Item {
         }
 
         target: ToileService
+    }
+
+    Connections {
+        function onWindowActivated(address) {
+            if (root.mode === "held")
+                root._signal("windowActivated");
+        }
+
+        target: HyprlandService
     }
 
     MorphSurface {
@@ -340,7 +400,9 @@ Item {
             pinned: root.mode === "pinned"
             frameInset: root.bezelSize
             panelRadius: Math.max(0, Constants.size2Xl - root.bezelSize)
-            panelColor: Qt.tint(Theme.bg, Theme.bgSecondary)
+            // A lift over the frame's colour drawn under it (not a colour of its own): the panel is
+            // exactly as opaque as the frame, whatever Theme.bgOpacity.
+            panelColor: Theme.bgSecondary
             gridColor: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
             menuColor: Theme.bg
             scene: ToileService.scene
@@ -357,16 +419,16 @@ Item {
             fontFamily: Constants.fontFamily
             // Every request from the map is a use: a peek or a flash is then held.
             onCenterRequested: (cx, cy, glide) => {
+                root._camRequest();
                 ToileService.center(cx, cy, glide);
-                root._used();
             }
             onZoomRequested: (f, cx, cy) => {
+                root._camRequest();
                 ToileService.zoom(f, cx, cy);
-                root._used();
             }
             onGotoRequested: (n) => {
+                root._camRequest();
                 ToileService.gotoPlace(n);
-                root._used();
             }
             // The callback runs in every case, a refusal before sending included.
             onPlaceMoveRequested: (n, cx, cy) => {

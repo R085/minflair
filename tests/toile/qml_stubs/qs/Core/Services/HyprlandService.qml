@@ -6,4 +6,6 @@ QtObject {
     property bool enableAnimations: true
     property bool hyprShadow: false
     property int hyprShadowRange: 0
+
+    signal windowActivated(string address)
 }

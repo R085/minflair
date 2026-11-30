@@ -132,6 +132,7 @@ Item {
     property var _dragStart: null           // the camera centre (canvas) at the press
     property var _heldCentre: null          // a dragged camera's centre (canvas), until toile shows it
     property var _menu: null                // the open menu: {kind: "place" | "map", n, x, y (map pixels)}
+    property bool _menuConfirm: false       // "Supprimer le lieu" asked once: the next asks toile
     property var _longAt: null              // a press that may become a long press: {kind, n, x, y}
     property int _pinSpent: 0               // a pin whose press opened or closed the menu: no goto, no drag
     // The grid: its level from the fit drawn now, its lines over the panel.
@@ -145,7 +146,7 @@ Item {
         if (m === null)
             return [];
         if (m.kind === "place")
-            return [{ key: "goto", text: "Aller ici" }, { key: "forget", text: "Supprimer le lieu" }];
+            return [{ key: "goto", text: "Aller ici" }, { key: "forget", text: root._menuConfirm ? "Confirmer la suppression" : "Supprimer le lieu" }];
         return [{ key: "large", text: root.large ? "Réduire la carte" : "Agrandir la carte" }, { key: "pin", text: root.pinned ? "Détacher la carte" : "Épingler la carte" }];
     }
     // The window a click would glide to, lit while the pointer is over the map (not over a pin:
@@ -187,6 +188,7 @@ Item {
         root._longAt = null;
         longPress.stop();
         root._pinDrag = 0;
+        root._menuConfirm = false;
         root._menu = { kind: kind, n: n, x: x, y: y };
         menu.current = -1;
         menu.forceActiveFocus();
@@ -197,6 +199,7 @@ Item {
         if (root._menu === null)
             return;
         const hadFocus = menu.activeFocus;
+        root._menuConfirm = false;
         root._menu = null;
         if (hadFocus)
             root.forceActiveFocus();
@@ -204,6 +207,14 @@ Item {
 
     function _menuRun(key) {
         const m = root._menu;
+        // Forgetting a place is not undone: the first choice only asks to confirm (the menu stays,
+        // the row says so, the keyboard's light stays on it).
+        if (key === "forget" && m !== null && !root._menuConfirm) {
+            const lit = menu.current;
+            root._menuConfirm = true;
+            menu.current = lit;
+            return;
+        }
         root.closeMenu();
         if (m === null)
             return;
@@ -470,7 +481,7 @@ Item {
             else
                 root.dismissRequested();
             event.accepted = true;
-        } else if (event.key === Qt.Key_F && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+        } else if (event.key === Qt.Key_F && !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             root.largeToggleRequested();
             event.accepted = true;
         } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
@@ -596,8 +607,11 @@ Item {
             root._dragCamera(mouse.x, mouse.y, false);
         }
         onReleased: (mouse) => {
-            if (mouse.button !== Qt.LeftButton)
+            if (mouse.button !== Qt.LeftButton) {
+                if (!(area.pressedButtons & Qt.LeftButton))
+                    area.spent = false;     // a right click alone: nothing left of it
                 return;
+            }
             root._disarmLongPress();
             if (area.spent) {
                 area.spent = false;
@@ -721,10 +735,12 @@ Item {
                     readonly property int m: root._gridX.first + vline.index
 
                     objectName: "minimapGridV" + vline.index
+                    readonly property real inset: Mini.gridInset(Math.min(vline.x - root.frameInset, root.width - vline.x), root.panelRadius)
+
                     x: Math.round(vline.m * root._gridLevel.step * root._s + root._ox)
-                    y: root.frameInset
+                    y: root.frameInset + vline.inset
                     width: 1
-                    height: root.height - root.frameInset
+                    height: Math.max(0, root.height - root.frameInset - 2 * vline.inset)
                     color: root.gridColor
                     opacity: vline.m % 2 === 0 ? 1 : root._gridLevel.fade
                 }
@@ -740,9 +756,11 @@ Item {
                     readonly property int m: root._gridY.first + hline.index
 
                     objectName: "minimapGridH" + hline.index
-                    x: root.frameInset
+                    readonly property real inset: Mini.gridInset(Math.min(hline.y - root.frameInset, root.height - hline.y), root.panelRadius)
+
+                    x: root.frameInset + hline.inset
                     y: Math.round(hline.m * root._gridLevel.step * root._s + root._oy)
-                    width: root.width - root.frameInset
+                    width: Math.max(0, root.width - root.frameInset - 2 * hline.inset)
                     height: 1
                     color: root.gridColor
                     opacity: hline.m % 2 === 0 ? 1 : root._gridLevel.fade
