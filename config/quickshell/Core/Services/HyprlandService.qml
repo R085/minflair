@@ -24,7 +24,9 @@ Item {
     property string wpResizeMode: "crop"
     property string wpCropGravity: "center"
     property bool hyprBlur: false
-    property int hyprRounding: Constants.size3Xl
+    // A literal, not Constants.size3Xl: Constants.frameRadius reads this, and a
+    // binding back to Constants makes the two singletons a cycle (Constants undefined).
+    property int hyprRounding: 32
     property int hyprActiveOpacity: 100
     property int hyprInactiveOpacity: 100
     property int hyprBlurSize: 6
