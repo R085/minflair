@@ -120,7 +120,7 @@ AppWindow {
     function categoryIcon(sectionName) {
         let s = (sectionName || "").toLowerCase();
         if (s === "toile")
-            return "layout";
+            return "layout-filled";
 
         if (s.indexOf("workspace") !== -1)
             return "apps";

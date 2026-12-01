@@ -15,8 +15,9 @@
 var SECTION = "Toile";
 
 var MODS = {
+    // Not a bare "MOD": toile sends its real modifier, and MOD may be another key than SUPER.
     "super": "super", "mod4": "super", "win": "super", "logo": "super", "meta": "super", "mainmod": "super",
-    "$mainmod": "super", "mod": "super",
+    "$mainmod": "super",
     "ctrl": "ctrl", "control": "ctrl", "ctl": "ctrl",
     "alt": "alt", "mod1": "alt",
     "shift": "shift", "maj": "shift"
@@ -31,7 +32,7 @@ var KEYS = {
     "space": "space", "espace": "space",
     "tab": "tab", "tabulation": "tab",
     "esc": "escape", "escape": "escape", "échap": "escape", "echap": "escape",
-    "lclick": "mouse:272", "mouse:272": "mouse:272", "clic gauche": "mouse:272", "clic": "mouse:272",
+    "lclick": "mouse:272", "mouse:272": "mouse:272", "clic gauche": "mouse:272",
     "rclick": "mouse:273", "mouse:273": "mouse:273", "clic droit": "mouse:273",
     "mouse:274": "mouse:274", "clic milieu": "mouse:274", "clic du milieu": "mouse:274", "middle click": "mouse:274",
     "scroll ↓": "wheel", "scroll ↑": "wheel", "mouse_down": "wheel", "mouse_up": "wheel", "molette": "wheel",
@@ -113,24 +114,33 @@ function combos(tokens) {
     return out;
 }
 
-// toile's text, split into its alternatives: [{mods: [tokens], keys: [tokens]}]. "A + B / C" is one
-// combination with two keys (B or C); "A + B / A + C" two combinations.
+// toile's text (lua/toile/binds.lua M.DOC, MOD made real), split into its alternatives:
+// [{mods: [tokens], keys: [tokens], sep}]. Alternatives are separated by ", " (or " ou "), each a
+// whole combination ("SUPER + CTRL + ↓, Échap": two); within one, "/" gives other keys with the
+// same modifiers ("SUPER + CTRL + ← / →") or another whole combination ("SUPER + = / SUPER + )").
+// `sep` is the separator before the alternative ("," or "/"; "" for the first).
 function splitKeys(text) {
     if (typeof text !== "string" || text.trim().length === 0)
         return [];
-    var parts = text.split(/\s*\/\s*|\s+ou\s+/);
+    var groups = text.split(/\s*,\s*|\s+ou\s+/);
     var out = [];
-    for (var i = 0; i < parts.length; i++) {
-        var p = parts[i].trim();
-        if (p.length === 0)
-            continue;
-        var tokens = p.split(/\s*\+\s*/).map(function(t) { return t.trim(); }).filter(function(t) { return t.length > 0; });
-        if (tokens.length === 0)
-            continue;
-        if (tokens.length === 1 && out.length > 0) {
-            out[out.length - 1].keys.push(tokens[0]);
-        } else {
-            out.push({ mods: tokens.slice(0, tokens.length - 1), keys: [tokens[tokens.length - 1]] });
+    for (var g = 0; g < groups.length; g++) {
+        var parts = groups[g].split(/\s*\/\s*/);
+        var cur = null;
+        for (var i = 0; i < parts.length; i++) {
+            var tokens = parts[i].split(/\s*\+\s*/).map(function(t) { return t.trim(); }).filter(function(t) { return t.length > 0; });
+            if (tokens.length === 0)
+                continue;
+            if (tokens.length === 1 && cur !== null) {
+                cur.keys.push(tokens[0]);
+            } else {
+                cur = {
+                    mods: tokens.slice(0, tokens.length - 1),
+                    keys: [tokens[tokens.length - 1]],
+                    sep: out.length === 0 ? "" : (cur === null ? "," : "/")
+                };
+                out.push(cur);
+            }
         }
     }
     return out;
@@ -168,15 +178,18 @@ function minflairCombos(bind) {
     return out;
 }
 
-// Every combination toile binds, as a set ({combo: true}).
+// Every combination toile binds, as a set ({combo: true}). Not the bare keys: toile names them for a
+// context of its own (Échap, a click: in the overview), never in place of a bind of the config.
 function toileSet(binds) {
     var set = {};
     if (!Array.isArray(binds))
         return set;
     for (var i = 0; i < binds.length; i++) {
         var c = toileCombos(binds[i] ? binds[i].keys : "");
-        for (var k = 0; k < c.length; k++)
-            set[c[k]] = true;
+        for (var k = 0; k < c.length; k++) {
+            if (c[k].indexOf("+") !== -1)
+                set[c[k]] = true;
+        }
     }
     return set;
 }
@@ -232,7 +245,7 @@ function elements(text) {
     var out = [];
     for (var i = 0; i < alts.length; i++) {
         if (i > 0)
-            out.push({ text: "/", isKey: false });
+            out.push({ text: alts[i].sep, isKey: false });
         for (var m = 0; m < alts[i].mods.length; m++) {
             out.push({ text: alts[i].mods[m], isKey: true });
             out.push({ text: "+", isKey: false });
