@@ -86,18 +86,10 @@ Item {
         id: core
 
         onWantsClients: (seq) => {
-            clientsProc.seq = seq;
-            clientsProc.running = false;
-            clientsProc.running = true;
+            return clientsProc.ask(seq);
         }
         onFocusFallback: (address) => {
-            let a = Proto.windowAddress(address);
-            if (a === null)
-                return ;
-
-            focusProc.command = ["hyprctl", "eval", "hl.dispatch(hl.dsp.focus({ window = \"address:" + a + "\" }))"];
-            focusProc.running = false;
-            focusProc.running = true;
+            return focusProc.focus(address);
         }
     }
 
@@ -105,11 +97,30 @@ Item {
     Process {
         id: clientsProc
 
+        // The opening this run answers, and one asked while it ran (-1: none). A running Process
+        // is not restarted by running = false / true: a newer ask waits for this run's end, and
+        // this run's reply, an older opening's, is dropped then.
         property int seq: 0
+        property int queued: -1
+
+        function ask(seq) {
+            if (clientsProc.running) {
+                clientsProc.queued = seq;
+                return ;
+            }
+            clientsProc.seq = seq;
+            clientsProc.running = true;
+        }
 
         command: ["hyprctl", "clients", "-j"]
         onExited: (code) => {
-            return core.clientsListed(clientsProc.seq, code === 0 ? clientsOut.text : "");
+            if (clientsProc.queued >= 0) {
+                clientsProc.seq = clientsProc.queued;
+                clientsProc.queued = -1;
+                clientsProc.running = true;
+                return ;
+            }
+            core.clientsListed(clientsProc.seq, code === 0 ? clientsOut.text : "");
         }
 
         stdout: StdioCollector {
@@ -118,8 +129,33 @@ Item {
 
     }
 
+    // Hyprland's focus for a window toile does not show. One at a time: a newer one waits for the
+    // running one's end (the last asked wins).
     Process {
         id: focusProc
+
+        property string queued: ""
+
+        function focus(address) {
+            let a = Proto.windowAddress(address);
+            if (a === null)
+                return ;
+
+            if (focusProc.running) {
+                focusProc.queued = a;
+                return ;
+            }
+            focusProc.command = ["hyprctl", "eval", "hl.dispatch(hl.dsp.focus({ window = \"address:" + a + "\" }))"];
+            focusProc.running = true;
+        }
+
+        onExited: {
+            let next = focusProc.queued;
+            focusProc.queued = "";
+            if (next !== "")
+                focusProc.focus(next);
+
+        }
     }
 
     Process {
@@ -191,6 +227,7 @@ Item {
                 windows: core.windows
                 index: core.index
                 shown: core.shown
+                loading: core.loading
                 iconFor: root._iconFor
                 onShiftHeldChanged: root._shiftHeld = panel.shiftHeld
                 Component.onDestruction: root._shiftHeld = false
@@ -236,7 +273,7 @@ Item {
                     client.done = true;
                     server.message(line);
                     Qt.callLater(() => {
-                        if (client.connected)
+                        if (client && client.connected)
                             client.connected = false;
 
                     });

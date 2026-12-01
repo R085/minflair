@@ -47,6 +47,7 @@ Item {
             windows: core.windows
             index: core.index
             shown: core.shown
+            loading: core.loading
             onMove: (dir) => {
                 return core.move(dir);
             }
@@ -165,12 +166,52 @@ Item {
             ToileService.holdWindows = true;
             core.next();
             verify(core.active);
-            verify(!core.shown, "nothing drawn before the list");
-            core.release();
+            verify(core.shown && core.loading, "a placeholder card at once");
+            tryVerify(() => face.item !== null);
+            const ph = findChild(face.item, "switcherPlaceholder");
+            verify(ph && ph.visible, "the placeholder row");
+            compare(ph.text, "Recherche des fenêtres…");
+            core.release();                 // ALT's release, or toile's `commit` line
+            compare(core.active, true, "waits for the list");
             compare(shows(), []);
             ToileService.replyWindows();
             compare(shows(), ["0xb2"], "shown once the list came");
             compare(core.active, false);
+        }
+
+        function test_a_slow_toile_falls_back_to_hyprlands_clients() {
+            ToileService.holdWindows = true;
+            core.next();
+            compare(scene.clientAsks, 0);
+            tryCompare(scene, "clientAsks", 1, 2000);     // after core.toileWaitMs
+            core.clientsListed(scene.lastSeq, JSON.stringify([
+                { address: "0x20", class: "b", title: "current", focusHistoryID: 0 },
+                { address: "0x10", class: "a", title: "older", focusHistoryID: 1 }
+            ]));
+            verify(!core.loading);
+            compare(core.windows[1].address, "0x10");
+            ToileService.replyWindows();                   // toile, late: the first list stays
+            compare(core.windows.length, 2);
+            core.cancel();
+        }
+
+        function test_no_fallback_after_escape() {
+            ToileService.holdWindows = true;
+            core.next();
+            core.cancel();
+            wait(core.toileWaitMs + 100);
+            compare(scene.clientAsks, 0);
+            ToileService.replyWindows();
+            compare(core.active, false);
+        }
+
+        function test_empty_list_says_so() {
+            ToileService.windowsList = [];
+            openWithKeyboard();
+            const ph = findChild(face.item, "switcherPlaceholder");
+            verify(ph.visible);
+            compare(ph.text, "Aucune fenêtre");
+            keyClick(Qt.Key_Escape);
         }
 
         function test_quick_tap_whose_release_came_first() {

@@ -11,12 +11,17 @@ Item {
     id: core
 
     property var _state: Sw.initial()
-    // Drawn: open, with its list (an opening shows nothing until the list came, a few ms).
-    readonly property bool shown: _state.phase === "open" && _state.list !== null
-    // Open at all (the keyboard is the switcher's from here: ALT's release must reach it).
+    // toile's `windows` gets this long before Hyprland's clients are asked as well (the first list
+    // to come is the one shown): a busy toile never leaves an empty switcher for ToileIpc's 2 s.
+    readonly property int toileWaitMs: 400
+    // Open (the keyboard is the switcher's from here: ALT's release must reach it), and drawn at
+    // once: a placeholder card until the list comes.
     readonly property bool active: _state.phase === "open"
+    readonly property bool shown: active
+    readonly property bool loading: active && _state.list === null
     readonly property var windows: _state.list !== null ? _state.list : []
     readonly property int index: _state.index
+    property int _clientsAsked: -1
 
     // Asks Switcher.qml for `hyprctl clients -j`, answered by clientsListed(seq, text).
     signal wantsClients(int seq)
@@ -69,15 +74,29 @@ Item {
 
     function _fetch(seq) {
         if (!ToileService.available) {
-            core.wantsClients(seq);
+            core._askClients(seq);
             return ;
         }
+        toileWait.seq = seq;
+        toileWait.restart();
         ToileService.windows(function(list) {
+            if (seq === toileWait.seq)
+                toileWait.stop();
+
             if (list === null)
-                core.wantsClients(seq);
+                core._askClients(seq);
             else
                 core._apply(Sw.listed(core._state, seq, list));
         });
+    }
+
+    // Hyprland's clients for this opening, once, while it still waits for a list.
+    function _askClients(seq) {
+        if (core._state.phase === "closed" || seq !== core._state.seq || core._state.list !== null || core._clientsAsked === seq)
+            return ;
+
+        core._clientsAsked = seq;
+        core.wantsClients(seq);
     }
 
     function _show(address) {
@@ -90,5 +109,16 @@ Item {
                 core.focusFallback(address);
 
         });
+    }
+
+    // One-shot, only while an opening waits for toile's list.
+    Timer {
+        id: toileWait
+
+        property int seq: -1
+
+        interval: core.toileWaitMs
+        repeat: false
+        onTriggered: core._askClients(toileWait.seq)
     }
 }

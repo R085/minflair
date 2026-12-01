@@ -97,14 +97,12 @@ test("escape_and_stale_replies", () => {
     assert.equal(S.commit(S.initial()).show, null);
 });
 
-test("click_and_select", () => {
+test("click", () => {
     let r = S.open(S.initial(), 1, 0);
     r = S.listed(r.state, r.state.seq, W(4));
     assert.equal(S.choose(r.state, 3).show, "0xd");
     assert.equal(S.choose(r.state, 3).state.phase, "closed");
     assert.equal(S.choose(r.state, 9).show, null, "out of range");
-    assert.equal(S.select(r.state, 2).state.index, 2);
-    assert.equal(S.select(r.state, -1).state.index, 1);
 });
 
 test("hyprland_clients_by_focus_history", () => {

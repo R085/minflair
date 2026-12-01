@@ -94,15 +94,6 @@ function move(s, dir) {
     return _result(m, false, null);
 }
 
-// Select entry i (a pointer over it does not: only a click, through choose()).
-function select(s, i) {
-    if (s.phase !== "open" || s.list === null || !(i >= 0 && i < s.list.length))
-        return _result(s, false, null);
-    var m = _copy(s);
-    m.index = Math.floor(i);
-    return _result(m, false, null);
-}
-
 function release(s, nowMs) {
     if (s.phase === "closed") {
         var c = _copy(s);

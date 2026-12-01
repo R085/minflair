@@ -18,6 +18,8 @@ Item {
     property var windows: []
     property int index: 0
     property bool shown: false
+    // Drawn before its list came: a placeholder row.
+    property bool loading: false
     // The icon of a window's class: a URL, or "" (a letter then). Switcher.qml looks it up.
     property var iconFor: function(cls) {
         return "";
@@ -102,6 +104,17 @@ Item {
         // Clicks on the card's margins do not cancel.
         MouseArea {
             anchors.fill: parent
+        }
+
+        // Before the list, or without any window.
+        Text {
+            objectName: "switcherPlaceholder"
+            anchors.centerIn: parent
+            visible: panel.windows.length === 0
+            text: panel.loading ? "Recherche des fenêtres…" : "Aucune fenêtre"
+            color: Theme.muted
+            font.family: Constants.fontFamily
+            font.pixelSize: Constants.sizeMd
         }
 
         ListView {
