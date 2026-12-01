@@ -12,6 +12,7 @@ QtObject {
     property int sizeSm: 12
     property int sizeMd: 14
     property int sizeLg: 16
+    property int sizeXl: 20
     property int size2Xl: 24
     property int size3Xl: 32
     property int size4Xl: 40

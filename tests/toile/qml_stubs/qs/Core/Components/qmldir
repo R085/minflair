@@ -10,3 +10,4 @@ ThemedSelect 1.0 ThemedSelect.qml
 SvgIconButton 1.0 SvgIconButton.qml
 SvgIcon 1.0 SvgIcon.qml
 ThemedTooltip 1.0 ThemedTooltip.qml
+ThemedTextField 1.0 ThemedTextField.qml
