@@ -61,9 +61,8 @@ ColumnLayout {
             });
         }
 
-        Binding {
-            target: toggle
-            property: "checked"
+        // toile's value, again after each click (a click alone would end a plain binding).
+        Binding on checked {
             value: row.setting ? row.setting.value === true : false
             when: row.type === "bool"
         }

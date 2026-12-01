@@ -47,21 +47,19 @@ AppContainer {
         AppGroup {
             id: group
 
-            required property var modelData
+            // {group, keys, types}
+            readonly property var entry: modelData
 
-            title: group.modelData.group
+            title: group.entry.group
             icon: "layout"
 
             Repeater {
-                model: group.modelData.keys
+                model: group.entry.keys
 
                 ToileSettingRow {
-                    required property int index
-                    required property string modelData
-
                     controller: toileController
                     key: modelData
-                    type: group.modelData.types[index]
+                    type: group.entry.types[index]
                 }
 
             }
