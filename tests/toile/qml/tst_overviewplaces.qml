@@ -83,16 +83,17 @@ Item {
         }
 
         function test_morphs_in_one_after_the_other() {
-            Constants.durationFactor = 1;
+            Constants.durationFactor = 10;      // a slow morph, to look at it midway
             view.shown = true;
             const p1 = findChild(view, "overviewPlace1");
             const p7 = findChild(view, "overviewPlace7");
             tryVerify(() => view.appear > 0.05 && view.appear < 0.6, 2000);
             verify(p1.t >= p7.t, "the first place ahead of the last: " + p1.t + " " + p7.t);
             verify(p1.scale < 1, "grows from its centre");
-            tryCompare(view, "appear", 1, 3000);
+            tryCompare(view, "appear", 1, 10000);
             compare(p7.t, 1);
             compare(p7.scale, 1);
+            Constants.durationFactor = 1;
             view.shown = false;
             tryCompare(view, "appear", 0, 3000);
         }

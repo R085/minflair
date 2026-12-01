@@ -204,11 +204,11 @@ Item {
         }
 
         function test_appears_with_a_morph() {
-            Constants.durationFactor = 1;
+            Constants.durationFactor = 10;      // slow, to see it midway
             core.next();
             tryVerify(() => face.item !== null);
             verify(face.item.appear < 1, "grows in");
-            tryCompare(face.item, "appear", 1, 2000);
+            tryCompare(face.item, "appear", 1, 5000);
             core.cancel();
         }
     }
