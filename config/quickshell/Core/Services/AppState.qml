@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import qs.Core
 import qs.Core.Services
+import "../Utils/widget_slots.js" as Slots
 pragma Singleton
 
 Item {
@@ -32,7 +33,7 @@ Item {
     property bool hasActiveNotification: false
     property real activeNotificationWidth: 0
     property real activeNotificationHeight: 0
-    readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "screenshot", "powerMenu"]
+    readonly property var focusWidgets: Slots.FOCUS_WIDGETS
     // The capsule's panels (convex style: the "center" slot), in the capsule's order of precedence.
     readonly property var centerWidgets: ["music", "calendar", "systemUsage"]
     // The capsule's panel open now, "" when none.
@@ -220,27 +221,9 @@ Item {
         return activeWidgetsList.indexOf(id) !== -1;
     }
 
+    // The slot rule is widget_slots.js's (tested by node).
     function getSlot(widgetId, barStyle) {
-        if (isFocusWidget(widgetId))
-            return "focus";
-
-        let s = barStyle || SettingsService.barStyle;
-        if (s === "island")
-            return "center";
-
-        // convex
-        if (widgetId === "dashboard")
-            return "left";
-
-        // The capsule's mini launcher (its row of widgets) shares the capsule's slot: opening one of
-        // its panels folds the row, opening the row folds the panel.
-        if (widgetId === "music" || widgetId === "calendar" || widgetId === "systemUsage" || widgetId === "capsule")
-            return "center";
-
-        if (widgetId === "controlCenter" || widgetId === "notificationsCenter" || widgetId.startsWith("systemTray_"))
-            return "right";
-
-        return widgetId;
+        return Slots.slotOf(widgetId, barStyle || SettingsService.barStyle);
     }
 
     function closeWidget(widgetId) {
@@ -269,9 +252,26 @@ Item {
         activeWidget = "";
     }
 
-    function openWidgetInternal(widgetId) {
-        if (!widgetId || isStandaloneWindow(widgetId))
+    // The capsule's mini launcher folds (its row held the keyboard): a window of its own opens.
+    function foldCapsuleRow() {
+        if (!isWidgetOpen(Slots.CAPSULE))
             return ;
+
+        const next = Slots.withoutCapsule(activeWidgetsList);
+        activeWidgetsList = next;
+        if (activeWidget === Slots.CAPSULE)
+            activeWidget = next.length > 0 ? next[next.length - 1] : "";
+
+    }
+
+    function openWidgetInternal(widgetId) {
+        if (!widgetId)
+            return ;
+
+        if (isStandaloneWindow(widgetId)) {
+            foldCapsuleRow();
+            return ;
+        }
 
         // The capsule's mini launcher exists in the convex bar only: elsewhere nothing would show it.
         if (widgetId === "capsule" && (!SettingsService.barConvexMode || DisplayProfileService.gameModeActive))
@@ -293,35 +293,10 @@ Item {
                 centerPeek = false;
 
         }
-        let slot = getSlot(widgetId);
-        // Rule 1: Focus widgets close each other, but do NOT close bar widgets
-        if (slot === "focus") {
-            let next = [];
-            for (let i = 0; i < activeWidgetsList.length; i++) {
-                let item = activeWidgetsList[i];
-                if (isFocusWidget(item))
-                    continue;
-
-                next.push(item);
-            }
-            next.push(widgetId);
-            activeWidgetsList = next;
-            activeWidget = widgetId;
-            return ;
-        }
-        // Rule 2: Opening a bar widget closes widgets in the same slot, but keeps focus widgets open
-        let next = [];
-        for (let i = 0; i < activeWidgetsList.length; i++) {
-            let item = activeWidgetsList[i];
-            if (getSlot(item) === slot)
-                continue;
-
-            next.push(item);
-        }
-        if (next.indexOf(widgetId) === -1)
-            next.push(widgetId);
-
-        activeWidgetsList = next;
+        // Rule 1: focus widgets close each other, but do NOT close bar widgets. Rule 2: opening a
+        // bar widget closes widgets in the same slot, but keeps focus widgets open. Any widget
+        // folds the capsule's mini launcher (widget_slots.js).
+        activeWidgetsList = Slots.nextOpen(activeWidgetsList, widgetId, SettingsService.barStyle);
         activeWidget = widgetId;
     }
 
@@ -330,9 +305,10 @@ Item {
             closeAllWidgets();
             return ;
         }
-        if (isStandaloneWindow(widgetId))
+        if (isStandaloneWindow(widgetId)) {
+            foldCapsuleRow();
             return ;
-
+        }
         if (isWidgetOpen(widgetId))
             closeWidget(widgetId);
         else

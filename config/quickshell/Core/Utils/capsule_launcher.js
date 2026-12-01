@@ -4,20 +4,23 @@
 // centre capsule unfolds into, their texts in the OS's language (Core/Utils/lang.js), the
 // keyboard's way along the row, and what a choice opens.
 //
-// The widgets are those that open on their own (an AppState widget id or a standalone window),
-// in Minflair's order: the capsule's own panels first (they morph out of the capsule itself), then
-// the sidebars, the drawer's, and the windows.
+// The widgets are those that open on their own (an AppState widget id or a standalone window):
+// the start menu first, then the capsule's own panels (they morph out of the capsule itself), the
+// right sidebar's, the drawer's, and the windows. Left out on purpose: the application launcher
+// (SUPER + A; the start menu searches the applications), the power menu (in the start menu and
+// on the bar's power button) and the package manager (an administration tool, not a widget).
 //
 // Top-level declarations are `var` and `function` only (tests/toile/load_qmljs.mjs).
 
 // The capsule's own widget id: its socket is quickshell_capsule (WidgetLoader), its AppState slot
-// is the capsule panels' ("center"), so that opening one of them folds the row and the other way
-// round.
+// is the capsule panels' ("center"), so that opening the row folds a panel; opening any other
+// widget folds the row (widget_slots.js).
 var WIDGET_ID = "capsule";
 
 // kind: "center" a panel of the capsule, "side" a sidebar, "drawer" the bottom drawer's (it takes
 // the keyboard), "window" a window of its own.
 var ITEMS = [
+    { id: "dashboard", icon: "apps", kind: "side", fr: "Ouvrir le menu démarrer", en: "Open the start menu" },
     { id: "calendar", icon: "calendar", kind: "center", fr: "Ouvrir l'agenda", en: "Open calendar" },
     { id: "music", icon: "music", kind: "center", fr: "Contrôler la musique", en: "Control the music" },
     { id: "systemUsage", icon: "cpu", kind: "center", fr: "Voir l'état du système", en: "View system usage" },
@@ -81,8 +84,8 @@ function step(index, count, key) {
 
 // Opens the widget `id` from the row and folds the row: `app` is AppState (openWidget,
 // isWidgetOpen, closeWidget). The widget first, then the row: a widget that takes the keyboard (the
-// drawer's) has it before the row lets it go. A capsule panel shares the row's slot, so opening it
-// has folded the row already. Returns false for an id that is not in the row (nothing happens).
+// drawer's) has it before the row lets it go. AppState folds the row as the widget opens
+// (widget_slots.js); the close is a fallback. Returns false for an id that is not in the row (nothing happens).
 function launch(app, id) {
     if (!app || indexOf(id) === -1)
         return false;

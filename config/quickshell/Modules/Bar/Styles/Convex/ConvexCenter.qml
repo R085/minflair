@@ -220,6 +220,13 @@ Item {
 
         }
     }
+    // A capsule panel opens (the clock, a peek): a row unfolded by the pointer folds too, so that
+    // closing the panel under a still pointer does not unfold it at once.
+    onIsOverlayActiveChanged: {
+        if (root.isOverlayActive && root.launcherHover)
+            root.foldLauncher();
+
+    }
     onLauncherPinnedChanged: {
         if (root.launcherPinned) {
             launcher.reset();

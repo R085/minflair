@@ -67,9 +67,10 @@ Item {
 
         function test_icons_with_words_in_the_os_language() {
             const c = scene.cells();
-            compare(c.length, 11);
-            compare(c[0].objectName, "capsuleItem_calendar");
-            compare(c[0].Accessible.name, "Ouvrir l'agenda");
+            compare(c.length, 12);
+            compare(c[0].objectName, "capsuleItem_dashboard");
+            compare(c[0].Accessible.name, "Ouvrir le menu démarrer");
+            compare(c[1].Accessible.name, "Ouvrir l'agenda");
             compare(scene.tooltip("calendar").text, "Ouvrir l'agenda");
             compare(scene.tooltip("pomodoro").text, "Lancer un minuteur");
             row.lang = "en";
@@ -77,20 +78,20 @@ Item {
             compare(row.Accessible.name, "Widget launcher");
             // One row of round buttons, as tall as one.
             compare(row.implicitHeight, row.buttonSize);
-            verify(row.implicitWidth >= 11 * row.buttonSize);
+            verify(row.implicitWidth >= 12 * row.buttonSize);
         }
 
         function test_a_click_chooses() {
-            const c = scene.cells()[3];
+            const c = scene.cells()[4];
             mouseClick(c, c.width / 2, c.height / 2);
             compare(activated.count, 1);
             compare(activated.signalArguments[0][0], "notificationsCenter");
         }
 
         function test_hover_shows_words_and_moves_the_current() {
-            const c = scene.cells()[5];
+            const c = scene.cells()[6];
             mouseMove(c, c.width / 2, c.height / 2);
-            tryCompare(row, "currentIndex", 5);
+            tryCompare(row, "currentIndex", 6);
             verify(scene.tooltip("clipboard").visible);
             mouseMove(scene, 790, 190);
             tryCompare(scene.tooltip("clipboard"), "visible", false);
@@ -99,32 +100,32 @@ Item {
         function test_keyboard_moves_wraps_and_chooses() {
             row.keyboardActive = true;
             compare(row.currentIndex, 0);
-            verify(scene.tooltip("calendar").visible, "the current one says its words");
+            verify(scene.tooltip("dashboard").visible, "the current one says its words");
             compare(scene.cells()[0].border.width, 1, "and is marked");
             keyClick(Qt.Key_Right);
-            compare(row.currentId, "music");
-            verify(!scene.tooltip("calendar").visible);
-            verify(scene.tooltip("music").visible);
+            compare(row.currentId, "calendar");
+            verify(!scene.tooltip("dashboard").visible);
+            verify(scene.tooltip("calendar").visible);
             keyClick(Qt.Key_Left);
             keyClick(Qt.Key_Left);
             compare(row.currentId, "minflair_settings", "wraps to the end");
             keyClick(Qt.Key_Right);
             compare(row.currentIndex, 0, "wraps to the start");
             keyClick(Qt.Key_End);
-            compare(row.currentIndex, 10);
+            compare(row.currentIndex, 11);
             keyClick(Qt.Key_Home);
             compare(row.currentIndex, 0);
             keyClick(Qt.Key_Tab);
             keyClick(Qt.Key_Tab);
-            compare(row.currentId, "systemUsage");
-            keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
             compare(row.currentId, "music");
+            keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
+            compare(row.currentId, "calendar");
             keyClick(Qt.Key_Return);
             compare(activated.count, 1);
-            compare(activated.signalArguments[0][0], "music");
+            compare(activated.signalArguments[0][0], "calendar");
             keyClick(Qt.Key_Right);
             keyClick(Qt.Key_Space);
-            compare(activated.signalArguments[1][0], "systemUsage");
+            compare(activated.signalArguments[1][0], "music");
             keyClick(Qt.Key_Enter);
             compare(activated.count, 3);
             compare(dismissed.count, 0);
@@ -135,7 +136,7 @@ Item {
         function test_without_the_keyboard_nothing_is_marked() {
             compare(row.keyboardActive, false);
             compare(scene.cells()[0].border.width, 0);
-            verify(!scene.tooltip("calendar").visible);
+            verify(!scene.tooltip("dashboard").visible);
         }
     }
 }

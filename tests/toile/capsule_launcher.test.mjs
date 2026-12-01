@@ -12,10 +12,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const qs = join(root, "config/quickshell");
 const C = loadQmlJs(join(qs, "Core/Utils/capsule_launcher.js"));
 
-// A stand-in for AppState: the slot rule of AppState.openWidgetInternal for the capsule's slot
-// (opening a capsule panel closes the row), and the order of the calls.
+const Slots = loadQmlJs(join(qs, "Core/Utils/widget_slots.js"));
+// AppState's windows of their own, read from AppState.qml itself.
+const appStateQml = readFileSync(join(qs, "Core/Services/AppState.qml"), "utf8");
+const STANDALONE = JSON.parse(appStateQml.match(/standaloneWindows: (\[[^\]]*\])/)[1]);
+
+// A stand-in for AppState with ITS slot rule (widget_slots.js, which AppState.openWidgetInternal
+// runs; a window of its own folds the row, AppState.foldCapsuleRow), and the order of the calls.
 function fakeApp(open) {
-    const center = ["music", "calendar", "systemUsage", "capsule"];
     return {
         open: open.slice(),
         calls: [],
@@ -24,10 +28,8 @@ function fakeApp(open) {
         },
         openWidget(id) {
             this.calls.push("open " + id);
-            if (center.includes(id))
-                this.open = this.open.filter((w) => !center.includes(w));
-            if (!this.open.includes(id))
-                this.open.push(id);
+            this.open = STANDALONE.includes(id) ? Array.from(Slots.withoutCapsule(this.open))
+                : Array.from(Slots.nextOpen(this.open, id, "convex"));
         },
         closeWidget(id) {
             this.calls.push("close " + id);
@@ -38,7 +40,7 @@ function fakeApp(open) {
 
 test("the_row_is_minflairs_widgets_that_open_on_their_own", () => {
     const ids = Array.from(C.items("fr"), (it) => it.id);
-    assert.deepEqual(ids, ["calendar", "music", "systemUsage", "notificationsCenter", "controlCenter", "clipboard",
+    assert.deepEqual(ids, ["dashboard", "calendar", "music", "systemUsage", "notificationsCenter", "controlCenter", "clipboard",
         "wallpaper", "screenshot", "pomodoro", "minflair_keybinds", "minflair_settings"]);
     // Each one has a socket of its own (a WidgetLoader of the shell), and an icon that exists.
     const modules = readFileSync(join(qs, "Core/Windows/ShellModules.qml"), "utf8");
@@ -52,9 +54,10 @@ test("the_row_is_minflairs_widgets_that_open_on_their_own", () => {
 test("labels_are_short_verb_first_in_the_os_language", () => {
     const fr = C.items("fr");
     const en = C.items("en");
-    assert.equal(fr[0].label, "Ouvrir l'agenda");
-    assert.equal(en[0].label, "Open calendar");
-    assert.equal(C.items("de")[0].label, "Open calendar", "anything but fr: English");
+    assert.equal(fr[0].label, "Ouvrir le menu démarrer");
+    assert.equal(en[0].label, "Open the start menu");
+    assert.equal(fr[1].label, "Ouvrir l'agenda");
+    assert.equal(C.items("de")[1].label, "Open calendar", "anything but fr: English");
     const verbsFr = ["Ouvrir", "Contrôler", "Voir", "Changer", "Capturer", "Lancer"];
     const verbsEn = ["Open", "Control", "View", "Change", "Capture", "Start"];
     for (const [list, verbs] of [[fr, verbsFr], [en, verbsEn]]) {
@@ -89,21 +92,27 @@ test("arrows_wrap_home_end_jump", () => {
     assert.equal(C.step(0, undefined, "right"), -1);
 });
 
-test("a_choice_opens_the_widget_then_folds_the_row", () => {
-    // A sidebar: opened first, then the row closes (the keyboard never goes away in between).
-    let app = fakeApp(["capsule"]);
-    assert.equal(C.launch(app, "notificationsCenter"), true);
-    assert.deepEqual(app.calls, ["open notificationsCenter", "close capsule"]);
-    assert.deepEqual(app.open, ["notificationsCenter"]);
-    // A capsule panel shares the row's slot: opening it folded the row already.
-    app = fakeApp(["capsule"]);
-    C.launch(app, "calendar");
-    assert.deepEqual(app.calls, ["open calendar"]);
-    assert.deepEqual(app.open, ["calendar"]);
+test("a_choice_opens_the_widget_and_the_row_folds", () => {
+    // Any widget opened from the row folds it as it opens (AppState's slot rule): the widget
+    // has the keyboard before the row lets it go.
+    for (const id of Array.from(C.items("en"), (it) => it.id)) {
+        const app = fakeApp(["capsule"]);
+        assert.equal(C.launch(app, id), true, id);
+        assert.deepEqual(app.calls, ["open " + id], id);
+        assert.ok(!app.open.includes("capsule"), id);
+    }
     // The row shown by the pointer only (not open in AppState): the widget opens, nothing closes.
-    app = fakeApp([]);
+    let app = fakeApp([]);
     C.launch(app, "pomodoro");
     assert.deepEqual(app.calls, ["open pomodoro"]);
+    // An AppState that left the row open: the launch closes it, after the widget.
+    app = fakeApp(["capsule"]);
+    app.openWidget = function (id) {
+        this.calls.push("open " + id);
+        this.open.push(id);
+    };
+    C.launch(app, "notificationsCenter");
+    assert.deepEqual(app.calls, ["open notificationsCenter", "close capsule"]);
     // Not in the row: nothing.
     app = fakeApp(["capsule"]);
     assert.equal(C.launch(app, "powerMenu"), false);
