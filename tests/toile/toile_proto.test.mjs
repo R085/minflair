@@ -559,3 +559,12 @@ test("press_event", () => {
     for (const bad of ["toile>>press,", "toile>>press,1", "toile>>presses", "toile>>Press", "toile>>press "])
         assert.equal(P.parseLine(bad), null, bad);
 });
+
+test("settings_event", () => {
+    assert.deepEqual(JSON.parse(JSON.stringify(P.parseLine("toile>>settings"))), { kind: "settings" });
+    for (const bad of ["toile>>settings,", "toile>>settings,1", "toile>>setting", "toile>>Settings", "toile>>settings "])
+        assert.equal(P.parseLine(bad), null, bad);
+    // No state of its own: the reducer leaves everything as it was.
+    const s = P.applyEvent(P.initialState(), P.parseEvent("settings"));
+    assert.deepEqual(JSON.parse(JSON.stringify(s)), JSON.parse(JSON.stringify(P.initialState())));
+});

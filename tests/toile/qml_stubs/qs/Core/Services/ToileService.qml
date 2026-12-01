@@ -19,6 +19,12 @@ QtObject {
     property var calls: []
     property int watchers: 0
     property int pressers: 0
+    // toile's settings and binds (retours-4), as Minflair's: what a test sets, the status it says.
+    property var settings: []
+    property string settingsStatus: available ? "ready" : "absent"
+    property var binds: []
+    property string bindsStatus: available ? "ready" : "absent"
+    property int settingsWatchers: 0
 
     signal viewRest()
     signal viewMoved()
@@ -64,5 +70,43 @@ QtObject {
 
     function forgetPlace(n, cb) {
         return _call({ verb: "forget", n: n }, cb);
+    }
+
+    function watchSettings(on) {
+        settingsWatchers += on ? 1 : -1;
+        calls = calls.concat([{ verb: "watchSettings", on: on }]);
+    }
+
+    function refreshSettings() {
+        calls = calls.concat([{ verb: "settings" }]);
+    }
+
+    // As Minflair's: on ok the shown value changes at once.
+    function setSetting(key, value, cb) {
+        return _call({ verb: "set", key: key, value: value }, function(ok) {
+            if (ok) {
+                let next = [];
+                for (let i = 0; i < settings.length; i++) {
+                    let s = settings[i];
+                    if (s.key === key) {
+                        let c = {};
+                        for (let k in s)
+                            c[k] = s[k];
+                        c.value = value;
+                        next.push(c);
+                    } else {
+                        next.push(s);
+                    }
+                }
+                settings = next;
+            }
+            if (typeof cb === "function")
+                cb(ok);
+        });
+    }
+
+    function fetchBinds() {
+        calls = calls.concat([{ verb: "binds" }]);
+        return available;
     }
 }

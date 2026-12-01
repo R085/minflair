@@ -8,6 +8,8 @@ Item {
 
     property var uiElements: []
     property string desc: ""
+    // A touchpad gesture doing the same (toile's binds), shown before the keys.
+    property string gesture: ""
 
     Layout.fillWidth: true
     implicitHeight: Math.max(contentRow.implicitHeight, 28)
@@ -25,6 +27,41 @@ Item {
             Layout.fillWidth: true
             elide: Text.ElideRight
             Layout.alignment: Qt.AlignVCenter
+        }
+
+        Rectangle {
+            visible: root.gesture !== ""
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: gestureRow.implicitWidth + Constants.sizeMd
+            implicitHeight: Constants.size2Xl + 2
+            radius: height / 2
+            color: "transparent"
+            border.color: Theme.border
+            border.width: 1
+
+            Row {
+                id: gestureRow
+
+                anchors.centerIn: parent
+                spacing: Constants.size2Xs
+
+                SvgIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "touchpad"
+                    iconSize: Constants.sizeMd
+                    iconColor: Theme.muted
+                    flat: true
+                }
+
+                ThemedText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.gesture
+                    color: Theme.muted
+                    customSize: Constants.sizeSm
+                }
+
+            }
+
         }
 
         Row {

@@ -90,7 +90,7 @@ Item {
 
                     width: sideFlickable.width
                     widget: sidebarWindow
-                    isVertical: true
+                    flickable: sideFlickable
                 }
 
                 ScrollIndicator.vertical: ScrollIndicator {

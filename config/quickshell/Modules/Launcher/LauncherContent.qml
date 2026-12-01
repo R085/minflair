@@ -322,6 +322,8 @@ Item {
             closeLauncher();
             launchShell("kitty --hold -e sh -c " + shellQuote(item.command));
         } else {
+            // The start menu's recent applications.
+            SettingsService.noteLaunch(item);
             launchApp(item.exec, item.terminal);
         }
     }
@@ -378,10 +380,18 @@ Item {
         if (appsView)
             appsView.expandedIndex = -1;
 
-        searchField.text = "";
+        // The start menu's search hands its text over. Cleared after this turn: the convex drawer
+        // resets a launcher twice as it loads it (Component.onCompleted, then onLoaded).
+        searchField.text = AppState.launcherQuery;
+        if (AppState.launcherQuery !== "")
+            Qt.callLater(() => {
+            AppState.launcherQuery = "";
+        });
+
+        searchField.textField.cursorPosition = searchField.text.length;
         if (AppState.launcherApps && AppState.launcherApps.length > 0) {
             root.allApps = AppState.launcherApps;
-            buildResults("");
+            buildResults(searchField.text);
         } else {
             loadAppsProc.running = true;
         }

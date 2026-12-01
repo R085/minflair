@@ -47,7 +47,9 @@ PanelWindow {
     // toile's canvas is on this screen (both names known; never without toile).
     readonly property var toile: ToileService
     readonly property bool toileHere: toile.available && Proto.appliesToScreen(root.screen ? root.screen.name : "", toile.monitor)
-    readonly property bool needsFocus: root.isConvexMode && AppState.isFocusWidgetOpen && convexPanels.hasAnyDrawerOpen
+    // The keyboard, exclusively: a drawer's focus widget (launcher, clipboard…), or the start menu
+    // (the dashboard: its search and its keyboard navigation).
+    readonly property bool needsFocus: root.isConvexMode && ((AppState.isFocusWidgetOpen && convexPanels.hasAnyDrawerOpen) || AppState.isWidgetOpen("dashboard"))
     // toile's minimap: the keyboard on demand while it shows (a click on it takes the keyboard,
     // a click on a window gives it back, which folds a held map; Escape, F, its menu), and the
     // grab only while its menu is open (never while it is merely held: under a seat grab toile

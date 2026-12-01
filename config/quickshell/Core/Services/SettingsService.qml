@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Core
+import "../Utils/start_menu.js" as StartMenu
 pragma Singleton
 
 Item {
@@ -40,9 +41,53 @@ Item {
     property bool islandSinglePill: false
     readonly property int barWidgetHeight: 28
     property int numberOfWorkspaces: 10
+    // The start menu's applications ({name, exec, icon, terminal}, start_menu.js): pinned in the
+    // user's order, recent newest first (launches from the start menu and the launcher). Kept in a
+    // file of their own, ~/.cache/quickshell/start_menu.json: the installed Minflair rewrites
+    // settings_prefs.json from its own keys and would drop them.
+    property var startPinned: []
+    property var startRecent: []
+    readonly property string startMenuPath: Quickshell.env("HOME") + "/.cache/quickshell/start_menu.json"
+    // "unknown" until the file was read, then "loaded" or "missing" (nothing is written before).
+    property string _startFile: "unknown"
+    property bool _startApplying: false
+    // The lists an older beta kept in settings_prefs.json, moved to the file once (if it is missing).
+    property var _legacyStart: null
 
     function saveSettings() {
         saveTimer.restart();
+    }
+
+    function noteLaunch(app) {
+        settingsService.startRecent = StartMenu.pushRecent(settingsService.startRecent, app, StartMenu.RECENT_MAX);
+    }
+
+    function togglePin(app) {
+        settingsService.startPinned = StartMenu.togglePin(settingsService.startPinned, app, StartMenu.PINNED_MAX);
+    }
+
+    function saveStartMenu() {
+        if (settingsService._startFile !== "unknown" && !settingsService._startApplying)
+            startSaveTimer.restart();
+
+    }
+
+    function _applyStart(pinned, recent) {
+        settingsService._startApplying = true;
+        settingsService.startPinned = StartMenu.cleanApps(pinned, StartMenu.PINNED_MAX);
+        settingsService.startRecent = StartMenu.cleanApps(recent, StartMenu.RECENT_MAX);
+        settingsService._startApplying = false;
+    }
+
+    // First load without the file: the lists settings_prefs.json held, if any, move to it.
+    function _migrateStart() {
+        if (settingsService._startFile !== "missing" || !settingsService.settingsLoaded || settingsService._legacyStart === null)
+            return ;
+
+        let legacy = settingsService._legacyStart;
+        settingsService._legacyStart = null;
+        settingsService._applyStart(legacy.pinned, legacy.recent);
+        settingsService.saveStartMenu();
     }
 
     function load() {
@@ -218,6 +263,8 @@ Item {
             saveSettings();
 
     }
+    onStartPinnedChanged: saveStartMenu()
+    onStartRecentChanged: saveStartMenu()
 
     Timer {
         id: saveTimer
@@ -455,6 +502,13 @@ fi"];
                         if (prefs.numberOfWorkspaces !== undefined)
                             settingsService.numberOfWorkspaces = prefs.numberOfWorkspaces;
 
+                        if (prefs.startPinned !== undefined || prefs.startRecent !== undefined)
+                            settingsService._legacyStart = {
+                            "pinned": prefs.startPinned,
+                            "recent": prefs.startRecent
+                        };
+
+
                     } catch (e) {
                         console.error("Error loading settings: " + e);
                         SystemInfoService.applyProfile("balanced");
@@ -476,6 +530,7 @@ fi"];
                 settingsService.applyKittyFont(settingsService.kittyFontFamily);
             }
             settingsService.settingsLoaded = true;
+            settingsService._migrateStart();
             settingsService.syncLauncherBrowser();
             HyprlandService.triggerStartupTimer();
         }
@@ -488,6 +543,49 @@ fi"];
 
     Process {
         id: settingsSaver
+    }
+
+    // The start menu's file: read once at start (no watch), written by startSaver.
+    FileView {
+        id: startFile
+
+        path: settingsService.startMenuPath
+        preload: true
+        printErrors: false
+        onLoaded: {
+            let store = StartMenu.parseStore(startFile.text());
+            settingsService._startFile = "loaded";
+            settingsService._legacyStart = null;
+            if (store !== null)
+                settingsService._applyStart(store.pinned, store.recent);
+
+        }
+        onLoadFailed: (error) => {
+            // Only a file that is not there may be created; any other error leaves it alone.
+            if (error !== FileViewError.FileNotFound)
+                return ;
+
+            settingsService._startFile = "missing";
+            settingsService._migrateStart();
+        }
+    }
+
+    Timer {
+        id: startSaveTimer
+
+        interval: 500
+        repeat: false
+        onTriggered: {
+            startSaver.running = false;
+            // Atomic (a temporary file renamed over it) and private (umask 077). The JSON and the path
+            // are arguments, never part of the script.
+            startSaver.command = ["sh", "-c", "umask 077 && mkdir -p \"${1%/*}\" && printf '%s\\n' \"$2\" > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "minflair-start-menu", settingsService.startMenuPath, StartMenu.storeText(settingsService.startPinned, settingsService.startRecent)];
+            startSaver.running = true;
+        }
+    }
+
+    Process {
+        id: startSaver
     }
 
     Process {

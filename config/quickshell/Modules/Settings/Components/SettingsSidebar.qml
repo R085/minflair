@@ -61,6 +61,20 @@ AppSidebar {
         onRowClicked: sidebarRoot.tabClicked(3)
     }
 
+    // Section: TOILE (the infinite canvas; its settings are toile's own)
+    SidebarSectionLabel {
+        text: "TOILE"
+        sectionTopMargin: Constants.sizeSm
+    }
+
+    // Toile (Tab 9)
+    SidebarNavItem {
+        iconName: "layout-filled"
+        labelText: "Toile"
+        isActive: sidebarRoot.activeTab === 9
+        onRowClicked: sidebarRoot.tabClicked(9)
+    }
+
     // Section 2: INPUT & HARDWARE
     SidebarSectionLabel {
         text: "INPUT & HARDWARE"

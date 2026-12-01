@@ -6,6 +6,7 @@ import Quickshell.Io
 // One request to toile through Hyprland's request socket ("hyprctl toile ..." without hyprctl):
 // one Socket per request, written once connected (spike S1), with no "\n" (toile's parser would
 // accept one, Hyprland does not need one). Hyprland answers one line ending in "\n", then closes.
+// Each word of a command is lowercase ASCII, digits, '.', '_' or '-' (a setting's key: `set`).
 //
 // Bounded: at most 4 requests in flight (beyond that, cb(null, "busy") at once) and a one-shot 2 s
 // timer per request. Commands come from toile_proto.js (fixed words and validated numbers); they are
@@ -24,7 +25,7 @@ Item {
     function request(cmd, cb) {
         let done = (typeof cb === "function") ? cb : function(text, reason) {
         };
-        if (typeof cmd !== "string" || cmd.length === 0 || cmd.length > 128 || !/^toile( [a-z0-9.-]+)+$/.test(cmd)) {
+        if (typeof cmd !== "string" || cmd.length === 0 || cmd.length > 128 || !/^toile( [a-z0-9._-]+)+$/.test(cmd)) {
             done(null, "refused");
             return false;
         }

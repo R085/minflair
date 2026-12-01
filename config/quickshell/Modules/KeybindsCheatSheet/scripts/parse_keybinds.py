@@ -41,6 +41,9 @@ MOD_MAP = {
 }
 
 
+LOCK_KEYS = {"Caps_Lock", "Num_Lock", "Scroll_Lock"}
+
+
 SECTION_MERGE_HYPR = {
     "Applications": "Applications",
     "Tools": "System",
@@ -154,6 +157,11 @@ def parse_keybinds(filepath):
         key = parse_key(raw_key)
 
         if not current_desc:
+            continue
+
+        # A lock key's bind only shows its state (an OSD, non consuming): not a shortcut to learn.
+        if not mods and key in LOCK_KEYS:
+            current_desc = None
             continue
 
         group_key = current_desc
