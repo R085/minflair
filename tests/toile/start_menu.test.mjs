@@ -129,6 +129,9 @@ test("header", () => {
     assert.equal(M.greeting(17), "Bonjour");
     assert.equal(M.greeting(19), "Bonsoir");
     assert.equal(M.greeting(2), "Bonsoir");
+    assert.equal(M.greeting(9, "en"), "Hello");
+    assert.equal(M.greeting(19, "en"), "Good evening");
+    assert.equal(M.greeting(9, "fr"), "Bonjour");
     assert.equal(M.capitalize("lundi 1 décembre"), "Lundi 1 décembre");
     assert.equal(M.capitalize(""), "");
     assert.equal(M.capitalize(null), "");

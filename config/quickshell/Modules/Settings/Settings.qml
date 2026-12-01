@@ -13,6 +13,7 @@ import qs.Modules.Settings.InputAndClipboardSettings
 import qs.Modules.Settings.IntegrationsSettings
 import qs.Modules.Settings.MouseSettings
 import qs.Modules.Settings.PersonalizationSettings
+import qs.Modules.Settings.SearchSettings
 import qs.Modules.Settings.SystemInfo
 import qs.Modules.Settings.ToileSettings
 import qs.Modules.Settings.WallpaperSettings
@@ -21,9 +22,9 @@ import qs.Modules.Settings.WindowSettings
 AppWindow {
     id: root
 
-    property var pageComponents: [personalizationComp, barSettingsComp, effectsComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, toileComp]
+    property var pageComponents: [personalizationComp, barSettingsComp, effectsComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, toileComp, searchComp]
     property int activeTab: 0
-    readonly property var navOrder: [0, 8, 1, 2, 3, 9, 5, 6, 4, 7]
+    readonly property var navOrder: [0, 8, 1, 2, 3, 9, 5, 6, 4, 10, 7]
     readonly property var tabMetadata: ({
         "0": {
             "title": "Appearance",
@@ -74,6 +75,11 @@ AppWindow {
             "title": "Toile",
             "subtitle": "Le canevas infini : réglages donnés par Toile, appliqués à l'instant",
             "category": "TOILE"
+        },
+        "10": {
+            "title": FileSearchService.lang === "fr" ? "Recherche" : "Search",
+            "subtitle": FileSearchService.lang === "fr" ? "Les dossiers que le menu démarrer fouille, et son index" : "The folders the start menu searches, and its index",
+            "category": "MANAGEMENT"
         }
     })
     readonly property var currentTabMeta: tabMetadata[activeTab] || tabMetadata[0]
@@ -250,6 +256,15 @@ AppWindow {
         id: wallpaperComp
 
         WallpaperSettings {
+            anchors.fill: parent
+        }
+
+    }
+
+    Component {
+        id: searchComp
+
+        SearchSettings {
             anchors.fill: parent
         }
 

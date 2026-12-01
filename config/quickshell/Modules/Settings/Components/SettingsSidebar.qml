@@ -111,6 +111,14 @@ AppSidebar {
         onRowClicked: sidebarRoot.tabClicked(4)
     }
 
+    // Search (Tab 10): the start menu's folders and index
+    SidebarNavItem {
+        iconName: "search"
+        labelText: FileSearchService.lang === "fr" ? "Recherche" : "Search"
+        isActive: sidebarRoot.activeTab === 10
+        onRowClicked: sidebarRoot.tabClicked(10)
+    }
+
     // Section 4: ABOUT
     SidebarSectionLabel {
         text: "ABOUT"

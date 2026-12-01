@@ -1,0 +1,2 @@
+module qs.Testing
+singleton FileSearchService 1.0 ../../../../../config/quickshell/Core/Services/FileSearchService.qml
