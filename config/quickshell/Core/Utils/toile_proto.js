@@ -223,6 +223,40 @@ function sameFeatures(a, b) {
     return true;
 }
 
+// The order ToileService copies a state into its properties (_setState), with only what changed.
+// QML runs a change handler at once, inside the assignment: what a handler may read must already
+// hold the new value. So build and features come first: a handler of `available` or `overview`
+// may ask need() (OverviewPlaces, on a hello with overview 1), which must see the new toile's
+// features, never the previous state's (none before the first hello, or after ready,0).
+// fullscreenMs before fullscreen: a consumer reads the transition's time on fullscreen's change.
+var SERVICE_FIELDS = ["build", "features", "available", "active", "maximized", "overview", "fullscreenMs",
+                      "fullscreen", "currentPlace", "placesMask", "monitor", "view", "sceneSerial"];
+
+function _sameView(a, b) {
+    return _isObject(a) && _isObject(b) && a.x === b.x && a.y === b.y && a.zoom === b.zoom && a.w === b.w && a.h === b.h;
+}
+
+// -> [{name, value}] in SERVICE_FIELDS order: each field of `s` that differs from `current`'s
+// (features by sameFeatures, view by its five numbers; a list or a view not shared with `s`).
+function serviceUpdates(current, s) {
+    var out = [];
+    var cur = (current !== null && typeof current === "object") ? current : {};
+    for (var i = 0; i < SERVICE_FIELDS.length; i++) {
+        var name = SERVICE_FIELDS[i];
+        var v = s[name];
+        if (name === "features") {
+            if (!sameFeatures(cur.features, v))
+                out.push({ name: name, value: v.slice() });
+        } else if (name === "view") {
+            if (!_sameView(cur.view, v))
+                out.push({ name: name, value: { x: v.x, y: v.y, zoom: v.zoom, w: v.w, h: v.h } });
+        } else if (cur[name] !== v) {
+            out.push({ name: name, value: v });
+        }
+    }
+    return out;
+}
+
 // The optional feature a command needs ("" for the base, and for anything else): its verb's.
 var VERB_FEATURES = {
     "forget": "forget",

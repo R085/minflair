@@ -100,6 +100,8 @@ Item {
     readonly property bool hovered: hover.hovered
     readonly property bool dragging: area.dragging || root._pinDrag > 0
     readonly property bool menuOpen: root._menu !== null
+    // The open menu's kind: "place" (a pin's), "map", "" when none.
+    readonly property string menuKind: root._menu !== null ? root._menu.kind : ""
     // The fit drawn now (and used to read the pointer): map = canvas * s + o.
     readonly property var shown: ({ s: root._s, ox: root._ox, oy: root._oy })
 

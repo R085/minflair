@@ -165,6 +165,73 @@ test("features_forgotten_with_toile", () => {
     assert.equal(P.hasFeature(s.features, "teleport"), false);
 });
 
+// Fix round 1 (review I1): ToileService copies a state field by field, and QML runs a change
+// handler inside the assignment. OverviewPlaces' handler of `available && overview` calls need():
+// on a hello with overview 1 from a current toile, it must see that toile's features, never the
+// previous state's (none before the first hello, or after ready,0), else a false "toile n'est pas
+// à jour". A service that runs such a handler at each assignment, as QML does:
+function fakeService() {
+    const svc = { announced: [], values: {} };
+    const init = P.initialState();
+    for (const name of P.SERVICE_FIELDS)
+        svc.values[name] = init[name];
+    for (const name of P.SERVICE_FIELDS) {
+        Object.defineProperty(svc, name, {
+            get: () => svc.values[name],
+            set: (v) => {
+                const was = svc.values.available && svc.values.overview;
+                svc.values[name] = v;
+                // OverviewPlaces.onWantedChanged -> ToileService.need("overview_pick")
+                if (!was && svc.values.available && svc.values.overview && !P.hasFeature(svc.values.features, "overview_pick"))
+                    svc.announced.push("overview_pick");
+            }
+        });
+    }
+    svc.apply = (state) => {
+        for (const u of P.serviceUpdates(svc, state))
+            svc[u.name] = u.value;
+    };
+    return svc;
+}
+
+test("hello_in_overview_never_misfires_against_a_current_toile", () => {
+    const helloOverview = HELLO_NEW.replace('"overview":0', '"overview":1');
+    const svc = fakeService();
+    svc.apply(P.applyHello(P.initialState(), P.parseHello(helloOverview)));
+    assert.equal(svc.overview, true);
+    assert.equal(svc.available, true);
+    same(svc.announced, [], "a current toile: nothing said");
+    // toile reloaded during its overview: ready,0 then a new hello, still in the overview.
+    let st = P.applyEvent(P.applyHello(P.initialState(), P.parseHello(helloOverview)), P.parseEvent("ready,0"));
+    svc.apply(st);
+    assert.equal(svc.available, false);
+    svc.apply(P.applyHello(st, P.parseHello(helloOverview)));
+    same(svc.announced, [], "after a reload either");
+    // An older toile (no features) in its overview: told, rightly.
+    const old = fakeService();
+    old.apply(P.applyHello(P.initialState(), P.parseHello(HELLO.replace('"overview":0', '"overview":1'))));
+    same(old.announced, ["overview_pick"]);
+});
+
+test("service_updates_order_and_changes_only", () => {
+    assert.equal(P.SERVICE_FIELDS.indexOf("features") < P.SERVICE_FIELDS.indexOf("available"), true);
+    assert.equal(P.SERVICE_FIELDS.indexOf("build") < P.SERVICE_FIELDS.indexOf("available"), true);
+    assert.equal(P.SERVICE_FIELDS.indexOf("features") < P.SERVICE_FIELDS.indexOf("overview"), true);
+    assert.equal(P.SERVICE_FIELDS.indexOf("fullscreenMs") < P.SERVICE_FIELDS.indexOf("fullscreen"), true);
+    const s0 = P.initialState();
+    same(P.serviceUpdates(s0, s0), [], "nothing changed: nothing assigned");
+    const s1 = P.applyHello(s0, P.parseHello(HELLO_NEW));
+    const names = P.serviceUpdates(s0, s1).map((u) => u.name);
+    same(names, ["build", "features", "available", "active", "monitor"]);
+    // A view or a list equal in value is not assigned again; a new one is a copy.
+    const s2 = P.applyEvent(s1, P.parseEvent("view,1,2,0.5000,1920,1080,1"));
+    const ups = P.serviceUpdates(s1, s2);
+    same(ups.map((u) => u.name), ["view"]);
+    assert.notEqual(ups[0].value, s2.view);
+    same(P.serviceUpdates(s2, P.applyEvent(s2, P.parseEvent("view,1,2,0.5000,1920,1080,1"))), []);
+    assert.notEqual(P.serviceUpdates(s0, s1)[1].value, s1.features);
+});
+
 test("same_features", () => {
     assert.equal(P.sameFeatures([], []), true);
     assert.equal(P.sameFeatures(["save", "show"], ["save", "show"]), true);

@@ -974,6 +974,7 @@ Item {
             map.canSave = false;
             map.canForget = false;
             mouseClick(map, 150, 100, Qt.RightButton);
+            compare(map.menuKind, "map");
             const save = findChild(map, "minimapMenuRow_save");
             verify(save.off);
             compare(findChild(save, "minimapMenuHint").text, "demande un toile plus récent");
@@ -982,6 +983,7 @@ Item {
             verify(map.menuOpen, "the menu stays");
             map.closeMenu();
             mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            compare(map.menuKind, "place", "a pin's menu: its host asks for forget, not save");
             const forget = findChild(map, "minimapMenuRow_forget");
             verify(forget.off);
             compare(forget.children[0].text, "Supprimer le lieu");
@@ -996,6 +998,8 @@ Item {
             map.canSave = true;
             mouseClick(map, 150, 100, Qt.RightButton);
             verify(!findChild(map, "minimapMenuRow_save").off);
+            map.closeMenu();
+            compare(map.menuKind, "");
         }
 
         function test_disabled_closes_the_menu() {

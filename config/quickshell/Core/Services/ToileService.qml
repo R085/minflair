@@ -501,23 +501,11 @@ Item {
     function _setState(s) {
         let wasAvailable = toileService.available;
         toileService._state = s;
-        toileService.available = s.available;
-        toileService.active = s.active;
-        toileService.maximized = s.maximized;
-        toileService.overview = s.overview;
-        toileService.fullscreenMs = s.fullscreenMs;
-        toileService.fullscreen = s.fullscreen;
-        toileService.currentPlace = s.currentPlace;
-        toileService.placesMask = s.placesMask;
-        toileService.monitor = s.monitor;
-        let v = toileService.view;
-        if (!v || v.x !== s.view.x || v.y !== s.view.y || v.zoom !== s.view.zoom || v.w !== s.view.w || v.h !== s.view.h)
-            toileService.view = s.view;
-
-        toileService.sceneSerial = s.sceneSerial;
-        toileService.build = s.build;
-        if (!Proto.sameFeatures(toileService.features, s.features))
-            toileService.features = s.features;
+        // In toile_proto.js's order (serviceUpdates): build and features before available and
+        // overview, whose change handlers may call need().
+        let updates = Proto.serviceUpdates(toileService, s);
+        for (let i = 0; i < updates.length; i++)
+            toileService[updates[i].name] = updates[i].value;
 
         if (wasAvailable && !s.available) {
             toileService.scene = null;

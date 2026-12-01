@@ -529,12 +529,13 @@ Item {
                 ToileService.savePlace(n, cx, cy);
                 root._used();
             }
-            // A menu with an entry the toile loaded cannot run: the capsule says once why.
+            // A menu with an entry the toile loaded cannot run: the capsule says once why (the
+            // map's menu holds save, a pin's forget).
             onMenuOpened: {
                 root._used();
-                if (!mapItem.canSave)
+                if (mapItem.menuKind === "map" && !mapItem.canSave)
                     ToileService.need("save");
-                else if (!mapItem.canForget)
+                else if (mapItem.menuKind === "place" && !mapItem.canForget)
                     ToileService.need("forget");
             }
             onLargeToggleRequested: {
