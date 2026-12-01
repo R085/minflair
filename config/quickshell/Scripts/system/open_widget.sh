@@ -3,7 +3,7 @@
 #
 # Idempotent: if the window is already open it stays open. Opening an app from
 # the launcher must not toggle it closed. For keybinds use the widget socket:
-#   socat - UNIX-CONNECT:/tmp/quickshell_<widget_id>
+#   socat - UNIX-CONNECT:/tmp/quickshell_<widget_id>  (MINFLAIR_RUNTIME_DIR instead of /tmp when set)
 WIDGET_ID="${1:-}"
 
 if [ -z "$WIDGET_ID" ]; then

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Core.Components
 import qs.Core.Services
+import "../Utils/runtime_dir.js" as RuntimeDir
 
 Item {
     id: root
@@ -12,6 +13,8 @@ Item {
     property bool enabled: true
     property bool exclusive: true
     property bool _isInternalActive: false
+    // Its socket, in Minflair's runtime folder (runtime_dir.js: MINFLAIR_RUNTIME_DIR, else /tmp).
+    readonly property string _socketPath: RuntimeDir.socket(Quickshell.env("MINFLAIR_RUNTIME_DIR"), root.widgetId)
     readonly property bool isBarOverlayHandled: AppState.isBarOverlayWidget(widgetId)
     readonly property bool isIslandHandled: !DisplayProfileService.gameModeActive && SettingsService.barIslandMode && isBarOverlayHandled
     readonly property bool isConvexHandled: !DisplayProfileService.gameModeActive && SettingsService.barConvexMode && isBarOverlayHandled
@@ -51,7 +54,7 @@ Item {
     Process {
         id: socketCleanupProc
 
-        command: ["rm", "-f", "/tmp/quickshell_" + root.widgetId]
+        command: ["rm", "-f", root._socketPath]
         onExited: {
             if (root.widgetId !== "")
                 server.active = true;
@@ -137,7 +140,7 @@ Item {
     SocketServer {
         id: server
 
-        path: root.widgetId !== "" ? "/tmp/quickshell_" + root.widgetId : ""
+        path: root._socketPath
         active: false
 
         handler: Component {

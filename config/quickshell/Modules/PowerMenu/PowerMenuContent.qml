@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
+import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 
 Item {
     id: root
@@ -15,7 +16,7 @@ Item {
         "id": "lock",
         "label": "Lock",
         "icon": "lock",
-        "command": ["sh", "-c", "sleep 0.3; socat - UNIX-CONNECT:/tmp/quickshell_lockScreen"],
+        "command": ["sh", "-c", "sleep 0.3; socat - \"UNIX-CONNECT:$1\"", "sh", RuntimeDir.socket(Quickshell.env("MINFLAIR_RUNTIME_DIR"), "lockScreen")],
         "confirm": false
     }, {
         "id": "suspend",

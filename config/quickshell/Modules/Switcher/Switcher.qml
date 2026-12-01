@@ -6,24 +6,30 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "../../Core/Utils/toile_proto.js" as Proto
 import "switcher.js" as Sw
+import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 
 // The Alt + Tab switcher (retours-4 L1): the sockets that drive it, its window while it is open
 // (on the focused monitor, the keyboard exclusively its own), and the plain-Hyprland halves of
 // SwitcherCore (the clients' list, the focus).
 //
-// Sockets (`/tmp/quickshell_<name>`, one message per connection):
-// - /tmp/quickshell_switcher: toile's binds (task J3, on the canvas and off it) write one line,
-//   `next` (ALT + Tab) or `prev` (ALT + SHIFT + Tab). Closed, it opens; open, it steps the selection
+// Sockets (`quickshell_<name>` in Minflair's runtime folder, Core/Utils/runtime_dir.js:
+// MINFLAIR_RUNTIME_DIR, else /tmp; one message per connection):
+// - quickshell_switcher: toile (task J3, on the canvas and off it) writes one line, `next`
+//   (ALT + Tab) or `prev` (ALT + SHIFT + Tab). Closed, it opens; open, it steps the selection
 //   (while ALT is held Hyprland's bind takes every Tab: each one is a new connection). Also
 //   `commit` (ALT's release) and `cancel`. A bare connect without a line is `next` (back while
-//   SHIFT is held), as for the other modules;
-// - /tmp/quickshell_switcher_prev, /tmp/quickshell_switcher_commit: the same as `prev` and
-//   `commit`, for binds that only connect. The switcher never takes the keyboard: ALT's release,
-//   Tab and Escape come from toile's submap binds (lua/toile/binds.lua) as lines on the socket.
+//   SHIFT is held), as for the other modules. toile's plugin writes the lines itself, in the keys'
+//   order (an older one: its binds, through socat);
+// - quickshell_switcher_prev, quickshell_switcher_commit: the same as `prev` and `commit`, for
+//   binds that only connect. The switcher never takes the keyboard: ALT's release, Tab and Escape
+//   come from toile (its plugin sees ALT go up; its submap binds take Tab and Escape) as lines on
+//   the socket.
 // Nothing is mapped and nothing runs while it is closed.
 Item {
     id: root
 
+    // Minflair's runtime folder (its sockets).
+    readonly property string _runtimeDir: RuntimeDir.dir(Quickshell.env("MINFLAIR_RUNTIME_DIR"))
     // SHIFT held, as the open switcher's surface saw it.
     property bool _shiftHeld: false
 
@@ -161,7 +167,7 @@ Item {
     Process {
         id: socketCleanup
 
-        command: ["rm", "-f", "/tmp/quickshell_switcher", "/tmp/quickshell_switcher_prev", "/tmp/quickshell_switcher_commit"]
+        command: ["rm", "-f", root._runtimeDir + "/quickshell_switcher", root._runtimeDir + "/quickshell_switcher_prev", root._runtimeDir + "/quickshell_switcher_commit"]
         onExited: {
             openSocket.active = true;
             prevSocket.active = true;
@@ -249,9 +255,10 @@ Item {
 
     }
 
-    // One socket. A client writes one line (toile's binds: `printf 'next\n' | socat - ...`) and
-    // closes: the line is the message; a client that closes without a line sends "" (a bare
-    // connect, as WidgetLoader's). One message per connection, then it is closed.
+    // One socket. A client writes one line (toile's plugin; an older toile's binds:
+    // `printf 'next\n' | socat - ...`) and closes: the line is the message; a client that closes
+    // without a line sends "" (a bare connect, as WidgetLoader's). One message per connection, then
+    // it is closed.
     component SwitcherSocket: SocketServer {
         id: server
 
@@ -259,7 +266,7 @@ Item {
 
         signal message(string line)
 
-        path: "/tmp/quickshell_" + server.name
+        path: root._runtimeDir + "/quickshell_" + server.name
         active: false
         Component.onDestruction: server.active = false
 

@@ -9,6 +9,7 @@ import qs.Core.Components
 import qs.Core.Services
 import "../../Core/Utils/start_menu.js" as StartMenu
 import "../../Core/Utils/toile_proto.js" as Proto
+import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 
 // The start menu: the star of the bar (and CTRL + ALT + D) opens it, more than the launcher of
 // SUPER + A. From the top: who and when; a search field that hands what is typed to the launcher;
@@ -179,7 +180,7 @@ FocusScope {
         case "lock":
             root.close();
             // As the power menu: once this menu has let the keyboard go.
-            Quickshell.execDetached(["sh", "-c", "sleep 0.3; socat - UNIX-CONNECT:/tmp/quickshell_lockScreen"]);
+            Quickshell.execDetached(["sh", "-c", "sleep 0.3; socat - \"UNIX-CONNECT:$1\"", "sh", RuntimeDir.socket(Quickshell.env("MINFLAIR_RUNTIME_DIR"), "lockScreen")]);
             break;
         case "power":
             AppState.openWidget("powerMenu");

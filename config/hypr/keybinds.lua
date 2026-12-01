@@ -12,6 +12,27 @@ end
 -- Focus behaviour (arrows, maximized windows, SUPER + W / P): see focus.lua.
 local focus = require("focus")
 
+-- Minflair's sockets folder: MINFLAIR_RUNTIME_DIR when it is a plain absolute path of at most 64
+-- bytes (no empty, "." or ".." component), else /tmp; the shell decides it the same way
+-- (quickshell/Core/Utils/runtime_dir.js).
+local function runtimeDir()
+	local d = os.getenv("MINFLAIR_RUNTIME_DIR")
+	if type(d) ~= "string" or #d > 64 or not d:match("^/[%w/._-]+$") or d:sub(-1) == "/" or d:find("//", 1, true) then
+		return "/tmp"
+	end
+	for part in d:sub(2):gmatch("[^/]+") do
+		if part == "." or part == ".." then
+			return "/tmp"
+		end
+	end
+	return d
+end
+
+-- The command that toggles a shell widget: one connection to its socket.
+local function widget(name)
+	return "socat - UNIX-CONNECT:" .. runtimeDir() .. "/quickshell_" .. name
+end
+
 -- ## Applications
 
 -- # Open Terminal
@@ -35,7 +56,7 @@ hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 -- # Exit Hyprland
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 -- # Lock Screen
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_lockScreen"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(widget("lockScreen")))
 -- # Toggle Floating Mode
 hl.bind(mainMod .. " + W", function() focus.toggle_float() end)
 -- # Toggle Maximize Window
@@ -133,38 +154,38 @@ hl.bind("XF86AudioStop", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/media_playe
 -- ## Quickshell Widgets
 
 -- # Toggle App Launcher
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_launcher"))
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(widget("launcher")))
 -- # Toggle Control Center
-hl.bind("CTRL + ALT + S", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_controlCenter"))
+hl.bind("CTRL + ALT + S", hl.dsp.exec_cmd(widget("controlCenter")))
 -- # Toggle Power Menu
-hl.bind("CTRL + ALT + X", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_powerMenu"))
+hl.bind("CTRL + ALT + X", hl.dsp.exec_cmd(widget("powerMenu")))
 -- # Toggle Clipboard History
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_clipboard"))
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(widget("clipboard")))
 -- # Toggle Wallpaper Selector
-hl.bind("CTRL + ALT + W", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_wallpaper"))
+hl.bind("CTRL + ALT + W", hl.dsp.exec_cmd(widget("wallpaper")))
 -- # Toggle Screenshot
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_screenshot"))
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(widget("screenshot")))
 -- # Toggle Dashboard
-hl.bind("CTRL + ALT + D", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_dashboard"))
+hl.bind("CTRL + ALT + D", hl.dsp.exec_cmd(widget("dashboard")))
 -- # Toggle Music
-hl.bind("CTRL + ALT + M", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_music"))
+hl.bind("CTRL + ALT + M", hl.dsp.exec_cmd(widget("music")))
 -- # Toggle Notifications Center
-hl.bind("CTRL + ALT + N", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_notificationsCenter"))
+hl.bind("CTRL + ALT + N", hl.dsp.exec_cmd(widget("notificationsCenter")))
 -- # Toggle System Usage
-hl.bind("CTRL + ALT + F", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_systemUsage"))
+hl.bind("CTRL + ALT + F", hl.dsp.exec_cmd(widget("systemUsage")))
 -- # Toggle Calendar
-hl.bind("CTRL + ALT + C", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_calendar"))
+hl.bind("CTRL + ALT + C", hl.dsp.exec_cmd(widget("calendar")))
 
 -- ## Quickshell Apps
 
 -- # Toggle Settings
-hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_minflair_settings"))
+hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(widget("minflair_settings")))
 -- # Toggle Package Manager
-hl.bind("CTRL + ALT + P", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_packagemanager"))
+hl.bind("CTRL + ALT + P", hl.dsp.exec_cmd(widget("packagemanager")))
 -- # Toggle Keybinds Cheat Sheet
-hl.bind(mainMod .. " + K", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_minflair_keybinds"))
+hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(widget("minflair_keybinds")))
 -- # Toggle Pomodoro
-hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd("socat - UNIX-CONNECT:/tmp/quickshell_pomodoro"))
+hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd(widget("pomodoro")))
 
 -- ## Window Groups
 

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Core.Services
+import "../../../Core/Utils/runtime_dir.js" as RuntimeDir
 
 Item {
     id: root
@@ -10,6 +11,8 @@ Item {
     property bool authenticating: false
     property bool authFailed: false
     property bool unlocking: false
+    // Its socket, in Minflair's runtime folder (runtime_dir.js: MINFLAIR_RUNTIME_DIR, else /tmp).
+    readonly property string _socketPath: RuntimeDir.socket(Quickshell.env("MINFLAIR_RUNTIME_DIR"), "lockScreen")
 
     signal authSucceeded()
     signal toggleLockRequested()
@@ -67,7 +70,7 @@ Item {
     Process {
         id: socketCleanupProc
 
-        command: ["rm", "-f", "/tmp/quickshell_lockScreen"]
+        command: ["rm", "-f", root._socketPath]
         onExited: {
             server.active = true;
         }
@@ -76,7 +79,7 @@ Item {
     SocketServer {
         id: server
 
-        path: "/tmp/quickshell_lockScreen"
+        path: root._socketPath
         active: false
 
         handler: Component {
