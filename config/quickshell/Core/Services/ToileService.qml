@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Core.Services
 import qs.Core.Utils
+import "../Utils/toile_prefs.js" as Prefs
 import "../Utils/toile_proto.js" as Proto
 pragma Singleton
 
@@ -45,6 +46,21 @@ Item {
     })
     property var scene: null
     property real sceneSerial: 0
+    // toile's own settings (`settings`, toile_prefs.js), for the Settings page's Toile section:
+    // asked when a consumer starts watching them (watchSettings), again on `toile>>settings` while
+    // one does. Never polled.
+    property var settings: []
+    // "absent" (no toile), "idle" (not asked yet), "loading", "ready", "unsupported" (toile answered
+    // something else: a toile without the verb), "error" (no answer; asking again may work).
+    readonly property string settingsStatus: toileService.available ? toileService._settingsStatus : "absent"
+    // toile's binds and gestures (`binds`), asked by the keybinds cheat sheet each time it opens.
+    property var binds: []
+    readonly property string bindsStatus: toileService.available ? toileService._bindsStatus : "absent"
+    property string _settingsStatus: "idle"
+    property string _bindsStatus: "idle"
+    property int _settingsWatchers: 0
+    property var _settingsFlight: Proto.sceneIdle()
+    property bool _bindsPending: false
     readonly property int dwellMs: 400
     // Info notices wait for the capsule's OSD to be free.
     readonly property bool osdBusy: OsdService.isOpen
@@ -101,6 +117,9 @@ Item {
                 toileService._sendWatch(true);
                 toileService.refreshScene();
             }
+            // A toile (re)loaded: its settings may have changed while nobody listened.
+            if (toileService.available && toileService._settingsWatchers > 0)
+                toileService.refreshSettings();
             // toile drops a presses lease taken before its hello at the first press: (re)lease
             // after each successful hello only.
             if (toileService.available && toileService._pressers > 0)
@@ -205,6 +224,103 @@ Item {
             if (done.again)
                 toileService.refreshScene();
 
+        });
+    }
+
+    // Reference-counted like watch: watchSettings(true) while the Toile settings show; the first
+    // watcher asks for them, and `toile>>settings` asks again while anyone watches.
+    function watchSettings(on) {
+        if (on) {
+            toileService._settingsWatchers++;
+            if (toileService._settingsWatchers === 1)
+                toileService.refreshSettings();
+
+        } else if (toileService._settingsWatchers > 0) {
+            toileService._settingsWatchers--;
+        }
+    }
+
+    // Single-flight like the scene: at most one `settings` in flight and one more afterwards.
+    function refreshSettings() {
+        if (!toileService.available)
+            return ;
+
+        let ask = Proto.sceneAsk(toileService._settingsFlight);
+        toileService._settingsFlight = ask.flight;
+        if (!ask.send)
+            return ;
+
+        if (toileService._settingsStatus !== "ready")
+            toileService._settingsStatus = "loading";
+
+        ipc.request(Prefs.cmdSettings(), function(text, reason) {
+            let done = Proto.sceneDone(toileService._settingsFlight);
+            toileService._settingsFlight = done.flight;
+            if (!toileService.available)
+                return ;
+
+            let list = Prefs.parseSettings(text);
+            if (list !== null) {
+                toileService.settings = list;
+                toileService._settingsStatus = "ready";
+            } else if (text !== null || reason === "closed") {
+                toileService.settings = [];
+                toileService._settingsStatus = "unsupported";
+            } else if (toileService._settingsStatus !== "ready") {
+                toileService._settingsStatus = "error";
+            }
+            if (done.again)
+                toileService.refreshSettings();
+
+        });
+    }
+
+    // Set one of toile's settings (`set <key> <value>`; toile persists it in its own file). The
+    // value is checked against the setting toile described (toile_prefs.js): false at once when
+    // refused. On ok the shown value changes at once (toile's `settings` event confirms it); a
+    // refusal shows toile's values again.
+    function setSetting(key, value, cb) {
+        let s = Prefs.findSetting(toileService.settings, key);
+        let cmd = s ? Prefs.cmdSet(s, value) : null;
+        let shown = (s && s.type === "num") ? Prefs.snap(s, value) : value;
+        return toileService._command(cmd, function(ok) {
+            if (ok)
+                toileService.settings = Prefs.withValue(toileService.settings, key, shown);
+            else if (cmd !== null)
+                toileService.refreshSettings();
+            if (typeof cb === "function")
+                cb(ok);
+
+        });
+    }
+
+    // Ask toile for its binds once (the cheat sheet, when it opens). False when toile is absent.
+    function fetchBinds() {
+        if (!toileService.available)
+            return false;
+
+        if (toileService._bindsPending)
+            return true;
+
+        toileService._bindsPending = true;
+        if (toileService._bindsStatus !== "ready")
+            toileService._bindsStatus = "loading";
+
+        return ipc.request(Prefs.cmdBinds(), function(text, reason) {
+            toileService._bindsPending = false;
+            if (!toileService.available)
+                return ;
+
+            let list = Prefs.parseBinds(text);
+            if (list !== null) {
+                toileService.binds = list;
+                toileService._bindsStatus = "ready";
+            } else if (text !== null || reason === "closed") {
+                toileService.binds = [];
+                toileService._bindsStatus = "unsupported";
+            } else if (toileService._bindsStatus !== "ready") {
+                toileService._bindsStatus = "error";
+            }
         });
     }
 
@@ -328,6 +444,12 @@ Item {
             toileService._lastWatchMs = 0;
             renewTimer.stop();
             pressRenewTimer.stop();
+            // toile's settings and binds belong to the toile that went away.
+            toileService.settings = [];
+            toileService._settingsStatus = "idle";
+            toileService._settingsFlight = Proto.sceneIdle();
+            toileService.binds = [];
+            toileService._bindsStatus = "idle";
         }
     }
 
@@ -340,7 +462,7 @@ Item {
         if (ev === null)
             return ;
 
-        if (ev.kind !== "notice" && ev.kind !== "hud" && ev.kind !== "press") {
+        if (ev.kind !== "notice" && ev.kind !== "hud" && ev.kind !== "press" && ev.kind !== "settings") {
             if (toileService._helloInFlight)
                 toileService._heldEvents = Proto.holdEvent(toileService._heldEvents, ev);
 
@@ -375,6 +497,11 @@ Item {
                     toileService.refreshScene();
 
             }
+            break;
+        case "settings":
+            if (toileService._settingsWatchers > 0)
+                toileService.refreshSettings();
+
             break;
         case "scene":
             toileService._renewWatch();

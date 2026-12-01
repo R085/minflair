@@ -69,6 +69,10 @@ function parseEvent(data) {
     // "press": a pointer press that went to no layer surface, while leased (`presses 1`). No field.
     if (data === "press")
         return { kind: "press" };
+    // "settings": one of toile's settings changed (retours-4); the HUD asks `settings` again if it
+    // shows them. No field.
+    if (data === "settings")
+        return { kind: "settings" };
     var comma = data.indexOf(",");
     if (comma <= 0)
         return null;
