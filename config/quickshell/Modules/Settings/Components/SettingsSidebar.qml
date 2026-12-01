@@ -69,7 +69,7 @@ AppSidebar {
 
     // Toile (Tab 9)
     SidebarNavItem {
-        iconName: "layout"
+        iconName: "layout-filled"
         labelText: "Toile"
         isActive: sidebarRoot.activeTab === 9
         onRowClicked: sidebarRoot.tabClicked(9)

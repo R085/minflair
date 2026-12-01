@@ -1,2 +1,10 @@
 module qs.Core.Components
 TestStubMarker 1.0 TestStubMarker.qml
+ThemedText 1.0 ThemedText.qml
+ThemedButton 1.0 ThemedButton.qml
+AppContainer 1.0 AppContainer.qml
+AppGroup 1.0 AppGroup.qml
+SettingRowTemplate 1.0 SettingRowTemplate.qml
+ThemedSlider 1.0 ThemedSlider.qml
+ThemedSelect 1.0 ThemedSelect.qml
+SvgIconButton 1.0 SvgIconButton.qml

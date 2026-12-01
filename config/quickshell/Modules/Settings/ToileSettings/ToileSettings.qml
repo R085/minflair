@@ -18,7 +18,7 @@ AppContainer {
     AppGroup {
         visible: !toileController.ready
         title: "Toile"
-        icon: "layout"
+        icon: "layout-filled"
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -51,15 +51,22 @@ AppContainer {
             readonly property var entry: modelData
 
             title: group.entry.group
-            icon: "layout"
+            icon: "layout-filled"
 
             Repeater {
                 model: group.entry.keys
 
+                // ToileSettingRow has required properties: the Repeater then gives modelData and index
+                // only as required properties of the delegate, never as context names.
                 ToileSettingRow {
+                    id: settingRow
+
+                    required property string modelData
+                    required property int index
+
                     controller: toileController
-                    key: modelData
-                    type: group.entry.types[index]
+                    key: settingRow.modelData
+                    type: group.entry.types[settingRow.index]
                 }
 
             }

@@ -29,6 +29,25 @@ Item {
         }
     }
 
+    // The page itself, on the stand-ins of Minflair's controls (tests/toile/qml_stubs).
+    Component {
+        id: pageFactory
+
+        ToileSettings {
+            width: 400
+            height: 400
+        }
+    }
+
+    function collect(item, name, out) {
+        let found = out || [];
+        if (item.objectName === name)
+            found.push(item);
+        for (let i = 0; i < item.children.length; i++)
+            collect(item.children[i], name, found);
+        return found;
+    }
+
     function callsOf(verb) {
         return ToileService.calls.filter((c) => c.verb === verb);
     }
@@ -96,6 +115,44 @@ Item {
             compare(c.format("swipe", "inverted"), "Inversé");
             compare(c.format("pan_inertia", false), "désactivé");
             compare(c.format("nope", 1), "");
+        }
+
+        function test_page_rows_bind_their_setting() {
+            let page = createTemporaryObject(pageFactory, scene);
+            let rows = scene.collect(page, "toileSettingRow");
+            compare(rows.map((r) => r.key + "|" + r.type), ["pan_inertia|bool", "pan_speed|num", "swipe|enum"]);
+            for (let r of rows)
+                verify(r.setting !== null, r.key);
+        }
+
+        function test_page_controls_send_set() {
+            let page = createTemporaryObject(pageFactory, scene);
+            let rows = scene.collect(page, "toileSettingRow");
+            let toggle = scene.collect(rows[0], "toileToggle")[0];
+            let slider = scene.collect(rows[1], "toileSlider")[0];
+            let segments = scene.collect(rows[2], "toileSegments")[0];
+            verify(toggle.visible && !scene.collect(rows[1], "toileToggle")[0].visible);
+            compare(toggle.checked, true);
+            compare(slider.value, 1);
+            compare(segments.currentValue, "natural");
+            verify(!scene.collect(rows[2], "toileSelect")[0].visible, "two choices: segments, not a list");
+            toggle.toggled(false);
+            segments.activated("inverted");
+            slider.moved(2);
+            tryVerify(() => scene.callsOf("set").length === 3, 1000);
+            compare(JSON.stringify(scene.callsOf("set").map((c) => [c.key, c.value])),
+                    JSON.stringify([["pan_inertia", false], ["swipe", "inverted"], ["pan_speed", 2]]));
+            compare(segments.currentValue, "inverted");
+            compare(slider.value, 2);
+        }
+
+        function test_page_refused_switch_shows_toile_value() {
+            let page = createTemporaryObject(pageFactory, scene);
+            let toggle = scene.collect(scene.collect(page, "toileSettingRow")[0], "toileToggle")[0];
+            ToileService.answer = false;
+            toggle.checked = false;     // the click
+            toggle.toggled(false);
+            compare(toggle.checked, true);
         }
 
         function test_says_why_it_is_empty() {

@@ -183,3 +183,32 @@ test("layout_changes_with_the_list_not_the_values", () => {
     assert.notEqual(S.layout(list.slice(1)), l);
     assert.equal(S.layout(null), "[]");
 });
+
+test("toile_real_settings_reply", () => {
+    // toile-beta c8dc464 (plugin/src/settings.cpp): every field always present, null min/max/step outside
+    // num, choices [].
+    const e = (key, type, value, def, min, max, step, label, group) =>
+        ({ key, type, value, default: def, min, max, step, choices: [], label, help: "…", group });
+    const reply = JSON.stringify([
+        e("follow_new_windows", "bool", true, true, null, null, null, "Montrer les nouvelles fenêtres", "Caméra"),
+        e("glide_ms", "num", 220, 220, 0, 600, 20, "Durée des glissements", "Caméra"),
+        e("pan_inertia", "bool", true, true, null, null, null, "Inertie du déplacement", "Pavé tactile"),
+        e("pan_speed", "num", 1, 1, 0.5, 3, 0.1, "Vitesse du déplacement", "Pavé tactile"),
+        e("swipe4_reverse", "bool", false, false, null, null, null, "Inverser le balayage à quatre doigts", "Pavé tactile"),
+        e("zoom_speed", "num", 1, 1, 0.5, 2, 0.1, "Vitesse du zoom", "Zoom"),
+    ]);
+    const list = S.parseSettings(reply);
+    same(list.map((s) => s.key), ["follow_new_windows", "glide_ms", "pan_inertia", "pan_speed", "swipe4_reverse", "zoom_speed"]);
+    same(JSON.parse(S.layout(list)).map((g) => g.group), ["Caméra", "Pavé tactile", "Zoom"]);
+    const by = (k) => S.findSetting(list, k);
+    assert.equal(S.cmdSet(by("follow_new_windows"), false), "toile set follow_new_windows 0");
+    assert.equal(S.cmdSet(by("glide_ms"), 233), "toile set glide_ms 240");
+    assert.equal(S.cmdSet(by("pan_speed"), 1.27), "toile set pan_speed 1.3");
+    assert.equal(S.cmdSet(by("zoom_speed"), 0.1), "toile set zoom_speed 0.5");
+    // toile's limits: key [a-z0-9_] <= 32 bytes, value <= 32 bytes of [A-Za-z0-9._+-].
+    for (const s of list) {
+        assert.match(s.key, /^[a-z0-9_]{1,32}$/);
+        const v = S.encodeValue(s, s.type === "bool" ? !s.value : s.max);
+        assert.match(v, /^[A-Za-z0-9._+-]{1,32}$/, s.key);
+    }
+});

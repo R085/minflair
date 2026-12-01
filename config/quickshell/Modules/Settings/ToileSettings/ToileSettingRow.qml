@@ -10,6 +10,8 @@ import qs.Modules.Settings.Components
 ColumnLayout {
     id: row
 
+    objectName: "toileSettingRow"
+
     required property var controller
     required property string key
     required property string type
@@ -48,6 +50,7 @@ ColumnLayout {
     SettingToggle {
         id: toggle
 
+        objectName: "toileToggle"
         visible: row.type === "bool"
         Layout.fillWidth: true
         label: row.label
@@ -90,6 +93,7 @@ ColumnLayout {
             ThemedSlider {
                 id: slider
 
+                objectName: "toileSlider"
                 Layout.preferredWidth: 220
                 Layout.fillWidth: false
                 from: row.setting && row.type === "num" ? row.setting.min : 0
@@ -116,6 +120,7 @@ ColumnLayout {
 
     // enum: segments up to three choices, a list beyond.
     SettingSegmented {
+        objectName: "toileSegments"
         visible: row.type === "enum" && row.setting !== null && row.setting.choices.length <= 3
         Layout.fillWidth: true
         label: row.label
@@ -138,6 +143,9 @@ ColumnLayout {
     }
 
     ThemedSelect {
+        id: select
+
+        objectName: "toileSelect"
         visible: row.type === "enum" && row.setting !== null && row.setting.choices.length > 3
         Layout.fillWidth: true
         label: row.label
@@ -159,8 +167,12 @@ ColumnLayout {
         }
         onActivated: (index) => {
             if (row.setting && index >= 0 && index < row.setting.choices.length)
-                row.controller.apply(row.key, row.setting.choices[index].value);
+                row.controller.apply(row.key, row.setting.choices[index].value, function(ok) {
+                // Refused: the list shows toile's choice again (its bound index did not change).
+                if (!ok)
+                    select.currentIndexChanged();
 
+            });
         }
     }
 

@@ -6,7 +6,10 @@ import QtQuick
 QtObject {
     property real durationFactor: 1
     property string fontFamily: ""
+    property int size3Xs: 2
+    property int size2Xs: 4
     property int sizeXs: 8
+    property int sizeSm: 12
     property int sizeMd: 14
     property int sizeLg: 16
     property int size2Xl: 24

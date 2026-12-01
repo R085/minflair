@@ -1,0 +1,3 @@
+module qs.Modules.Settings.Components
+SettingToggle 1.0 SettingToggle.qml
+SettingSegmented 1.0 SettingSegmented.qml
