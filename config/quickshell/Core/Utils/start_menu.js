@@ -265,9 +265,13 @@ function move(sections, cursor, key) {
 
 // ---- Header -----------------------------------------------------------------------------------
 
-// French greets "Bonjour" all day, "Bonsoir" from the evening.
-function greeting(hour) {
-    return (hour >= 5 && hour < 18) ? "Bonjour" : "Bonsoir";
+// French greets "Bonjour" all day, "Bonsoir" from the evening; English "Hello", "Good evening"
+// (lang: lang.js's "fr" or "en"; French when not given).
+function greeting(hour, lang) {
+    var day = hour >= 5 && hour < 18;
+    if (lang === "en")
+        return day ? "Hello" : "Good evening";
+    return day ? "Bonjour" : "Bonsoir";
 }
 
 // "r" -> "R", "" -> "".

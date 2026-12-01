@@ -7,20 +7,29 @@ import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
+import "../../Core/Utils/lang.js" as Lang
 import "../../Core/Utils/start_menu.js" as StartMenu
+import "../../Core/Utils/start_search.js" as Search
 import "../../Core/Utils/toile_proto.js" as Proto
 import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 
 // The start menu: the star of the bar (and CTRL + ALT + D) opens it, more than the launcher of
-// SUPER + A. From the top: who and when; a search field that hands what is typed to the launcher;
-// the pinned applications (suggestions while none is); the recent ones; toile's saved places (go
-// there); quick actions; GitHub, folded.
+// SUPER + A. From the top: who and when; a search field; the pinned applications (suggestions while
+// none is); the recent ones; toile's saved places (go there); quick actions; GitHub, folded.
 //
-// Keyboard: the search field has the focus when it opens, and typing goes to the launcher. Down or
-// Tab enter the sections; the arrows move in a grid and from one section to the next (up from the
-// first row is the search field again), Tab / Shift + Tab jump a section, Home / End; Enter or Space
-// act; Ctrl + P pins or unpins the application under the cursor; any letter typed goes to the
-// launcher; Escape closes. A right click pins or unpins too. The keyboard's way is start_menu.js.
+// Search, in the menu itself: what is typed shows the applications first, then the files of the
+// folders chosen in Settings > Search (FileSearchService: the XDG user folders by default), then the
+// actions, and last the launcher (its commands, calculator, web search) with the text. Enter opens
+// the best result (accented); a file opens with xdg-open, Ctrl + Enter (or the folder button, or a
+// right click) opens the folder holding it. The files are read only once something is typed, and
+// dropped when the menu closes.
+//
+// Keyboard: the search field has the focus when it opens: type at once. Down or Tab enter the
+// sections (or the results); the arrows move in a grid and from one section to the next (up from
+// the first row is the search field again), Tab / Shift + Tab jump a section, Home / End; Enter
+// (or Space, but while searching) acts; Ctrl + P pins or unpins the application under the cursor;
+// a letter typed anywhere goes to the search field; Escape closes. A right click pins or unpins too.
+// The keyboard's way is start_menu.js. Texts in the OS's language (lang.js).
 FocusScope {
     id: root
 
@@ -30,6 +39,13 @@ FocusScope {
     // Kept for the hosts that set it: the menu is one column whatever the host.
     property bool isVertical: true
     readonly property int menuWidth: 440
+    // The OS's language (lang.js), as FileSearchService reads it.
+    readonly property string lang: FileSearchService.lang
+    readonly property string query: searchBar.text
+    readonly property bool searching: searchModel.active
+    // Open now (whatever the host): the files are let go when it closes.
+    readonly property bool menuOpen: AppState.isWidgetOpen("dashboard")
+    property bool _filesHeld: false
     // The keyboard's order of the sections.
     readonly property int secApps: 0
     readonly property int secRecent: 1
@@ -48,28 +64,13 @@ FocusScope {
     readonly property var places: (root.visible && root.toileHere) ? Proto.placesPills(ToileService.placesMask, ToileService.currentPlace).filter((p) => {
         return p.saved;
     }) : []
-    readonly property var actions: [{
-        "id": "settings",
-        "label": "Réglages",
-        "icon": "tune"
-    }, {
-        "id": "keybinds",
-        "label": "Raccourcis",
-        "icon": "keyboard"
-    }, {
-        "id": "capture",
-        "label": "Capture",
-        "icon": "capture"
-    }, {
-        "id": "lock",
-        "label": "Verrouiller",
-        "icon": "lock"
-    }, {
-        "id": "power",
-        "label": "Éteindre",
-        "icon": "power"
-    }]
-    readonly property var sections: [{
+    // The quick actions: the search's own (start_search.js actionList), in the OS's language.
+    readonly property var actions: Search.actionList(root.lang, []).filter((a) => {
+        return ["settings", "keybinds", "capture", "lock", "power"].indexOf(a.id) !== -1;
+    })
+    // While searching, the results' three sections (StartSearchModel); else the menu's.
+    readonly property var sections: root.searching ? searchModel.sections : root.browseSections
+    readonly property var browseSections: [{
         "count": root.appTiles.length,
         "cols": 4
     }, {
@@ -101,6 +102,10 @@ FocusScope {
     }
     // The shell's clock, read only while the menu shows (hidden, its header follows nothing).
     readonly property date now: root.visible ? SystemInfoService.currentTime : new Date(0)
+
+    function tr(fr, en) {
+        return Lang.pick(root.lang, fr, en);
+    }
 
     function isCurrent(s, i) {
         return root.cursor.s === s && root.cursor.i === i;
@@ -138,7 +143,7 @@ FocusScope {
             keyArea.forceActiveFocus();
     }
 
-    // What was typed goes to the launcher (SUPER + A), which this menu gives way to.
+    // The launcher (SUPER + A) with the text: its commands, calculator, web search.
     // The drawer's widget opens first, then this menu closes: the shell's keyboard never goes away
     // in between.
     function openLauncher(query) {
@@ -158,6 +163,46 @@ FocusScope {
         Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.exec_cmd(" + JSON.stringify(cmd) + ")" : "exec " + cmd);
     }
 
+    // A file or folder of the search with xdg-open (an argument, never a shell line); folder: the one
+    // holding it. Only an absolute, clean path (the index's, checked again).
+    function openFile(path, folder) {
+        let target = folder ? Search.parentDir(path) : path;
+        if (typeof target !== "string" || Search.cleanRoot(target) !== target)
+            return ;
+
+        root.close();
+        Quickshell.execDetached(["xdg-open", target]);
+    }
+
+    // A result of the search (StartSearchModel.at); folder: its folder (files only).
+    function activateResult(r, folder) {
+        if (!r)
+            return ;
+
+        if (r.kind === "app") {
+            root.launch(r.item);
+        } else if (r.kind === "file") {
+            root.openFile(r.item.path, folder === true);
+        } else if (r.kind === "action") {
+            if (r.item.id === "place")
+                root.goPlace(r.item.n);
+            else if (r.item.id === "launcher")
+                root.openLauncher(root.query);
+            else
+                root.runAction(r.item.id);
+        }
+    }
+
+    // A key typed while the cursor is in the sections: back to the search field, with it
+    // (erase: Backspace).
+    function typeInSearch(text, erase) {
+        root.focusSearch();
+        if (erase === true)
+            searchBar.text = searchBar.text.slice(0, -1);
+        else
+            searchBar.text = searchBar.text + text;
+    }
+
     function goPlace(n) {
         root.close();
         ToileService.gotoPlace(n);
@@ -167,6 +212,11 @@ FocusScope {
         switch (id) {
         case "settings":
             root.close();
+            AppState.openWidget("minflair_settings");
+            break;
+        case "search-settings":
+            root.close();
+            AppState.pendingSettingsTab = 10;
             AppState.openWidget("minflair_settings");
             break;
         case "keybinds":
@@ -191,6 +241,10 @@ FocusScope {
 
     // The application under the cursor, or null.
     function cursorApp() {
+        if (root.searching) {
+            let r = searchModel.at(root.cursor.s, root.cursor.i);
+            return (r && r.kind === "app") ? r.item : null;
+        }
         if (root.cursor.s === root.secApps)
             return root.appTiles[root.cursor.i] || null;
 
@@ -200,8 +254,12 @@ FocusScope {
         return null;
     }
 
-    function activate() {
+    function activate(folder) {
         let c = root.cursor;
+        if (root.searching) {
+            root.activateResult(searchModel.at(c.s, c.i), folder);
+            return ;
+        }
         switch (c.s) {
         case root.secApps:
         case root.secRecent: {
@@ -273,8 +331,17 @@ FocusScope {
             break;
         case Qt.Key_Return:
         case Qt.Key_Enter:
+            root.activate(ctrl);
+            break;
         case Qt.Key_Space:
-            root.activate();
+            // Searching, a space is part of the text.
+            if (root.searching)
+                root.typeInSearch(" ");
+            else
+                root.activate(false);
+            break;
+        case Qt.Key_Backspace:
+            root.typeInSearch("", true);
             break;
         case Qt.Key_Escape:
             root.close();
@@ -291,9 +358,9 @@ FocusScope {
 
                 break;
             }
-            // A letter typed anywhere: the search.
+            // A letter typed anywhere: the search field.
             if (!ctrl && !alt && event.text && event.text.length > 0 && event.text.charCodeAt(0) > 32) {
-                root.openLauncher(event.text);
+                root.typeInSearch(event.text);
                 break;
             }
             return ;
@@ -303,6 +370,42 @@ FocusScope {
 
     implicitWidth: root.menuWidth
     implicitHeight: column.implicitHeight
+    // Something typed: the files are read (and renewed when old) for as long as the menu is open.
+    onSearchingChanged: {
+        root.cursor = {
+            "s": -1,
+            "i": 0
+        };
+        if (root.searching && !root._filesHeld) {
+            root._filesHeld = true;
+            FileSearchService.acquire(true);
+        }
+    }
+    onQueryChanged: {
+        // A new text: the cursor back on the field (Enter opens the new best result).
+        if (root.cursor.s !== -1)
+            root.cursor = {
+                "s": -1,
+                "i": 0
+            };
+
+    }
+    onMenuOpenChanged: {
+        if (root.menuOpen)
+            return ;
+
+        searchBar.text = "";
+        if (root._filesHeld) {
+            root._filesHeld = false;
+            FileSearchService.release();
+        }
+    }
+    Component.onDestruction: {
+        if (root._filesHeld) {
+            root._filesHeld = false;
+            FileSearchService.release();
+        }
+    }
     onSectionsChanged: {
         // An application unpinned, a place forgotten: the cursor stays on something.
         if (root.cursor.s >= 0) {
@@ -355,6 +458,17 @@ FocusScope {
             id: appsOut
         }
 
+    }
+
+    StartSearchModel {
+        id: searchModel
+
+        query: root.query
+        apps: root.allApps
+        files: FileSearchService.files
+        filesEnabled: FileSearchService.filesEnabled
+        places: root.places
+        lang: root.lang
     }
 
     // The keyboard's target while the cursor is in the sections.
@@ -413,7 +527,7 @@ FocusScope {
 
                 ThemedText {
                     Layout.fillWidth: true
-                    text: StartMenu.greeting(root.now.getHours()) + (root.userName !== "" ? ", " + root.userName : "")
+                    text: StartMenu.greeting(root.now.getHours(), root.lang) + (root.userName !== "" ? ", " + root.userName : "")
                     customSize: Constants.sizeMd
                     font.bold: true
                     elide: Text.ElideRight
@@ -421,7 +535,7 @@ FocusScope {
 
                 ThemedText {
                     Layout.fillWidth: true
-                    text: StartMenu.capitalize(Qt.locale("fr_FR").toString(root.now, "dddd d MMMM"))
+                    text: StartMenu.capitalize(Qt.locale(root.lang === "fr" ? "fr_FR" : "en_US").toString(root.now, root.lang === "fr" ? "dddd d MMMM" : "dddd, MMMM d"))
                     color: Theme.muted
                     elide: Text.ElideRight
                 }
@@ -441,18 +555,14 @@ FocusScope {
 
             Layout.fillWidth: true
             preferredHeight: Constants.size4Xl
-            placeholderText: "Rechercher une application, > une commande, un calcul…"
+            placeholderText: root.tr("Chercher applis, fichiers, actions…", "Search apps, files, actions…")
             autoFocus: false
-            onSearchRequested: (text) => {
-                if (text === "")
-                    return ;
-
-                searchBar.text = "";
-                root.openLauncher(text);
-            }
-            onAccepted: root.openLauncher("")
+            // Enter: the best result (Ctrl + Enter: its folder).
             textField.Keys.onPressed: (event) => {
-                if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
+                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && root.searching) {
+                    root.activateResult(searchModel.at(searchModel.best().s, searchModel.best().i), (event.modifiers & Qt.ControlModifier) !== 0);
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
                     root.moveCursor("tab");
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Backtab) {
@@ -465,15 +575,76 @@ FocusScope {
             }
         }
 
+        // The search's results, in place of the sections while something is typed.
+        Repeater {
+            model: root.searching ? 3 : 0
+
+            ColumnLayout {
+                id: resultSection
+
+                required property int index
+                readonly property var results: resultSection.index === 0 ? searchModel.appResults : (resultSection.index === 1 ? searchModel.fileResults : searchModel.actionResults)
+                readonly property bool indexing: resultSection.index === 1 && FileSearchService.status === "scanning"
+
+                Layout.fillWidth: true
+                spacing: Constants.size2Xs
+                visible: resultSection.results.length > 0 || resultSection.indexing
+
+                StartSectionLabel {
+                    text: [root.tr("Applications", "Apps"), root.tr("Fichiers", "Files"), root.tr("Actions", "Actions")][resultSection.index]
+                    hint: resultSection.indexing ? root.tr("Indexation des fichiers…", "Indexing the files…") : (resultSection.index === 1 ? root.tr("Ctrl + Entrée : ouvrir le dossier", "Ctrl + Enter: open folder") : "")
+                }
+
+                Repeater {
+                    model: resultSection.results
+
+                    StartResultRow {
+                        id: resultRow
+
+                        required property var modelData
+                        required property int index
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 44
+                        kind: ["app", "file", "action"][resultSection.index]
+                        item: resultRow.modelData
+                        title: resultSection.index === 0 ? resultRow.modelData.name : (resultSection.index === 1 ? resultRow.modelData.name : resultRow.modelData.label)
+                        subtitle: {
+                            if (resultSection.index === 0)
+                                return root.tr("Application", "App");
+
+                            if (resultSection.index === 1)
+                                return Search.tildePath(resultRow.modelData.parent, FileSearchService.home);
+
+                            return resultRow.modelData.id === "launcher" ? "« " + root.query.trim() + " »" : "";
+                        }
+                        folderLabel: root.tr("Ouvrir le dossier", "Open the folder")
+                        best: root.cursor.s === -1 && searchModel.best().s === resultSection.index && resultRow.index === 0
+                        current: root.isCurrent(resultSection.index, resultRow.index)
+                        onCurrentChanged: {
+                            if (resultRow.current)
+                                root.ensureVisible(resultRow);
+
+                        }
+                        onActivated: root.activateResult(searchModel.at(resultSection.index, resultRow.index), false)
+                        onOpenFolder: root.activateResult(searchModel.at(resultSection.index, resultRow.index), true)
+                    }
+
+                }
+
+            }
+
+        }
+
         // Pinned applications, or suggestions while none is.
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
-            visible: root.appTiles.length > 0
+            visible: !root.searching && root.appTiles.length > 0
 
             StartSectionLabel {
-                text: root.suggesting ? "Suggestions" : "Épinglées"
-                hint: root.suggesting ? "Clic droit ou Ctrl + P : épingler" : ""
+                text: root.suggesting ? root.tr("Suggestions", "Suggestions") : root.tr("Épinglées", "Pinned")
+                hint: root.suggesting ? root.tr("Clic droit ou Ctrl + P : épingler", "Right click or Ctrl + P: pin") : ""
             }
 
             Grid {
@@ -538,10 +709,10 @@ FocusScope {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Constants.size2Xs
-            visible: root.recent.length > 0
+            visible: !root.searching && root.recent.length > 0
 
             StartSectionLabel {
-                text: "Récentes"
+                text: root.tr("Récentes", "Recent")
             }
 
             Repeater {
@@ -603,11 +774,11 @@ FocusScope {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
-            visible: root.toileHere
+            visible: !root.searching && root.toileHere
 
             StartSectionLabel {
-                text: "Lieux"
-                hint: root.places.length > 0 ? "" : "Aucun lieu : Super + Ctrl + 1…9 garde la vue"
+                text: root.tr("Lieux", "Places")
+                hint: root.places.length > 0 ? "" : root.tr("Aucun lieu : Super + Ctrl + 1…9 garde la vue", "No place yet: Super + Ctrl + 1…9 keeps the view")
             }
 
             Grid {
@@ -641,7 +812,7 @@ FocusScope {
 
                         ThemedText {
                             anchors.centerIn: parent
-                            text: "Lieu " + placeTile.modelData.n
+                            text: root.tr("Lieu ", "Place ") + placeTile.modelData.n
                             font.bold: placeTile.selected
                             color: placeTile.selected ? Theme.accent : Theme.fg
                         }
@@ -659,6 +830,7 @@ FocusScope {
             id: actionGrid
 
             Layout.fillWidth: true
+            visible: !root.searching
             columns: 5
             columnSpacing: Constants.size2Xs
 
@@ -672,7 +844,7 @@ FocusScope {
                     required property int index
 
                     width: (actionGrid.width - actionGrid.columnSpacing * 4) / 5
-                    height: 64
+                    height: 76
                     current: root.isCurrent(root.secActions, actionTile.index)
                     onCurrentChanged: {
                         if (actionTile.current)
@@ -695,9 +867,14 @@ FocusScope {
 
                         ThemedText {
                             Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: actionTile.width - Constants.sizeXs
+                            horizontalAlignment: Text.AlignHCenter
                             text: actionTile.modelData.label
                             customSize: Constants.sizeXs + 3
                             color: Theme.muted
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                         }
 
                     }
@@ -713,6 +890,7 @@ FocusScope {
             id: githubHeader
 
             Layout.fillWidth: true
+            visible: !root.searching
             Layout.preferredHeight: 40
             current: root.isCurrent(root.secGithub, 0)
             onCurrentChanged: {
@@ -760,7 +938,7 @@ FocusScope {
 
         Loader {
             Layout.fillWidth: true
-            active: root.githubOpen
+            active: root.githubOpen && !root.searching
             visible: active
 
             sourceComponent: ColumnLayout {
