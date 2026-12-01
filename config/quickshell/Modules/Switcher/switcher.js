@@ -184,6 +184,20 @@ function fromHyprClients(text) {
     });
 }
 
+// The message of a connection to /tmp/quickshell_switcher: toile's binds write "next" (ALT + Tab)
+// or "prev" (ALT + SHIFT + Tab), one line; while ALT is held each further Tab is a new connection
+// that steps the selection. "commit" (ALT's release) and "cancel" are accepted too. A connection
+// closed without a line is "" (a bare `socat` connect: next, or back while SHIFT is held). Anything
+// else: null (ignored).
+function socketVerb(line) {
+    if (line === null || line === undefined)
+        return "";
+    if (typeof line !== "string" || line.length > 64)
+        return null;
+    var v = line.trim();
+    return (v === "" || v === "next" || v === "prev" || v === "commit" || v === "cancel") ? v : null;
+}
+
 // What a row shows under the title: the class, and the place it is on (toile).
 function subtitle(w) {
     if (w === null || typeof w !== "object")

@@ -153,3 +153,27 @@ test("proto_windows_and_show", () => {
     assert.equal(P.parseWindows(many).length, 256);
     assert.equal(P.parseWindows(JSON.stringify([{ address: "0x1", title: "x".repeat(1000) }]))[0].title.length, 256);
 });
+
+// toile's binds (task J3, final): `printf 'next\n' | socat ...` / `prev`, each Tab a new connection.
+test("socket_verbs", () => {
+    assert.equal(S.socketVerb("next"), "next");
+    assert.equal(S.socketVerb("prev\r"), "prev");
+    assert.equal(S.socketVerb(" commit "), "commit");
+    assert.equal(S.socketVerb("cancel"), "cancel");
+    assert.equal(S.socketVerb(""), "", "a bare connect");
+    assert.equal(S.socketVerb(null), "", "closed without a line");
+    assert.equal(S.socketVerb("toggle"), null);
+    assert.equal(S.socketVerb("next".repeat(20)), null, "bounded");
+});
+
+test("each_further_tab_steps_never_closes", () => {
+    let r = S.open(S.initial(), 1, 0);            // next: opens
+    r = S.listed(r.state, r.state.seq, W(4));
+    for (const [dir, want] of [[1, 2], [1, 3], [1, 0], [-1, 3], [-1, 2]]) {
+        r = S.open(r.state, dir, 10);             // a new connection while open
+        assert.equal(r.state.phase, "open", "still open");
+        assert.equal(r.fetch, false, "no new list");
+        assert.equal(r.state.index, want);
+    }
+    assert.equal(S.release(r.state, 20).show, "0xc");
+});

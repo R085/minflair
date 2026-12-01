@@ -5,21 +5,21 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "../../Core/Utils/toile_proto.js" as Proto
+import "switcher.js" as Sw
 
 // The Alt + Tab switcher (retours-4 L1): the sockets that drive it, its window while it is open
 // (on the focused monitor, the keyboard exclusively its own), and the plain-Hyprland halves of
 // SwitcherCore (the clients' list, the focus).
 //
-// Sockets, like every Minflair module (`socat - UNIX-CONNECT:/tmp/quickshell_<name>`, a connection
-// is the message):
-// - /tmp/quickshell_switcher: ALT + Tab (toile's bind, task J3, on the canvas and off it). Opens,
-//   or moves to the next window while open (back while SHIFT is held: ALT + SHIFT + Tab through
-//   the same socket);
-// - /tmp/quickshell_switcher_prev: ALT + SHIFT + Tab, when bound apart: opens on the oldest
-//   window, or moves back;
-// - /tmp/quickshell_switcher_commit: ALT's release, when a release bind sends it (it also comes as
-//   the window's own key event while the switcher has the keyboard). It closes a quick tap whose
-//   release came before the switcher had the keyboard.
+// Sockets (`/tmp/quickshell_<name>`, one message per connection):
+// - /tmp/quickshell_switcher: toile's binds (task J3, on the canvas and off it) write one line,
+//   `next` (ALT + Tab) or `prev` (ALT + SHIFT + Tab). Closed, it opens; open, it steps the selection
+//   (while ALT is held Hyprland's bind takes every Tab: each one is a new connection). Also
+//   `commit` (ALT's release) and `cancel`. A bare connect without a line is `next` (back while
+//   SHIFT is held), as for the other modules;
+// - /tmp/quickshell_switcher_prev, /tmp/quickshell_switcher_commit: the same as `prev` and
+//   `commit`, for binds that only connect. ALT's release also comes as the window's own key event
+//   while the switcher has the keyboard; a release bind closes a quick tap released before that.
 // Nothing is mapped and nothing runs while it is closed.
 Item {
     id: root
@@ -46,16 +46,37 @@ Item {
         return screens.length > 0 ? screens[0] : null;
     }
 
-    function _onSocket(which) {
-        if (which === "switcher") {
+    // which: the socket's name; verb: its line (switcher.js socketVerb).
+    function _onSocket(which, line) {
+        if (which === "switcher_prev") {
+            core.prev();
+            return ;
+        }
+        if (which === "switcher_commit") {
+            core.release();
+            return ;
+        }
+        switch (Sw.socketVerb(line)) {
+        case "next":
+            core.next();
+            break;
+        case "prev":
+            core.prev();
+            break;
+        case "commit":
+            core.release();
+            break;
+        case "cancel":
+            core.cancel();
+            break;
+        case "":
             if (core.active && root._shiftHeld)
                 core.prev();
             else
                 core.next();
-        } else if (which === "switcher_prev") {
-            core.prev();
-        } else {
-            core.release();
+            break;
+        default:
+            break;
         }
     }
 
@@ -116,21 +137,27 @@ Item {
         id: openSocket
 
         name: "switcher"
-        onMessage: root._onSocket(openSocket.name)
+        onMessage: (line) => {
+            return root._onSocket(openSocket.name, line);
+        }
     }
 
     SwitcherSocket {
         id: prevSocket
 
         name: "switcher_prev"
-        onMessage: root._onSocket(prevSocket.name)
+        onMessage: (line) => {
+            return root._onSocket(prevSocket.name, line);
+        }
     }
 
     SwitcherSocket {
         id: commitSocket
 
         name: "switcher_commit"
-        onMessage: root._onSocket(commitSocket.name)
+        onMessage: (line) => {
+            return root._onSocket(commitSocket.name, line);
+        }
     }
 
     // Mapped only while open: the keyboard is the switcher's only then.
@@ -182,14 +209,15 @@ Item {
 
     }
 
-    // One socket: a connection is the message (as WidgetLoader's).
+    // One socket. A client writes one line (toile's binds: `printf 'next\n' | socat - ...`) and
+    // closes: the line is the message; a client that closes without a line sends "" (a bare
+    // connect, as WidgetLoader's). One message per connection, then it is closed.
     component SwitcherSocket: SocketServer {
         id: server
 
         required property string name
 
-        // A client connected: the message.
-        signal message()
+        signal message(string line)
 
         path: "/tmp/quickshell_" + server.name
         active: false
@@ -199,14 +227,33 @@ Item {
             Socket {
                 id: client
 
-                onConnectedChanged: {
-                    if (client.connected) {
-                        server.message();
-                        Qt.callLater(() => {
+                property bool done: false
+
+                function finish(line) {
+                    if (client.done)
+                        return ;
+
+                    client.done = true;
+                    server.message(line);
+                    Qt.callLater(() => {
+                        if (client.connected)
                             client.connected = false;
-                        });
+
+                    });
+                }
+
+                onConnectedChanged: {
+                    if (!client.connected)
+                        client.finish("");
+
+                }
+
+                parser: SplitParser {
+                    onRead: (data) => {
+                        return client.finish(data);
                     }
                 }
+
             }
 
         }
