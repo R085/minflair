@@ -71,7 +71,7 @@ Item {
         if (!id)
             return false;
 
-        return id === "dashboard" || id === "controlCenter" || id === "notificationsCenter" || id === "music" || id === "calendar" || id === "systemUsage" || id.startsWith("systemTray_");
+        return id === "dashboard" || id === "controlCenter" || id === "notificationsCenter" || id === "music" || id === "calendar" || id === "systemUsage" || id === "capsule" || id.startsWith("systemTray_");
     }
 
     function isCenterWidget(id) {
@@ -232,7 +232,9 @@ Item {
         if (widgetId === "dashboard")
             return "left";
 
-        if (widgetId === "music" || widgetId === "calendar" || widgetId === "systemUsage")
+        // The capsule's mini launcher (its row of widgets) shares the capsule's slot: opening one of
+        // its panels folds the row, opening the row folds the panel.
+        if (widgetId === "music" || widgetId === "calendar" || widgetId === "systemUsage" || widgetId === "capsule")
             return "center";
 
         if (widgetId === "controlCenter" || widgetId === "notificationsCenter" || widgetId.startsWith("systemTray_"))
@@ -269,6 +271,10 @@ Item {
 
     function openWidgetInternal(widgetId) {
         if (!widgetId || isStandaloneWindow(widgetId))
+            return ;
+
+        // The capsule's mini launcher exists in the convex bar only: elsewhere nothing would show it.
+        if (widgetId === "capsule" && (!SettingsService.barConvexMode || DisplayProfileService.gameModeActive))
             return ;
 
         // Opening a tray widget by index (IPC/keybind) has no item reference

@@ -6,6 +6,9 @@ import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar
 import qs.Modules.Bar.Components
+import "../../../../Core/Utils/capsule_launcher.js" as Capsule
+import "../../../../Core/Utils/lang.js" as Lang
+import "../../../../Core/Utils/Morph.js" as Morph
 
 Item {
     id: root
@@ -37,7 +40,43 @@ Item {
     property bool isClosing: false
     property real openProgress: 0
     readonly property bool isOverlayActive: isOpen || (openProgress > 0.001) || isClosing
-    readonly property bool isOccupied: isOverlayActive || hasActiveNotifications || hasActiveOsd
+    // ---- The mini launcher (CapsuleLauncher): the capsule unfolds, under its clock, its
+    // notification or its notice (all kept as they are), into a row of Minflair's widgets.
+    // - Hovering the capsule (not its top edge's 2 px: resting there peeks the last panel,
+    //   ConvexPeekZone) for `launcherHoverMs` unfolds it; the pointer away from it for
+    //   `launcherLeaveMs` folds it back. Not while a notification or a notice is in the capsule
+    //   (the pointer there is reading it), nor while another widget is open.
+    // - A click (a tap) on the capsule beside the clock, a right click (a two-finger tap) on it
+    //   (not on the media button), its shortcut or its socket (widget
+    //   "capsule", AppState: the capsule panels' slot) opens it with the keyboard
+    //   (ConvexDesktop.needsFocus): arrows, Enter, Escape. A click outside folds it.
+    // - A choice opens its widget and folds the row (Capsule.launch); a capsule panel morphs out of
+    //   the capsule itself. After a choice or Escape the pointer must leave the capsule before
+    //   hovering it unfolds the row again.
+    // Not an overlay: the notifications in the capsule and their bubbles go on as before (the
+    // bubbles come out under the row).
+    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
+    readonly property bool launcherPinned: SettingsService.barConvexMode && AppState.isWidgetOpen(Capsule.WIDGET_ID)
+    property bool launcherHover: false
+    property bool launcherArmed: true
+    readonly property int launcherHoverMs: 250
+    readonly property int launcherLeaveMs: 400
+    // ConvexPeekZone's height: the top edge's band where resting is a peek, not this row.
+    readonly property int peekBandH: 2
+    readonly property bool launcherPointerIn: launcherHoverHandler.hovered && launcherHoverHandler.point.position.y >= root.peekBandH
+    readonly property bool launcherMayHover: SettingsService.barConvexMode && root.launcherArmed && !root.hasActiveNotifications && !root.hasActiveOsd && !root.isOverlayActive && (AppState.activeWidget === "" || AppState.activeWidget === Capsule.WIDGET_ID)
+    readonly property bool launcherWanted: SettingsService.barConvexMode && !root.isOverlayActive && (root.launcherPinned || root.launcherHover)
+    // The row's course (0 folded, 1 unfolded), on the capsule's curves.
+    property real launcherProgress: launcherWanted ? 1 : 0
+    readonly property real launcherW: {
+        let w = Math.round(launcher.implicitWidth + totalHorizPadding);
+        return (w % 2 === 0) ? w : (w + 1);
+    }
+    readonly property real launcherH: launcher.implicitHeight + Constants.sizeSm
+    // The row's look: its content grows in over the last 60 % of the unfolding and fades out over
+    // the first 30 % of the folding (Morph.js, the morph language of every panel).
+    readonly property var launcherLook: launcherWanted ? Morph.incoming(launcherProgress) : Morph.outgoing(1 - launcherProgress)
+    readonly property bool isOccupied: isOverlayActive || hasActiveNotifications || hasActiveOsd || launcherProgress > 0.001
     // Geometry calculations
     readonly property real idleW: {
         let contentW = centerSlot.implicitWidth > 0 ? centerSlot.implicitWidth : centerSlot.targetWidth;
@@ -74,12 +113,15 @@ Item {
         return smoothIdleW + (osdW - smoothIdleW) * osdProgress;
     }
     readonly property real baseH: idleH + (smoothNotifH - idleH) * notifProgress
-    readonly property real currentWidth: Math.round(baseW + (smoothExpandedW - baseW) * openProgress)
-    readonly property real currentHeight: Math.round(baseH + (smoothExpandedH - baseH) * openProgress)
+    // With the mini launcher's row under the base: at least as wide as the row, taller by it.
+    readonly property real stackW: baseW + (Math.max(baseW, launcherW) - baseW) * launcherProgress
+    readonly property real stackH: baseH + launcherH * launcherProgress
+    readonly property real currentWidth: Math.round(stackW + (smoothExpandedW - stackW) * openProgress)
+    readonly property real currentHeight: Math.round(stackH + (smoothExpandedH - stackH) * openProgress)
     // The notch's bottom corners: the bar's (sizeLg) at rest and with a notification, the frame's
-    // (Constants.frameRadius, the windows' one, as the sidebars' and the drawer's) once its panel is
-    // open.
-    readonly property real currentRadius: Math.round(Constants.sizeLg + (Constants.frameRadius - Constants.sizeLg) * openProgress)
+    // (Constants.frameRadius, the windows' one, as the sidebars' and the drawer's) once its panel or
+    // its row is open.
+    readonly property real currentRadius: Math.round(Constants.sizeLg + (Constants.frameRadius - Constants.sizeLg) * Math.max(openProgress, launcherProgress))
 
     function syncDimensions() {
         if (width > 0)
@@ -123,6 +165,26 @@ Item {
 
     }
 
+    // The row folds; hovering the capsule unfolds it again only once the pointer has left it.
+    function foldLauncher() {
+        launcherEnter.stop();
+        launcherLeave.stop();
+        root.launcherHover = false;
+        root.launcherArmed = !launcherHoverHandler.hovered;
+    }
+
+    function launchFromRow(id) {
+        Capsule.launch(AppState, id);
+        root.foldLauncher();
+    }
+
+    function dismissLauncher() {
+        if (root.launcherPinned)
+            AppState.closeWidget(Capsule.WIDGET_ID);
+
+        root.foldLauncher();
+    }
+
     function finishClosingCenter() {
         if (isClosing) {
             isClosing = false;
@@ -144,6 +206,31 @@ Item {
             root.openCenter();
         else if (root.isOpen)
             root.closeCenter();
+    }
+    onLauncherPointerInChanged: {
+        if (root.launcherPointerIn) {
+            launcherLeave.stop();
+            if (!root.launcherHover)
+                launcherEnter.restart();
+
+        } else {
+            launcherEnter.stop();
+            if (root.launcherHover)
+                launcherLeave.restart();
+
+        }
+    }
+    onLauncherPinnedChanged: {
+        if (root.launcherPinned) {
+            launcher.reset();
+            Qt.callLater(() => {
+                if (root.launcherPinned)
+                    launcher.forceActiveFocus();
+
+            });
+        } else {
+            root.foldLauncher();
+        }
     }
     onIsPeekOutsideChanged: {
         if (isPeekOutside)
@@ -179,6 +266,20 @@ Item {
         visible: opacity > 0.001
         clip: true
 
+        // A click (a tap) on the capsule beside the clock, or a right click (a two-finger tap) on
+        // it: the mini launcher, with the keyboard. Under the clock, which keeps its left click (the
+        // calendar) and lets the right one through, and the media button, which keeps both.
+        MouseArea {
+            objectName: "capsuleLauncherOpener"
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            enabled: SettingsService.barConvexMode && root.openProgress === 0
+            Accessible.role: Accessible.Button
+            Accessible.name: Capsule.texts(root.lang).open
+            onClicked: AppState.toggleWidget(Capsule.WIDGET_ID)
+        }
+
         BarCenterSection {
             id: centerSlot
 
@@ -201,6 +302,37 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.max(0, root.smoothNotifW - (root.flareW * 2) - 8)
         height: Math.max(0, root.smoothNotifH - 14)
+    }
+
+    // LAYER 2b: THE MINI LAUNCHER'S ROW, under the clock or the notification (cut to the part of
+    // the capsule already unfolded).
+    Item {
+        id: launcherClip
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(root.baseH)
+        width: Math.max(0, root.width - root.flareW * 2)
+        height: Math.max(0, Math.round(root.launcherH * root.launcherProgress))
+        clip: true
+        visible: root.launcherProgress > 0.001
+
+        CapsuleLauncher {
+            id: launcher
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 0
+            lang: root.lang
+            keyboardActive: root.launcherPinned
+            enabled: root.launcherWanted
+            opacity: root.launcherLook.opacity
+            scale: root.launcherLook.scale
+            transformOrigin: Item.Top
+            onActivated: (id) => {
+                root.launchFromRow(id);
+            }
+            onDismissed: root.dismissLauncher()
+        }
+
     }
 
     // LAYER 3: MUSIC WIDGET (MiniMusicWidget)
@@ -350,6 +482,43 @@ Item {
         enabled: root.isOpen
     }
 
+    // The mini launcher's hover: the whole capsule (its row included).
+    HoverHandler {
+        id: launcherHoverHandler
+
+        enabled: SettingsService.barConvexMode
+        onHoveredChanged: {
+            if (!hovered)
+                root.launcherArmed = true;
+
+        }
+    }
+
+    Timer {
+        id: launcherEnter
+
+        interval: root.launcherHoverMs
+        repeat: false
+        onTriggered: {
+            if (root.launcherPointerIn && root.launcherMayHover) {
+                launcher.reset();
+                root.launcherHover = true;
+            }
+        }
+    }
+
+    Timer {
+        id: launcherLeave
+
+        interval: root.launcherLeaveMs
+        repeat: false
+        onTriggered: {
+            if (!root.launcherPointerIn)
+                root.launcherHover = false;
+
+        }
+    }
+
     Item {
         anchors.fill: parent
         z: 100
@@ -390,6 +559,16 @@ Item {
                     root.finishClosingCenter();
 
             }
+        }
+
+    }
+
+    Behavior on launcherProgress {
+        enabled: HyprlandService.enableAnimations
+
+        NumberAnimation {
+            duration: root.launcherWanted ? Constants.animExpressive : Constants.animNormal
+            easing.type: root.launcherWanted ? Easing.OutQuint : Easing.OutCubic
         }
 
     }
