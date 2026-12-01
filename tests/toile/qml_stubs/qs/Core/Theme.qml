@@ -6,6 +6,7 @@ QtObject {
     property color bg: "#202020"
     property color opaqueBg: "#202020"
     property color bgSecondary: "#0f8899ff"
+    property color bgTertiary: "#2a2a2a"
     property color bgAccent: "#265c9cf5"
     property color fg: "#e0e0e0"
     property color muted: "#66e0e0e0"

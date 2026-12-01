@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
+import "../keybinds.js" as KB
 
 AppHeader {
     id: headerRoot
@@ -9,9 +10,9 @@ AppHeader {
     required property var keybindsRoot
     readonly property alias searchField: searchField
 
-    title: keybindsRoot.selectedCategory === "All" ? "All Keybinds" : keybindsRoot.selectedCategory
+    title: keybindsRoot.categoryTitle(keybindsRoot.selectedCategory)
     category: "HYPRLAND"
-    subtitle: keybindsRoot.searchText !== "" ? (keybindsRoot.displayedBinds.length + " shortcuts found") : (keybindsRoot.selectedCategory === "All" ? (keybindsRoot.totalKeybinds + " keybinds configured in system") : (keybindsRoot.categoryBindCount(keybindsRoot.selectedCategory) + " shortcuts in this category"))
+    subtitle: keybindsRoot.searchText !== "" ? KB.ui("found", keybindsRoot.lang, keybindsRoot.displayedBinds.filter((b) => !b.is_subheader).length) : KB.ui("count", keybindsRoot.lang, keybindsRoot.selectedCategory === "All" ? keybindsRoot.totalKeybinds : keybindsRoot.categoryBindCount(keybindsRoot.selectedCategory))
     showDivider: true
 
     Rectangle {
@@ -25,7 +26,7 @@ AppHeader {
 
             anchors.fill: parent
             customSize: Constants.sizeSm
-            placeholderText: "Search keybinds (/)..."
+            placeholderText: KB.ui("search", keybindsRoot.lang)
             text: keybindsRoot.searchText
             onSearchRequested: (text) => {
                 keybindsRoot.searchText = text;

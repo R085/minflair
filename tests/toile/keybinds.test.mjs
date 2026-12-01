@@ -51,30 +51,61 @@ test("combos_sort_modifiers_and_expand", () => {
     same(K.combos(["Super", "9..1"]), [], "not understood");
 });
 
-// toile's real table (toile-beta lua/toile/binds.lua M.DOC, c8dc464) as `binds` sends it with MOD =
-// SUPER: [group, keys, action, gesture].
+// toile's real table (toile-beta lua/toile/binds.lua M.DOC) as `binds` sends it with MOD = SUPER,
+// in French and in English: [group, keys, action, gesture].
 const DOC = [
-    ["Vue", "MOD + molette", "Zoomer au curseur", "Deux doigts vers le haut ou le bas, ou pincer"],
-    ["Vue", "MOD + = / MOD + )", "Zoomer / dézoomer au centre de l'écran", ""],
-    ["Vue", "MOD + 0", "Zoom 100 % sur la fenêtre active", ""],
-    ["Vue", "Clic du milieu glissé sur le vide, MOD + clic du milieu glissé", "Déplacer la vue", "Trois doigts"],
-    ["Vue", "MOD + CTRL + ALT + flèches", "Déplacer la vue d'une demi-vue", ""],
-    ["Vue globale", "MOD + Z, MOD + CTRL + ↑", "Vue globale : toutes les fenêtres et tous les lieux", "Quatre doigts vers le haut"],
-    ["Vue globale", "MOD + CTRL + ↓, Échap", "Revenir de la vue globale", "Quatre doigts vers le bas"],
-    ["Vue globale", "Clic", "Dans la vue globale : aller à la fenêtre ou au lieu cliqué, revenir sur le vide", "Toucher"],
+    ["Vue", "MOD + molette", "Zoomer au curseur", "2 doigts ↕ / pincer"],
+    ["Vue", "MOD + = / MOD + )", "Zoomer / dézoomer", ""],
+    ["Vue", "MOD + 0", "Fenêtre à 100 %", ""],
+    ["Vue", "MOD + clic milieu, Clic milieu", "Glisser la vue", "3 doigts"],
+    ["Vue", "MOD + CTRL + ALT + flèches", "Décaler d'une demi-vue", ""],
+    ["Vue globale", "MOD + Z, MOD + CTRL + ↑", "Basculer la vue globale", "4 doigts ↑"],
+    ["Vue globale", "MOD + CTRL + ↓, Échap", "Quitter la vue globale", "4 doigts ↓"],
+    ["Vue globale", "Clic", "Rejoindre fenêtre ou lieu", "Toucher"],
     ["Lieux", "MOD + 1…9", "Aller au lieu N", ""],
-    ["Lieux", "MOD + CTRL + ← / →", "Lieu précédent / suivant", "Quatre doigts vers la gauche / la droite"],
-    ["Lieux", "MOD + CTRL + 1…9", "Enregistrer la vue comme lieu N", ""],
+    ["Lieux", "MOD + CTRL + ← / →", "Lieu précédent / suivant", "4 doigts ← / →"],
+    ["Lieux", "MOD + CTRL + 1…9", "Enregistrer le lieu N", ""],
     ["Lieux", "MOD + CTRL + SHIFT + 1…9", "Oublier le lieu N", ""],
-    ["Lieux", "MOD + SHIFT + 1…9", "Envoyer la fenêtre active au lieu N", ""],
-    ["Lieux", "MOD + CTRL + SHIFT + ← / →", "Envoyer la fenêtre active au lieu précédent / suivant, la vue suit", ""],
-    ["Lieux", "MOD + X", "Mini-carte des lieux", ""],
-    ["Fenêtres", "ALT + Tab, ALT + SHIFT + Tab", "Changer de fenêtre, dans l'ordre d'usage", ""],
-    ["Fenêtres", "MOD + flèches", "Fenêtre voisine dans cette direction (la vue suit)", ""],
-    ["Fenêtres", "MOD + F", "Agrandir la fenêtre active dans le cadre, ou la rendre", ""],
-    ["Fenêtres", "MOD + clic du milieu", "Plein écran de la fenêtre sous le curseur, ou en sortir", "Toucher deux fois à trois doigts"],
+    ["Lieux", "MOD + SHIFT + 1…9", "Envoyer au lieu N", ""],
+    ["Lieux", "MOD + CTRL + SHIFT + ← / →", "Envoyer au lieu voisin", ""],
+    ["Lieux", "MOD + X", "Afficher la mini-carte", ""],
+    ["Fenêtres", "ALT + Tab, ALT + SHIFT + Tab", "Changer de fenêtre", ""],
+    ["Fenêtres", "ALT + Échap", "Annuler le changement", ""],
+    ["Fenêtres", "MOD + flèches", "Fenêtre voisine", ""],
+    ["Fenêtres", "MOD + F", "Agrandir / rendre", ""],
+    ["Fenêtres", "MOD + clic milieu", "Plein écran sous le curseur", "3 doigts, double toucher"],
+    ["Hors toile", "MOD + W", "Basculer flottante", ""],
+    ["Hors toile", "MOD + P", "Mettre en tuile", ""],
+    ["Hors toile", "MOD + J", "Inverser le partage", ""],
 ];
-const TOILE = DOC.map(([group, keys, action, gesture]) => ({ group, keys: keys.replace(/MOD/g, "SUPER"), action, gesture }));
+const DOC_EN = [
+    ["View", "MOD + wheel", "Zoom at cursor", "2 fingers ↕ / pinch"],
+    ["View", "MOD + = / MOD + )", "Zoom in / out", ""],
+    ["View", "MOD + 0", "Window at 100 %", ""],
+    ["View", "MOD + middle click, Middle click", "Drag the view", "3 fingers"],
+    ["View", "MOD + CTRL + ALT + arrows", "Pan half a view", ""],
+    ["Overview", "MOD + Z, MOD + CTRL + ↑", "Toggle overview", "4 fingers ↑"],
+    ["Overview", "MOD + CTRL + ↓, Esc", "Leave overview", "4 fingers ↓"],
+    ["Overview", "Click", "Go to window or place", "Tap"],
+    ["Places", "MOD + 1…9", "Go to place N", ""],
+    ["Places", "MOD + CTRL + ← / →", "Previous / next place", "4 fingers ← / →"],
+    ["Places", "MOD + CTRL + 1…9", "Save place N", ""],
+    ["Places", "MOD + CTRL + SHIFT + 1…9", "Forget place N", ""],
+    ["Places", "MOD + SHIFT + 1…9", "Send to place N", ""],
+    ["Places", "MOD + CTRL + SHIFT + ← / →", "Send to neighbour place", ""],
+    ["Places", "MOD + X", "Toggle minimap", ""],
+    ["Windows", "ALT + Tab, ALT + SHIFT + Tab", "Switch windows", ""],
+    ["Windows", "ALT + Esc", "Cancel switching", ""],
+    ["Windows", "MOD + arrows", "Neighbour window", ""],
+    ["Windows", "MOD + F", "Maximize / restore", ""],
+    ["Windows", "MOD + middle click", "Fullscreen under cursor", "3 fingers, double tap"],
+    ["Off canvas", "MOD + W", "Toggle floating", ""],
+    ["Off canvas", "MOD + P", "Tile window", ""],
+    ["Off canvas", "MOD + J", "Toggle split", ""],
+];
+const asBinds = (doc) => doc.map(([group, keys, action, gesture]) => ({ group, keys: keys.replace(/MOD/g, "SUPER"), action, gesture }));
+const TOILE_EN = asBinds(DOC_EN);
+const TOILE = asBinds(DOC);
 const digits = (prefix) => ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => prefix + d);
 
 test("toile_text_alternatives", () => {
@@ -129,9 +160,10 @@ test("entries_toile_replaces_are_left_out", () => {
     same(K.dropCovered(sections, TOILE), [
         { section: "Windows", binds: [{ is_subheader: true, name: "Window Management" },
                                       { keys: ["Super", "Q"], desc: "Close Active Window" }] },
-        // SUPER + SHIFT + 0 is not toile's: kept.
+        // SUPER + SHIFT + 0 is not toile's: kept, with that combination only.
         { section: "Workspaces", binds: [{ is_subheader: true, name: "Workspaces" },
-                                         { keys: ["Super", "Shift", "digitCode(1)"], desc: "Send Window to Workspace 1..0" }] },
+                                         { keys: ["Super", "Shift", "digitCode(1)"], desc: "Send Window to Workspace 1..0",
+                                           left: ["shift+super+0"] }] },
     ]);
     assert.equal(JSON.stringify(sections), before, "the input is left alone");
     same(K.dropCovered(sections, []).length, 3, "no toile: nothing left out");
@@ -151,27 +183,106 @@ test("real_table_against_minflair_keybinds", () => {
     const kept = K.dropCovered(sections, TOILE).flatMap((s) => s.binds.filter((b) => !b.is_subheader).map((b) => b.desc));
     same(all.filter((d) => kept.indexOf(d) === -1).sort(),
          ["Move Focus ←→↑↓", "Previous / Next Workspace", "Scroll Through Workspaces", "Switch to Workspace 1..0",
-          "Toggle Maximize Window"]);
+          "Tile Window", "Toggle Floating Mode", "Toggle Maximize Window", "Toggle Split Direction"]);
+    // The same in English: toile's English words are understood as well.
+    const keptEn = K.dropCovered(sections, TOILE_EN).flatMap((s) => s.binds.filter((b) => !b.is_subheader).map((b) => b.desc));
+    same(keptEn, plain(kept));
+    // Partly toile's: only what is left to Minflair.
+    const partial = K.dropCovered(sections, TOILE).flatMap((s) => s.binds).filter((b) => b.left);
+    same(partial.map((b) => [b.desc, b.left]), [["Send Window to Workspace 1..0", ["shift+super+0"]]]);
 });
 
+const caps = (b) => b.uiElements.map((e) => (e.isKey ? "[" + (e.icon ? "<" + e.icon + ">" : "") + e.label + "]" : e.label)).join(" ");
+
 test("toile_section_in_the_cheat_sheet_shape", () => {
-    const s = K.toileSection(TOILE);
+    const s = K.toileSection(TOILE, "fr");
     assert.equal(s.section, "Toile");
     assert.equal(s.bindCount, DOC.length);
-    same(s.binds.filter((b) => b.is_subheader).map((b) => b.name), ["Vue", "Vue globale", "Lieux", "Fenêtres"]);
+    same(s.binds.filter((b) => b.is_subheader).map((b) => b.name), ["Vue", "Vue globale", "Lieux", "Fenêtres", "Hors toile"]);
     const row = (action) => s.binds.find((b) => b.desc === action);
-    const caps = (b) => b.uiElements.map((e) => (e.isKey ? "[" + e.text + "]" : e.text)).join(" ");
-    assert.equal(caps(row("Vue globale : toutes les fenêtres et tous les lieux")), "[SUPER] + [Z] , [SUPER] + [CTRL] + [↑]");
-    assert.equal(caps(row("Revenir de la vue globale")), "[SUPER] + [CTRL] + [↓] , [Échap]");
-    assert.equal(caps(row("Changer de fenêtre, dans l'ordre d'usage")), "[ALT] + [Tab] , [ALT] + [SHIFT] + [Tab]");
-    assert.equal(caps(row("Déplacer la vue")), "[Clic du milieu glissé sur le vide] , [SUPER] + [clic du milieu glissé]");
-    assert.equal(caps(row("Lieu précédent / suivant")), "[SUPER] + [CTRL] + [←] / [→]");
-    assert.equal(caps(row("Zoomer / dézoomer au centre de l'écran")), "[SUPER] + [=] / [SUPER] + [)]");
-    assert.equal(row("Revenir de la vue globale").gesture, "Quatre doigts vers le bas");
-    same(K.toileSection([{ group: "Vue", keys: "", action: "Zoomer", gesture: "Pincer" }]).binds[1],
-         { uiElements: [], desc: "Zoomer", gesture: "Pincer" });
-    assert.equal(K.toileSection([]), null);
-    assert.equal(K.toileSection(null), null);
+    assert.equal(caps(row("Basculer la vue globale")), "[Super] + [Z] , [Super] + [Ctrl] + [↑]");
+    assert.equal(caps(row("Quitter la vue globale")), "[Super] + [Ctrl] + [↓] , [Échap]");
+    assert.equal(caps(row("Changer de fenêtre")), "[Alt] + [Tab] , [Alt] + [Shift] + [Tab]");
+    assert.equal(caps(row("Glisser la vue")), "[Super] + [<mouse-middle>] , [<mouse-middle>]");
+    assert.equal(caps(row("Zoomer au curseur")), "[Super] + [<mouse-middle>↕]");
+    assert.equal(caps(row("Rejoindre fenêtre ou lieu")), "[<mouse-left>]");
+    assert.equal(caps(row("Décaler d'une demi-vue")), "[Super] + [Ctrl] + [Alt] + [↕ ↔]");
+    assert.equal(caps(row("Lieu précédent / suivant")), "[Super] + [Ctrl] + [←] / [→]");
+    assert.equal(caps(row("Zoomer / dézoomer")), "[Super] + [=] / [Super] + [)]");
+    assert.equal(row("Quitter la vue globale").gesture, "4 doigts ↓");
+    assert.equal(row("Quitter la vue globale").gestureLabel, "4 ↓", "the touchpad icon says the fingers");
+    assert.equal(row("Zoomer au curseur").gestureLabel, "2 ↕ / pincer");
+    assert.equal(row("Plein écran sous le curseur").gestureLabel, "3, double toucher");
+    // An icon keeps its words: searched, read aloud.
+    same(row("Glisser la vue").uiElements.filter((e) => e.icon).map((e) => e.text), ["clic milieu", "clic milieu"]);
+    same(K.toileSection([{ group: "Vue", keys: "", action: "Zoomer", gesture: "Pincer" }], "fr").binds[1],
+         { uiElements: [], desc: "Zoomer", gesture: "Pincer", gestureLabel: "Pincer" });
+    assert.equal(K.toileSection([], "fr"), null);
+    assert.equal(K.toileSection(null, "fr"), null);
+    // English: the same caps, English words.
+    const en = K.toileSection(TOILE_EN, "en");
+    const rowEn = (action) => en.binds.find((b) => b.desc === action);
+    assert.equal(caps(rowEn("Leave overview")), "[Super] + [Ctrl] + [↓] , [Esc]");
+    assert.equal(caps(rowEn("Zoom at cursor")), "[Super] + [<mouse-middle>↕]");
+    same(rowEn("Drag the view").uiElements.filter((e) => e.icon).map((e) => e.text), ["middle click", "middle click"]);
+    assert.equal(rowEn("Zoom at cursor").gestureLabel, "2 ↕ / pinch");
+});
+
+test("every_visible_row_is_short", () => {
+    // Every row the sheet shows, in both languages: a short label, short caps.
+    const out = execFileSync("python3", [join(root, "config/quickshell/Modules/KeybindsCheatSheet/scripts/parse_keybinds.py"),
+                                         join(root, "config/hypr/keybinds.lua")], { encoding: "utf8" });
+    for (const [lang, toile] of [["fr", TOILE], ["en", TOILE_EN]]) {
+        const sections = [K.toileSection(toile, lang)].concat(K.processSections(K.dropCovered(JSON.parse(out), toile), lang));
+        for (const sec of sections) {
+            assert.ok(sec.title.length > 0 && sec.title.length <= 20, sec.title);
+            for (const b of sec.binds) {
+                if (b.is_subheader) {
+                    assert.ok(b.name.length <= 24, b.name);
+                    continue;
+                }
+                const words = b.desc.split(/\s+/).length;
+                assert.ok(words >= 1 && words <= 5, lang + ": " + b.desc);
+                assert.ok(b.desc.length <= 30, lang + ": " + b.desc);
+                for (const e of b.uiElements)
+                    assert.ok(e.label.length <= 8, lang + ": cap " + JSON.stringify(e));
+                assert.ok((b.gestureLabel || "").length <= 20, b.gestureLabel);
+            }
+        }
+    }
+});
+
+test("minflair_sections_in_both_languages", () => {
+    const out = execFileSync("python3", [join(root, "config/quickshell/Modules/KeybindsCheatSheet/scripts/parse_keybinds.py"),
+                                         join(root, "config/hypr/keybinds.lua")], { encoding: "utf8" });
+    const raw = K.dropCovered(JSON.parse(out), TOILE);
+    const fr = K.processSections(raw, "fr");
+    const en = K.processSections(raw, "en");
+    same(fr.map((s) => s.section), plain(en.map((s) => s.section)), "kept by their source name");
+    same(fr.map((s) => s.title), ["Applications", "Fenêtres", "Système", "Quickshell", "Espaces de travail"]);
+    same(en.map((s) => s.title), ["Applications", "Windows", "System", "Quickshell", "Workspaces"]);
+    const all = (secs) => secs.flatMap((s) => s.binds.filter((b) => !b.is_subheader));
+    // Every entry of Minflair's keybinds.lua has its French (none shown in English by default).
+    for (const b of all(fr))
+        assert.ok(Object.values(K.LABELS).some((p) => p[0] === b.desc), "French for: " + b.desc);
+    for (const b of all(en))
+        assert.ok(Object.values(K.LABELS).some((p) => p[1] === b.desc), "English for: " + b.desc);
+    const row = (secs, desc) => all(secs).find((b) => b.desc === desc);
+    assert.equal(caps(row(fr, "Menu démarrer")), "[Ctrl] + [Alt] + [D]");
+    assert.equal(caps(row(fr, "Glisser pour déplacer")), "[Super] + [<mouse-left>]");
+    assert.equal(caps(row(fr, "Monter le son")), "[<volume>+]");
+    assert.equal(row(fr, "Monter le son").uiElements[0].text, "volume +");
+    assert.equal(caps(row(fr, "Ouvrir un terminal")), "[Super] + [Entrée]");
+    assert.equal(caps(row(en, "Open terminal")), "[Super] + [Enter]");
+    // Partly toile's: SUPER + SHIFT + 0 only.
+    assert.equal(caps(row(fr, "Envoyer à l'espace")), "[Super] + [Shift] + [0]");
+    // Both binds of "Toggle Touchpad" (keybinds.lua puts four under one comment).
+    same(all(fr).filter((b) => b.desc === "Activer / couper le pavé").map(caps), ["[<touchpad>]", "[Super] + [Ctrl] + [T]"]);
+    // The subheaders too.
+    assert.ok(fr[1].binds.some((b) => b.is_subheader && b.name === "Gestion des fenêtres"));
+    assert.equal(K.label("Something Unknown", "fr"), "Something Unknown", "unknown: as it is");
+    assert.equal(K.ui("count", "fr", 3), "3 raccourcis");
+    assert.equal(K.ui("count", "en", 3), "3 shortcuts");
 });
 
 test("minflair_keybinds_have_no_duplicate_combination", () => {

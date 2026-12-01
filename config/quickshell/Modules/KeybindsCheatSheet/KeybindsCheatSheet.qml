@@ -8,11 +8,17 @@ import qs.Core.Components
 import qs.Core.Services
 import qs.Core.Windows
 import qs.Modules.KeybindsCheatSheet.Components
+import "../../Core/Utils/lang.js" as Lang
 import "keybinds.js" as KB
 
 AppWindow {
     id: root
 
+    // The OS's language ("fr" or "en"), by toile's rule: toile's rows come in it, the rest follows.
+    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
+    // Minflair's rows wait for toile's (when toile is there) rather than show first and then lose
+    // the ones toile replaces: the sheet is laid out once.
+    readonly property bool waitingForToile: ToileService.available && ToileService.binds.length === 0 && (ToileService.bindsStatus === "loading" || ToileService.bindsStatus === "idle")
     property var hyprlandData: []
     // parse_keybinds.py's sections as read, before the sort against toile's binds.
     property var _rawHypr: []
@@ -68,7 +74,7 @@ AppWindow {
                         if (!hasAddedHeader) {
                             matches.push({
                                 "is_subheader": true,
-                                "name": cat.section,
+                                "name": cat.title || cat.section,
                                 "uiElements": [],
                                 "desc": ""
                             });
@@ -106,6 +112,19 @@ AppWindow {
         });
         else
             root.selectedCategory = cat;
+    }
+
+    // A category's name as shown (categories are kept by their source name).
+    function categoryTitle(catName) {
+        if (catName === "All")
+            return KB.ui("allTitle", root.lang);
+
+        for (let i = 0; i < hyprlandData.length; i++) {
+            if (hyprlandData[i].section === catName)
+                return hyprlandData[i].title || catName;
+
+        }
+        return catName;
     }
 
     function categoryBindCount(catName) {
@@ -163,91 +182,19 @@ AppWindow {
     }
 
     function rebuild() {
-        let data = processKeybindData(KB.dropCovered(root._rawHypr, root.toileBinds));
-        let toile = KB.toileSection(root.toileBinds);
+        let toile = KB.toileSection(root.toileBinds, root.lang);
+        let data = root.waitingForToile ? [] : KB.processSections(KB.dropCovered(root._rawHypr, root.toileBinds), root.lang);
         root.hyprlandData = toile ? [toile].concat(data) : data;
-    }
-
-    function processKeybindData(rawData) {
-        let processed = [];
-        for (let i = 0; i < rawData.length; i++) {
-            let section = rawData[i];
-            let newBinds = [];
-            let bindCount = 0;
-            for (let j = 0; j < section.binds.length; j++) {
-                let bind = section.binds[j];
-                if (bind.is_subheader) {
-                    newBinds.push({
-                        "is_subheader": true,
-                        "name": bind.name,
-                        "uiElements": [],
-                        "desc": ""
-                    });
-                    continue;
-                }
-                bindCount++;
-                let keys = bind.keys;
-                let desc = bind.desc;
-                let result = [];
-                let multiKeys = [];
-                let joiner = "";
-                if (desc.endsWith(" ←→↑↓")) {
-                    desc = desc.replace(" ←→↑↓", "");
-                    multiKeys = ["↕ ↔"];
-                } else if (desc.endsWith(" 1..0")) {
-                    desc = desc.replace(" 1..0", "");
-                    multiKeys = ["1", "0"];
-                    joiner = "..";
-                } else if (desc === "Previous / Next Workspace") {
-                    multiKeys = ["←", "→"];
-                    joiner = "/";
-                } else if (desc === "Scroll Through Workspaces") {
-                    multiKeys = ["Scroll ↓", "Scroll ↑"];
-                    joiner = "/";
-                } else {
-                    multiKeys = [keys[keys.length - 1]];
-                }
-                for (let k = 0; k < keys.length - 1; k++) {
-                    result.push({
-                        "text": keys[k],
-                        "isKey": true
-                    });
-                    result.push({
-                        "text": "+",
-                        "isKey": false
-                    });
-                }
-                for (let k = 0; k < multiKeys.length; k++) {
-                    result.push({
-                        "text": multiKeys[k],
-                        "isKey": true
-                    });
-                    if (k < multiKeys.length - 1 && joiner !== "")
-                        result.push({
-                        "text": joiner,
-                        "isKey": false
-                    });
-
-                }
-                newBinds.push({
-                    "uiElements": result,
-                    "desc": desc
-                });
-            }
-            processed.push({
-                "section": section.section,
-                "binds": newBinds,
-                "bindCount": bindCount
-            });
-        }
-        return processed;
     }
 
     onComputedBindsChanged: {
         root.displayedBinds = root.computedBinds;
     }
     onToileBindsChanged: root.rebuild()
+    onWaitingForToileChanged: root.rebuild()
+    onLangChanged: root.rebuild()
     widgetId: "minflair_keybinds"
+    // Not translated: windowrules.lua matches this title (float, size, centre).
     windowTitle: "Minflair Keybinds Cheat Sheet"
     contentPadding: 0
     onIsOpenChanged: {
@@ -362,6 +309,8 @@ AppWindow {
 
                         anchors.fill: parent
                         currentBinds: root.displayedBinds
+                        lang: root.lang
+                        loading: root.waitingForToile
                     }
 
                 }

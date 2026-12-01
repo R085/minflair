@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
@@ -8,8 +9,10 @@ Item {
 
     property var uiElements: []
     property string desc: ""
-    // A touchpad gesture doing the same (toile's binds), shown before the keys.
+    // A touchpad gesture doing the same (toile's binds), shown before the keys: its words, and the
+    // short form after the touchpad icon ("2 ↕ / pincer"; keybinds.js gestureLabel).
     property string gesture: ""
+    property string gestureLabel: gesture
 
     Layout.fillWidth: true
     implicitHeight: Math.max(contentRow.implicitHeight, 28)
@@ -31,6 +34,11 @@ Item {
 
         Rectangle {
             visible: root.gesture !== ""
+            Accessible.role: Accessible.StaticText
+            Accessible.name: root.gesture
+            ToolTip.text: root.gesture
+            ToolTip.visible: gestureHover.hovered && root.gestureLabel !== root.gesture
+            ToolTip.delay: 400
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: gestureRow.implicitWidth + Constants.sizeMd
             implicitHeight: Constants.size2Xl + 2
@@ -38,6 +46,10 @@ Item {
             color: "transparent"
             border.color: Theme.border
             border.width: 1
+
+            HoverHandler {
+                id: gestureHover
+            }
 
             Row {
                 id: gestureRow
@@ -55,7 +67,7 @@ Item {
 
                 ThemedText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.gesture
+                    text: root.gestureLabel
                     color: Theme.muted
                     customSize: Constants.sizeSm
                 }
@@ -74,14 +86,30 @@ Item {
                 delegate: Item {
                     required property var modelData
 
+                    // A cap shows its icon (assets/) and its label; its words (modelData.text) are
+                    // read aloud and in the tooltip.
+                    readonly property bool hasIcon: modelData.isKey && (modelData.icon || "") !== ""
+                    readonly property string shown: modelData.label !== undefined ? modelData.label : modelData.text
+
                     width: modelData.isKey ? keyCapBase.width : sepText.implicitWidth
                     height: 26
+                    Accessible.role: modelData.isKey ? Accessible.StaticText : Accessible.NoRole
+                    Accessible.name: modelData.isKey ? modelData.text : ""
+                    ToolTip.text: modelData.text
+                    ToolTip.visible: capHover.hovered && hasIcon
+                    ToolTip.delay: 400
+
+                    HoverHandler {
+                        id: capHover
+
+                        enabled: parent.hasIcon
+                    }
 
                     Rectangle {
                         id: keyCapBase
 
                         visible: modelData.isKey
-                        width: Math.max(capText.implicitWidth + Constants.sizeMd, Constants.size2Xl + 2)
+                        width: Math.max(capRow.implicitWidth + Constants.sizeMd, Constants.size2Xl + 2)
                         height: Constants.size2Xl + 2
                         radius: Constants.size2Xs + 2
                         color: Theme.bgTertiary
@@ -99,14 +127,32 @@ Item {
                             border.color: Theme.border
                             border.width: 1
 
-                            ThemedText {
-                                id: capText
+                            Row {
+                                id: capRow
 
                                 anchors.centerIn: parent
-                                text: modelData.isKey ? modelData.text : ""
-                                color: Theme.fg
-                                customSize: Constants.sizeSm
-                                font.bold: true
+                                spacing: Constants.size2Xs
+
+                                SvgIcon {
+                                    visible: hasIcon
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    icon: hasIcon ? modelData.icon : ""
+                                    iconSize: Constants.sizeMd
+                                    iconColor: Theme.fg
+                                    flat: true
+                                }
+
+                                ThemedText {
+                                    id: capText
+
+                                    visible: text !== ""
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.isKey ? shown : ""
+                                    color: Theme.fg
+                                    customSize: Constants.sizeSm
+                                    font.bold: true
+                                }
+
                             }
 
                         }
@@ -117,7 +163,7 @@ Item {
                         id: sepText
 
                         visible: !modelData.isKey
-                        text: !modelData.isKey ? modelData.text : ""
+                        text: !modelData.isKey ? shown : ""
                         color: Theme.muted
                         customSize: Constants.sizeSm
                         font.bold: true

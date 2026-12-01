@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
-import qs.Core.Components
+import "../keybinds.js" as KB
 
 ColumnLayout {
     // searchField moved to parent
@@ -11,6 +11,9 @@ ColumnLayout {
     id: rightFlick
 
     property var currentBinds: []
+    property string lang: "en"
+    // toile's rows are not in yet (the sheet waits for them): "loading" rather than "none".
+    property bool loading: false
     property var groupedBinds: {
         let groups = [];
         let currentGroup = null;
@@ -27,7 +30,7 @@ ColumnLayout {
             } else {
                 if (currentGroup === null)
                     currentGroup = {
-                    "name": "General",
+                    "name": KB.sectionName("General", rightFlick.lang),
                     "binds": []
                 };
 
@@ -56,9 +59,9 @@ ColumnLayout {
             model: rightFlick.groupedBinds
 
             AppGroup {
-                title: modelData.name || "General"
+                title: modelData.name || KB.sectionName("General", rightFlick.lang)
                 icon: "keyboard"
-                badge: (modelData.binds ? modelData.binds.length : 0) + " binds"
+                badge: (modelData.binds ? modelData.binds.length : 0) + ""
 
                 Repeater {
                     model: modelData.binds
@@ -68,6 +71,7 @@ ColumnLayout {
                         uiElements: modelData.uiElements || []
                         desc: modelData.desc || ""
                         gesture: modelData.gesture || ""
+                        gestureLabel: modelData.gestureLabel || modelData.gesture || ""
                     }
 
                 }
@@ -83,7 +87,7 @@ ColumnLayout {
 
             GhostEmptyState {
                 anchors.centerIn: parent
-                text: "No keybinds loaded"
+                text: KB.ui(rightFlick.loading ? "loading" : "empty", rightFlick.lang)
                 isAnimating: currentBinds.length === 0
             }
 

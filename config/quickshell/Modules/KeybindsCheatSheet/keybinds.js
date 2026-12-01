@@ -10,6 +10,13 @@
 // "1..0" suffix) and toile's text ("SUPER + CTRL + ←/→", "SUPER + 1..9"). A spelling not understood
 // gives no combination, and the entry stays (never hidden on a guess).
 //
+// The sheet speaks the OS's language (Core/Utils/lang.js: "fr" or "en"), as toile does for its own
+// rows: Minflair's entries keep their English source (keybinds.lua's comments) and are shown through
+// LABELS, the sections and subheaders through NAMES, the sheet's own words through UI. A text not in
+// a table is shown as it is. Mouse buttons, the wheel, media and volume keys, the touchpad are
+// icons (SvgIcon names of assets/), each chip keeping its words as `text` (search, accessible name,
+// tooltip).
+//
 // Top-level declarations are `var` and `function` only (tests/toile/load_qmljs.mjs).
 
 var SECTION = "Toile";
@@ -194,19 +201,22 @@ function toileSet(binds) {
     return set;
 }
 
-function _covered(bind, set) {
+// The entry's combinations toile does not bind: all of them (nothing understood included), some
+// (toile binds the others), or none (toile replaces the entry).
+function _left(bind, set) {
     var c = minflairCombos(bind);
-    if (c.length === 0)
-        return false;
+    var out = [];
     for (var i = 0; i < c.length; i++) {
         if (set[c[i]] !== true)
-            return false;
+            out.push(c[i]);
     }
-    return true;
+    return { all: c.length, left: c.length === 0 ? null : out };
 }
 
 // parse_keybinds.py's sections without the entries toile replaces; a subheader left with no entry
-// and a section left empty go too. A new list; the input is left alone.
+// and a section left empty go too. An entry toile binds in part stays with only the combinations
+// still its own (`left`, normalized: SUPER + SHIFT + 0 of "Send Window to Workspace 1..0", toile
+// taking 1 to 9), so that no combination shows twice. A new list; the input is left alone.
 function dropCovered(sections, binds) {
     if (!Array.isArray(sections))
         return [];
@@ -223,8 +233,11 @@ function dropCovered(sections, binds) {
                 kept.push(b);
                 continue;
             }
-            if (!_covered(b, set))
+            var l = _left(b, set);
+            if (l.left === null || l.left.length === l.all)
                 kept.push(b);
+            else if (l.left.length > 0)
+                kept.push({ keys: b.keys, desc: b.desc, left: l.left });
         }
         // Subheaders with nothing under them.
         var tidy = [];
@@ -239,29 +252,96 @@ function dropCovered(sections, binds) {
     return out;
 }
 
-// toile's text as the cheat sheet's key caps: [{text, isKey}].
-function elements(text) {
+// ---- display: words, icons, languages ---------------------------------------------------------
+
+// The modifiers, spelled one way whoever names them (toile's "SUPER", Minflair's "Super").
+var MOD_NAMES = { "super": "Super", "ctrl": "Ctrl", "alt": "Alt", "shift": "Shift" };
+
+// Key caps by their name (as toile or parse_keybinds.py spell them, lower case): an icon of assets/
+// with a short label beside it, and the words in both languages.
+var CAPS = {
+    "molette": { icon: "mouse-middle", label: "↕", fr: "molette", en: "wheel" },
+    "wheel": { icon: "mouse-middle", label: "↕", fr: "molette", en: "wheel" },
+    "scroll ↓": { icon: "mouse-middle", label: "↓", fr: "molette ↓", en: "wheel ↓" },
+    "scroll ↑": { icon: "mouse-middle", label: "↑", fr: "molette ↑", en: "wheel ↑" },
+    "clic milieu": { icon: "mouse-middle", label: "", fr: "clic milieu", en: "middle click" },
+    "middle click": { icon: "mouse-middle", label: "", fr: "clic milieu", en: "middle click" },
+    "clic": { icon: "mouse-left", label: "", fr: "clic", en: "click" },
+    "click": { icon: "mouse-left", label: "", fr: "clic", en: "click" },
+    "lclick": { icon: "mouse-left", label: "", fr: "clic gauche", en: "left click" },
+    "rclick": { icon: "mouse-right", label: "", fr: "clic droit", en: "right click" },
+    "flèches": { label: "↕ ↔", fr: "flèches", en: "arrows" },
+    "arrows": { label: "↕ ↔", fr: "flèches", en: "arrows" },
+    "↕ ↔": { label: "↕ ↔", fr: "flèches", en: "arrows" },
+    "échap": { label: "Échap", fr: "Échap", en: "Esc" },
+    "esc": { label: "Esc", fr: "Échap", en: "Esc", frLabel: "Échap" },
+    "enter": { label: "Enter", fr: "Entrée", en: "Enter", frLabel: "Entrée" },
+    "space": { label: "Space", fr: "Espace", en: "Space", frLabel: "Espace" },
+    "vol ↑": { icon: "volume", label: "+", fr: "volume +", en: "volume up" },
+    "vol ↓": { icon: "volume", label: "−", fr: "volume −", en: "volume down" },
+    "mute": { icon: "volume-off", label: "", fr: "couper le son", en: "mute" },
+    "mic mute": { icon: "microphone-off", label: "", fr: "couper le micro", en: "mic mute" },
+    "bri ↑": { icon: "sun", label: "+", fr: "luminosité +", en: "brightness up" },
+    "bri ↓": { icon: "sun", label: "−", fr: "luminosité −", en: "brightness down" },
+    "play/pause": { icon: "player-play", label: "", fr: "lecture / pause", en: "play / pause" },
+    "next": { icon: "player-next", label: "", fr: "piste suivante", en: "next track" },
+    "prev": { icon: "player-previous", label: "", fr: "piste précédente", en: "previous track" },
+    "stop": { icon: "player-stop", label: "", fr: "arrêt", en: "stop" },
+    "touchpad": { icon: "touchpad", label: "", fr: "pavé tactile", en: "touchpad" }
+};
+
+// One key cap: {text, isKey: true, icon, label}. `text` is the key's words in `lang` (searched,
+// read aloud, the tooltip); the cap shows the icon (if any) and `label`.
+function cap(name, lang) {
+    var n = typeof name === "string" ? name.trim() : "";
+    var l = n.toLowerCase();
+    var mod = MODS[l];
+    if (mod !== undefined && MOD_NAMES[mod] !== undefined)
+        return { text: MOD_NAMES[mod], isKey: true, icon: "", label: MOD_NAMES[mod] };
+    var c = CAPS[l];
+    if (c === undefined)
+        return { text: n, isKey: true, icon: "", label: n };
+    var words = lang === "fr" ? c.fr : c.en;
+    var label = (lang === "fr" && c.frLabel !== undefined) ? c.frLabel : c.label;
+    return { text: words, isKey: true, icon: c.icon || "", label: label };
+}
+
+function _sep(text) {
+    return { text: text, isKey: false, icon: "", label: text };
+}
+
+// toile's text as the cheat sheet's key caps: [{text, isKey, icon, label}].
+function elements(text, lang) {
     var alts = splitKeys(text);
     var out = [];
     for (var i = 0; i < alts.length; i++) {
         if (i > 0)
-            out.push({ text: alts[i].sep, isKey: false });
+            out.push(_sep(alts[i].sep));
         for (var m = 0; m < alts[i].mods.length; m++) {
-            out.push({ text: alts[i].mods[m], isKey: true });
-            out.push({ text: "+", isKey: false });
+            out.push(cap(alts[i].mods[m], lang));
+            out.push(_sep("+"));
         }
         for (var k = 0; k < alts[i].keys.length; k++) {
             if (k > 0)
-                out.push({ text: "/", isKey: false });
-            out.push({ text: alts[i].keys[k], isKey: true });
+                out.push(_sep("/"));
+            out.push(cap(alts[i].keys[k], lang));
         }
     }
     return out;
 }
 
-// toile's binds as one cheat-sheet section (processKeybindData's shape), by toile's groups in the
-// order of their first entry; null when there is none.
-function toileSection(binds) {
+// A touchpad gesture's chip (shown after the touchpad icon): "2 doigts ↕ / pincer" -> "2 ↕ /
+// pincer", the icon saying the fingers. The whole text stays the chip's words.
+function gestureLabel(gesture) {
+    if (typeof gesture !== "string")
+        return "";
+    return gesture.replace(/^(\d)\s+(?:doigts|fingers)\b/i, "$1").trim();
+}
+
+// toile's binds as one cheat-sheet section (processSections's shape), by toile's groups in the
+// order of their first entry; null when there is none. toile's texts are in the OS's language
+// already (its own rule, the same as the sheet's).
+function toileSection(binds, lang) {
     if (!Array.isArray(binds) || binds.length === 0)
         return null;
     var groups = [];
@@ -275,10 +355,12 @@ function toileSection(binds) {
             at[g] = groups.length;
             groups.push({ name: g, items: [] });
         }
+        var gesture = typeof b.gesture === "string" ? b.gesture : "";
         groups[at[g]].items.push({
-            uiElements: elements(b.keys),
+            uiElements: elements(b.keys, lang),
             desc: b.action,
-            gesture: typeof b.gesture === "string" ? b.gesture : ""
+            gesture: gesture,
+            gestureLabel: gestureLabel(gesture)
         });
     }
     var out = [];
@@ -290,5 +372,210 @@ function toileSection(binds) {
             count++;
         }
     }
-    return count > 0 ? { section: SECTION, binds: out, bindCount: count } : null;
+    return count > 0 ? { section: SECTION, title: SECTION, binds: out, bindCount: count } : null;
+}
+
+// Minflair's sections and subheaders (keybinds.lua's `-- ## ` names, parse_keybinds.py's merged
+// sections): [French, English].
+var NAMES = {
+    "Toile": ["Toile", "Toile"],
+    "Applications": ["Applications", "Applications"],
+    "Windows": ["Fenêtres", "Windows"],
+    "System": ["Système", "System"],
+    "Quickshell": ["Quickshell", "Quickshell"],
+    "Workspaces": ["Espaces de travail", "Workspaces"],
+    "Window Management": ["Gestion des fenêtres", "Window management"],
+    "Window Groups": ["Groupes de fenêtres", "Window groups"],
+    "Navigation": ["Navigation", "Navigation"],
+    "Mouse Binds": ["Souris", "Mouse"],
+    "Tools": ["Outils", "Tools"],
+    "Volume": ["Volume", "Volume"],
+    "Brightness": ["Luminosité", "Brightness"],
+    "Media Player": ["Lecteur multimédia", "Media player"],
+    "Quickshell Widgets": ["Widgets", "Widgets"],
+    "Quickshell Apps": ["Applications Quickshell", "Quickshell apps"],
+    "Package Manager": ["Gestionnaire de paquets", "Package manager"],
+    "General": ["Général", "General"]
+};
+
+// Minflair's entries (keybinds.lua's `-- # ` comments, the suffix " ←→↑↓" or " 1..0" taken off):
+// [French, English]. Short: a verb first, two to five words.
+var LABELS = {
+    "Open Terminal": ["Ouvrir un terminal", "Open terminal"],
+    "Open Floating Terminal": ["Terminal flottant", "Floating terminal"],
+    "Open File Manager": ["Ouvrir les fichiers", "Open files"],
+    "Open Browser": ["Ouvrir le navigateur", "Open browser"],
+    "Close Active Window": ["Fermer la fenêtre", "Close window"],
+    "Exit Hyprland": ["Quitter Hyprland", "Exit Hyprland"],
+    "Lock Screen": ["Verrouiller l'écran", "Lock screen"],
+    "Toggle Floating Mode": ["Basculer flottante", "Toggle floating"],
+    "Toggle Maximize Window": ["Agrandir / rendre", "Maximize / restore"],
+    "Toggle True Fullscreen": ["Plein écran", "Fullscreen"],
+    "Tile Window": ["Mettre en tuile", "Tile window"],
+    "Toggle Split Direction": ["Inverser le partage", "Toggle split"],
+    "Center Floating Window": ["Centrer la fenêtre", "Center window"],
+    "Pin Window on All Workspaces": ["Épingler partout", "Pin everywhere"],
+    "Minimize Window to Scratchpad": ["Réduire la fenêtre", "Minimize window"],
+    "Restore Minimized Windows": ["Afficher les réduites", "Show minimized"],
+    "Create / Dissolve Group": ["Créer / défaire un groupe", "Create / dissolve group"],
+    "Cycle Group Windows": ["Suivante du groupe", "Next in group"],
+    "Lock / Unlock Group": ["Verrouiller le groupe", "Lock / unlock group"],
+    "Move Focus": ["Fenêtre voisine", "Neighbour window"],
+    "Move Window Position": ["Déplacer la fenêtre", "Move window"],
+    "Resize Active Window": ["Redimensionner", "Resize window"],
+    "Swap Window Position": ["Échanger les fenêtres", "Swap windows"],
+    "Drag to Move Window": ["Glisser pour déplacer", "Drag to move"],
+    "Drag to Resize Window": ["Glisser pour redimensionner", "Drag to resize"],
+    "Pick Color": ["Prendre une couleur", "Pick color"],
+    "Switch Keyboard Layout": ["Changer de disposition", "Switch layout"],
+    "Restart Quickshell": ["Relancer Quickshell", "Restart Quickshell"],
+    "Toggle Touchpad": ["Activer / couper le pavé", "Toggle touchpad"],
+    "Raise Volume": ["Monter le son", "Volume up"],
+    "Lower Volume": ["Baisser le son", "Volume down"],
+    "Mute Speaker": ["Couper le son", "Mute"],
+    "Mute Microphone": ["Couper le micro", "Mute microphone"],
+    "Increase Brightness": ["Plus lumineux", "Brightness up"],
+    "Decrease Brightness": ["Moins lumineux", "Brightness down"],
+    "Play / Pause": ["Lecture / pause", "Play / pause"],
+    "Next Track": ["Piste suivante", "Next track"],
+    "Previous Track": ["Piste précédente", "Previous track"],
+    "Stop": ["Arrêter", "Stop"],
+    "Toggle App Launcher": ["Lanceur d'applications", "App launcher"],
+    "Toggle Control Center": ["Centre de contrôle", "Control center"],
+    "Toggle Power Menu": ["Menu d'alimentation", "Power menu"],
+    "Toggle Clipboard History": ["Presse-papiers", "Clipboard history"],
+    "Toggle Wallpaper Selector": ["Fonds d'écran", "Wallpapers"],
+    "Toggle Screenshot": ["Capture d'écran", "Screenshot"],
+    // The beta's dashboard socket opens the start menu.
+    "Toggle Dashboard": ["Menu démarrer", "Start menu"],
+    "Toggle Music": ["Musique", "Music"],
+    "Toggle Notifications Center": ["Notifications", "Notifications"],
+    "Toggle System Usage": ["Ressources système", "System usage"],
+    "Toggle Calendar": ["Calendrier", "Calendar"],
+    "Toggle Settings": ["Réglages", "Settings"],
+    "Toggle Package Manager": ["Gestionnaire de paquets", "Package manager"],
+    "Toggle Keybinds Cheat Sheet": ["Raccourcis", "Shortcuts"],
+    "Toggle Pomodoro": ["Pomodoro", "Pomodoro"],
+    "Switch to Workspace": ["Aller à l'espace", "Go to workspace"],
+    "Send Window to Workspace": ["Envoyer à l'espace", "Send to workspace"],
+    "Previous / Next Workspace": ["Espace précédent / suivant", "Previous / next workspace"],
+    "Scroll Through Workspaces": ["Parcourir les espaces", "Scroll workspaces"],
+    "Focus search": ["Rechercher", "Search"],
+    "Close / Blur search": ["Quitter la recherche", "Leave search"],
+    "Navigate list": ["Parcourir la liste", "Browse list"],
+    "Open details": ["Ouvrir les détails", "Open details"]
+};
+
+// The sheet's own words: [French, English]; "%1" is a number.
+var UI = {
+    "title": ["RACCOURCIS", "SHORTCUTS"],
+    "subtitle": ["AIDE-MÉMOIRE", "CHEAT SHEET"],
+    "categories": ["CATÉGORIES", "CATEGORIES"],
+    "all": ["Tous", "All"],
+    "allTitle": ["Tous les raccourcis", "All shortcuts"],
+    "count": ["%1 raccourcis", "%1 shortcuts"],
+    "found": ["%1 trouvés", "%1 found"],
+    "search": ["Rechercher (/)", "Search (/)"],
+    "empty": ["Aucun raccourci", "No shortcuts"],
+    "loading": ["Chargement…", "Loading…"]
+};
+
+function _pair(table, key, lang) {
+    var p = table[key];
+    if (p === undefined)
+        return key;
+    return lang === "fr" ? p[0] : p[1];
+}
+
+// A word of the sheet in `lang`, "%1" replaced by n.
+function ui(key, lang, n) {
+    var t = _pair(UI, key, lang);
+    return n === undefined ? t : t.replace("%1", String(n));
+}
+
+// A section's or subheader's name in `lang` (a name not in NAMES: as it is).
+function sectionName(name, lang) {
+    return typeof name === "string" ? _pair(NAMES, name, lang) : "";
+}
+
+// A Minflair entry's label in `lang` (a label not in LABELS: as it is).
+function label(desc, lang) {
+    return typeof desc === "string" ? _pair(LABELS, desc, lang) : "";
+}
+
+// A normalized key ("left", "0", "wheel") as a cap's name.
+var NORM_CAPS = { "left": "←", "right": "→", "up": "↑", "down": "↓", "wheel": "molette", "escape": "esc" };
+
+// parse_keybinds.py's sections (dropCovered's) as the sheet shows them, in `lang`:
+// [{section, title, binds: [{is_subheader, name} | {uiElements, desc}], bindCount}]. `section` is
+// the name the categories are kept by; `title` and the rest are what is shown.
+function processSections(rawData, lang) {
+    var processed = [];
+    if (!Array.isArray(rawData))
+        return processed;
+    for (var i = 0; i < rawData.length; i++) {
+        var section = rawData[i];
+        if (!section || !Array.isArray(section.binds))
+            continue;
+        var newBinds = [];
+        var bindCount = 0;
+        for (var j = 0; j < section.binds.length; j++) {
+            var bind = section.binds[j];
+            if (!bind)
+                continue;
+            if (bind.is_subheader) {
+                newBinds.push({ is_subheader: true, name: sectionName(bind.name, lang), uiElements: [], desc: "" });
+                continue;
+            }
+            if (!Array.isArray(bind.keys) || bind.keys.length === 0 || typeof bind.desc !== "string")
+                continue;
+            bindCount++;
+            var keys = bind.keys;
+            var desc = bind.desc;
+            var multiKeys = [];
+            var joiner = "";
+            if (desc.endsWith(" ←→↑↓")) {
+                desc = desc.replace(" ←→↑↓", "");
+                multiKeys = ["↕ ↔"];
+            } else if (desc.endsWith(" 1..0")) {
+                desc = desc.replace(" 1..0", "");
+                multiKeys = ["1", "0"];
+                joiner = "..";
+            } else if (desc === "Previous / Next Workspace") {
+                multiKeys = ["←", "→"];
+                joiner = "/";
+            } else if (desc === "Scroll Through Workspaces") {
+                multiKeys = ["Scroll ↓", "Scroll ↑"];
+                joiner = "/";
+            } else {
+                multiKeys = [keys[keys.length - 1]];
+            }
+            // Only the combinations toile leaves to Minflair (dropCovered).
+            if (Array.isArray(bind.left) && bind.left.length > 0) {
+                multiKeys = bind.left.map(function(c) {
+                    var k = c.slice(c.lastIndexOf("+") + 1);
+                    return NORM_CAPS[k] !== undefined ? NORM_CAPS[k] : k;
+                });
+                joiner = "/";
+            }
+            var result = [];
+            for (var k = 0; k < keys.length - 1; k++) {
+                result.push(cap(keys[k], lang));
+                result.push(_sep("+"));
+            }
+            for (var m = 0; m < multiKeys.length; m++) {
+                result.push(cap(multiKeys[m], lang));
+                if (m < multiKeys.length - 1 && joiner !== "")
+                    result.push(_sep(joiner));
+            }
+            newBinds.push({ uiElements: result, desc: label(desc, lang), gesture: "", gestureLabel: "" });
+        }
+        processed.push({
+            section: section.section,
+            title: sectionName(section.section, lang),
+            binds: newBinds,
+            bindCount: bindCount
+        });
+    }
+    return processed;
 }

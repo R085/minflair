@@ -30,6 +30,7 @@ KEY_MAP = {
     "XF86AudioNext": "Next",
     "XF86AudioPrev": "Prev",
     "XF86AudioStop": "Stop",
+    "XF86TouchpadToggle": "Touchpad",
 }
 
 MOD_MAP = {
@@ -86,7 +87,10 @@ def parse_keybinds(filepath):
     section_order = []
     current_target = None
     current_desc = None
-    seen_group = {}
+    # The binds under one `-- # desc` comment, up to the next comment or section: the first one of
+    # each set of modifiers is an entry (Toggle Touchpad: XF86TouchpadToggle and Super + Ctrl + T),
+    # the others repeat it on other keys of the same set (the arrows, the digits, On / Off).
+    group_mods = set()
 
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -111,11 +115,12 @@ def parse_keybinds(filepath):
 
             merged[target].append({"is_subheader": True, "name": name})
             current_target = target
-            seen_group = {}
+            current_desc = None
             continue
 
         if line.startswith("-- # "):
             current_desc = line[5:].strip()
+            group_mods = set()
             continue
 
         if line.startswith("hl.") and "," not in line:
@@ -161,15 +166,12 @@ def parse_keybinds(filepath):
 
         # A lock key's bind only shows its state (an OSD, non consuming): not a shortcut to learn.
         if not mods and key in LOCK_KEYS:
-            current_desc = None
             continue
 
-        group_key = current_desc
-        if group_key in seen_group:
-            current_desc = None
+        mod_set = frozenset(mods)
+        if mod_set in group_mods:
             continue
-
-        seen_group[group_key] = True
+        group_mods.add(mod_set)
 
         hint_match = re.search(r"\((.+?)\)", current_desc)
         if hint_match:
@@ -181,7 +183,6 @@ def parse_keybinds(filepath):
             keys = mods + [key]
 
         merged[current_target].append({"keys": keys, "desc": desc_clean})
-        current_desc = None
 
     sections = [{"section": name, "binds": merged[name]} for name in section_order]
 
