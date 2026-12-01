@@ -60,7 +60,8 @@ test("present_and_suggestions", () => {
     const all = [app("kitty"), app("alacritty"), app("/usr/bin/firefox --new-window"), app("nautilus --new-window"),
                  app("gimp")];
     same(M.present([app("kitty"), app("gone")], all).map((a) => a.exec), ["kitty"]);
-    same(M.present([app("gone")], []).map((a) => a.exec), ["gone"], "list unknown: kept");
+    same(M.present([app("kitty")], []), [], "installed list not known yet: nothing shown unchecked");
+    same(M.present(null, all), []);
     same(M.suggestions(all).map((a) => a.exec), ["kitty", "/usr/bin/firefox --new-window", "nautilus --new-window"],
          "one of each kind, the first installed");
     same(M.suggestions(all, 1).map((a) => a.exec), ["kitty"]);
@@ -131,4 +132,17 @@ test("header", () => {
     assert.equal(M.capitalize("lundi 1 décembre"), "Lundi 1 décembre");
     assert.equal(M.capitalize(""), "");
     assert.equal(M.capitalize(null), "");
+});
+
+test("own_file_round_trip_and_checks", () => {
+    const text = M.storeText([app("a"), app("a"), { name: "bad" }], [app("b")]);
+    same(JSON.parse(text), { version: 1, pinned: [{ name: "A", exec: "a", icon: "a", terminal: false }],
+                             recent: [{ name: "B", exec: "b", icon: "b", terminal: false }] });
+    same(M.parseStore(text), { pinned: [{ name: "A", exec: "a", icon: "a", terminal: false }],
+                               recent: [{ name: "B", exec: "b", icon: "b", terminal: false }] });
+    assert.ok(!text.includes("\n"), "one line");
+    for (const bad of ["", "{", "[]", "null", "{\"version\":2,\"pinned\":[]}", "{\"pinned\":[]}", null, "x".repeat(70000)])
+        assert.equal(M.parseStore(bad), null, String(bad).slice(0, 20));
+    same(M.parseStore('{"version":1}'), { pinned: [], recent: [] });
+    same(M.parseStore('{"version":1,"pinned":[{"name":"x\\ny","exec":"x"}],"recent":"z"}'), { pinned: [], recent: [] });
 });

@@ -108,12 +108,10 @@ function _base(exec) {
     return slash === -1 ? first : first.slice(slash + 1);
 }
 
-// The entries whose application is still installed (all of them while the list is not known).
+// The entries whose application is still installed (none while that list is not known yet).
 function present(list, allApps) {
-    if (!Array.isArray(list))
+    if (!Array.isArray(list) || !Array.isArray(allApps) || allApps.length === 0)
         return [];
-    if (!Array.isArray(allApps) || allApps.length === 0)
-        return list.slice();
     var known = {};
     for (var i = 0; i < allApps.length; i++) {
         if (allApps[i] && typeof allApps[i].exec === "string")
@@ -153,6 +151,29 @@ function launchCommand(app) {
     if (cmd.length === 0)
         return null;
     return a.terminal ? "kitty -e " + cmd : cmd;
+}
+
+// The lists' own file (~/.cache/quickshell/start_menu.json): {"version": 1, "pinned": [...],
+// "recent": [...]}. Read back checked; null when it is not that shape.
+var STORE_VERSION = 1;
+var STORE_MAX = 65536;
+
+function parseStore(text) {
+    if (typeof text !== "string" || text.length === 0 || text.length > STORE_MAX)
+        return null;
+    var o;
+    try {
+        o = JSON.parse(text);
+    } catch (e) {
+        return null;
+    }
+    if (o === null || typeof o !== "object" || Array.isArray(o) || o.version !== STORE_VERSION)
+        return null;
+    return { pinned: cleanApps(o.pinned, PINNED_MAX), recent: cleanApps(o.recent, RECENT_MAX) };
+}
+
+function storeText(pinned, recent) {
+    return JSON.stringify({ version: STORE_VERSION, pinned: cleanApps(pinned, PINNED_MAX), recent: cleanApps(recent, RECENT_MAX) });
 }
 
 // ---- Keyboard ---------------------------------------------------------------------------------

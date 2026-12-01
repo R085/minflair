@@ -43,7 +43,8 @@ FocusScope {
         return !StartMenu.isPinned(root.pinned, a);
     }).slice(0, 4)
     readonly property bool toileHere: ToileService.available
-    readonly property var places: root.toileHere ? Proto.placesPills(ToileService.placesMask, ToileService.currentPlace).filter((p) => {
+    // Read only while the menu shows: hidden, a place change rebuilds nothing.
+    readonly property var places: (root.visible && root.toileHere) ? Proto.placesPills(ToileService.placesMask, ToileService.currentPlace).filter((p) => {
         return p.saved;
     }) : []
     readonly property var actions: [{
