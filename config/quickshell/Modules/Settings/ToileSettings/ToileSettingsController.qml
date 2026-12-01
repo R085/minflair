@@ -26,6 +26,10 @@ Item {
             return "Toile n'est pas lancé. Ces réglages sont ceux du canevas infini : ils apparaissent dans la session Toile.";
         case "unsupported":
             return "Cette version de Toile ne donne pas encore ses réglages. Mettez Toile à jour.";
+        case "outdated":
+            // retours-5 patch: the toile loaded is older than this HUD (the session keeps the one it
+            // started with).
+            return "Ces réglages demandent un toile plus récent que celui chargé : relancez la session bêta.";
         case "error":
             return "Toile ne répond pas.";
         case "ready":

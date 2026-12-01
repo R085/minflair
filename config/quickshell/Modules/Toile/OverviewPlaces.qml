@@ -15,6 +15,15 @@ Item {
     // The places' morph (OverviewPlacesView.appear): the window stays while they morph out.
     property real _appear: 0
 
+    // retours-5 patch: a toile too old to take the overview's clicks itself (its hello does not name
+    // `overview_pick`: a click there would reach the app, not zoom): the capsule says once that the
+    // beta session must restart.
+    onWantedChanged: {
+        if (root.wanted)
+            ToileService.need("overview_pick");
+
+    }
+
     function _screenNamed(name) {
         let screens = Quickshell.screens;
         for (let i = 0; i < screens.length; i++) {

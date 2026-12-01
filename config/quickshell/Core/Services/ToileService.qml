@@ -46,12 +46,21 @@ Item {
     })
     property var scene: null
     property real sceneSerial: 0
+    // retours-5 patch: which toile answers (hello's "build", "" unknown) and the protocol's optional
+    // features it implements (hello's "features"; [] for an older toile: the base verbs only). A
+    // session keeps the toile it loaded while toile's files and this HUD move on: an action that
+    // needs a feature the toile loaded lacks is not sent, falls back where it can (has, need), and
+    // the capsule says once per session that the beta session must restart.
+    property string build: ""
+    property var features: []
+    property bool _outdatedAnnounced: false
     // toile's own settings (`settings`, toile_prefs.js), for the Settings page's Toile section:
     // asked when a consumer starts watching them (watchSettings), again on `toile>>settings` while
     // one does. Never polled.
     property var settings: []
     // "absent" (no toile), "idle" (not asked yet), "loading", "ready", "unsupported" (toile answered
-    // something else: a toile without the verb), "error" (no answer; asking again may work).
+    // something else: a toile without the verb), "outdated" (the toile loaded does not name the
+    // feature in its hello: never asked), "error" (no answer; asking again may work).
     readonly property string settingsStatus: toileService.available ? toileService._settingsStatus : "absent"
     // toile's binds and gestures (`binds`), asked by the keybinds cheat sheet each time it opens.
     property var binds: []
@@ -91,6 +100,34 @@ Item {
     // A pointer press toile saw go to no layer surface (a window, the empty canvas, the frame's
     // band), while someone asked for presses.
     signal press()
+
+    // Does the toile that said hello implement `feature` (toile_proto.js hasFeature)? No question
+    // sent, nothing said.
+    function has(feature) {
+        return toileService.available && Proto.hasFeature(toileService.features, feature);
+    }
+
+    // As has, for an action the user asked for: without the feature (toile there, but older), the
+    // capsule says once per session that toile is not up to date. Without toile, nothing is said
+    // (the HUD's own "absent" texts say it).
+    function need(feature) {
+        if (toileService.has(feature))
+            return true;
+
+        if (toileService.available)
+            toileService._announceOutdated();
+
+        return false;
+    }
+
+    function _announceOutdated() {
+        if (toileService._outdatedAnnounced)
+            return ;
+
+        toileService._outdatedAnnounced = true;
+        console.warn("ToileService: the toile loaded (" + (toileService.build || "build unknown") + ") lacks a feature this HUD needs");
+        toileService._deliver("info", Proto.OUTDATED_TEXT, Proto.OUTDATED_MS);
+    }
 
     function hello() {
         helloRetryTimer.stop();
@@ -172,7 +209,8 @@ Item {
 
     // Only once toile answered hello (`available` comes from its reply alone).
     function _sendPresses(on) {
-        if (!toileService.available)
+        // An older toile without `presses`: nothing asked (the minimap's other ways out remain).
+        if (!toileService.has("presses"))
             return ;
 
         if (!on) {
@@ -245,6 +283,12 @@ Item {
         if (!toileService.available)
             return ;
 
+        if (!toileService.need("settings")) {
+            toileService.settings = [];
+            toileService._settingsStatus = "outdated";
+            return ;
+        }
+
         let ask = Proto.sceneAsk(toileService._settingsFlight);
         toileService._settingsFlight = ask.flight;
         if (!ask.send)
@@ -298,6 +342,12 @@ Item {
     function fetchBinds() {
         if (!toileService.available)
             return false;
+
+        if (!toileService.need("binds")) {
+            toileService.binds = [];
+            toileService._bindsStatus = "outdated";
+            return false;
+        }
 
         if (toileService._bindsPending)
             return true;
@@ -355,11 +405,11 @@ Item {
 
     // The session's windows, most recently used first (toile's `windows` verb, for the Alt + Tab
     // switcher): cb(list) with [{address, cls, title, canvas, place}], or cb(null) when toile is
-    // absent or did not answer. Asked when needed only.
+    // absent, older (no `windows`) or did not answer. Asked when needed only.
     function windows(cb) {
         let answer = (typeof cb === "function") ? cb : function(list) {
         };
-        if (!toileService.available) {
+        if (!toileService.need("windows")) {
             answer(null);
             return false;
         }
@@ -373,6 +423,8 @@ Item {
         return toileService._command(Proto.cmdShow(address), cb);
     }
 
+    // A command whose verb is an optional feature the toile loaded lacks is not sent: false, and
+    // the capsule's line once (need).
     function _command(cmd, cb) {
         let answer = function(ok) {
             if (typeof cb === "function")
@@ -380,6 +432,11 @@ Item {
 
         };
         if (cmd === null || !toileService.available) {
+            answer(false);
+            return false;
+        }
+        let feature = Proto.commandFeature(cmd);
+        if (feature !== "" && !toileService.need(feature)) {
             answer(false);
             return false;
         }
@@ -458,6 +515,10 @@ Item {
             toileService.view = s.view;
 
         toileService.sceneSerial = s.sceneSerial;
+        toileService.build = s.build;
+        if (!Proto.sameFeatures(toileService.features, s.features))
+            toileService.features = s.features;
+
         if (wasAvailable && !s.available) {
             toileService.scene = null;
             toileService._sceneFlight = Proto.sceneIdle();

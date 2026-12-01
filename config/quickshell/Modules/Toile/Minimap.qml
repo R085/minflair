@@ -44,7 +44,8 @@ import "minimap.js" as Mini
 // - context menu: a right click (a two-finger tap on a touchpad), or a press held still
 //   LONG_PRESS_MS: on a pin "Aller ici" (gotoRequested) and "Supprimer le lieu" (forgetRequested);
 //   on the map "Enregistrer un lieu ici" (saveRequested: the lowest free place number, the canvas
-//   point under the press; disabled with a hint when the nine are taken), "Agrandir / Réduire la
+//   point under the press; disabled with a hint when the nine are taken, or when the toile loaded
+//   cannot save: canSave; forget likewise with canForget), "Agrandir / Réduire la
 //   carte" (largeToggleRequested) and "Épingler / Détacher la carte" (pinToggleRequested). A press elsewhere on the map closes it and does nothing else;
 // - keyboard, while the map has it (the host gives it a held map or an open menu): Escape closes
 //   the menu, else asks to dismiss the map (dismissRequested); F enlarges or reduces it; the Menu
@@ -90,6 +91,10 @@ Item {
     property bool resizing: false           // the host animates the map's size: the fit follows it
     // The saved places' mask (bit n-1: place n), fresher than the scene's list; -1: read the scene.
     property int placesMask: -1
+    // retours-5 patch: the toile loaded can save a place here / forget one (its hello names `save` /
+    // `forget`). Without, the menu's entry stays, disabled, and says why.
+    property bool canSave: true
+    property bool canForget: true
 
     // ---- outputs
     readonly property bool hovered: hover.hovered
@@ -149,10 +154,13 @@ Item {
         if (m === null)
             return [];
         if (m.kind === "place")
-            return [{ key: "goto", text: "Aller ici" }, { key: "forget", text: root._menuConfirm ? "Confirmer la suppression" : "Supprimer le lieu" }];
+            return [{ key: "goto", text: "Aller ici" }, root.canForget ? { key: "forget", text: root._menuConfirm ? "Confirmer la suppression" : "Supprimer le lieu" } : { key: "forget", text: "Supprimer le lieu", disabled: true, hint: root.outdatedHint }];
         const free = root._freePlace;
-        return [free > 0 ? { key: "save", text: "Enregistrer un lieu ici" } : { key: "save", text: "Enregistrer un lieu ici", disabled: true, hint: "9 lieux déjà pris" }, { key: "large", text: root.large ? "Réduire la carte" : "Agrandir la carte" }, { key: "pin", text: root.pinned ? "Détacher la carte" : "Épingler la carte" }];
+        const save = !root.canSave ? { key: "save", text: "Enregistrer un lieu ici", disabled: true, hint: root.outdatedHint } : free > 0 ? { key: "save", text: "Enregistrer un lieu ici" } : { key: "save", text: "Enregistrer un lieu ici", disabled: true, hint: "9 lieux déjà pris" };
+        return [save, { key: "large", text: root.large ? "Réduire la carte" : "Agrandir la carte" }, { key: "pin", text: root.pinned ? "Détacher la carte" : "Épingler la carte" }];
     }
+    // A disabled entry's hint when the toile loaded is too old for it.
+    readonly property string outdatedHint: "demande un toile plus récent"
     // The lowest free place number, 0 when the nine are taken.
     readonly property int _freePlace: Mini.freePlace(root.placesMask >= 0 ? root.placesMask : Mini.placesMask(root.scene && Array.isArray(root.scene.places) ? root.scene.places : []))
     // The window a click would glide to, lit while the pointer is over the map (not over a pin:
@@ -229,9 +237,9 @@ Item {
             return;
         if (key === "goto")
             root._gotoPlace(m.n);
-        else if (key === "forget")
+        else if (key === "forget" && root.canForget)
             root.forgetRequested(m.n);
-        else if (key === "save" && root._freePlace > 0)
+        else if (key === "save" && root.canSave && root._freePlace > 0)
             root.saveRequested(root._freePlace, m.cx, m.cy);
         else if (key === "large")
             root.largeToggleRequested();

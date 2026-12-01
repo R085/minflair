@@ -92,6 +92,8 @@ Item {
             map.closeMenu();
             map.large = false;
             map.pinned = false;
+            map.canSave = true;
+            map.canForget = true;
             map.animMs = 0;
             bench.centers = [];
             bench.zooms = [];
@@ -964,6 +966,36 @@ Item {
             verify(!again.off);
             mouseClick(again, 10, 10);
             compare(bench.saves[0].n, 7);
+        }
+
+        // retours-5 patch: a toile too old to save or forget a place: the entries stay, disabled,
+        // and say why; nothing is asked of toile.
+        function test_older_toile_save_and_forget_disabled() {
+            map.canSave = false;
+            map.canForget = false;
+            mouseClick(map, 150, 100, Qt.RightButton);
+            const save = findChild(map, "minimapMenuRow_save");
+            verify(save.off);
+            compare(findChild(save, "minimapMenuHint").text, "demande un toile plus récent");
+            mouseClick(save, 10, 10);
+            compare(bench.saves.length, 0, "nothing saved");
+            verify(map.menuOpen, "the menu stays");
+            map.closeMenu();
+            mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            const forget = findChild(map, "minimapMenuRow_forget");
+            verify(forget.off);
+            compare(forget.children[0].text, "Supprimer le lieu");
+            compare(findChild(forget, "minimapMenuHint").text, "demande un toile plus récent");
+            mouseClick(forget, 10, 10);
+            mouseClick(forget, 10, 10);
+            compare(bench.forgets, [], "nothing forgotten, no confirmation");
+            // Go to the place still works.
+            mouseClick(findChild(map, "minimapMenuRow_goto"), 10, 10);
+            compare(bench.gotos, [5]);
+            // A newer toile (a new session): available again.
+            map.canSave = true;
+            mouseClick(map, 150, 100, Qt.RightButton);
+            verify(!findChild(map, "minimapMenuRow_save").off);
         }
 
         function test_disabled_closes_the_menu() {

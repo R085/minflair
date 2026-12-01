@@ -166,6 +166,10 @@ Item {
             ToileService.available = true;
             ToileService.settingsStatus = "unsupported";
             verify(c.message.indexOf("Mettez Toile à jour") !== -1, c.message);
+            ToileService.settingsStatus = "outdated";
+            verify(c.message.indexOf("toile plus récent") !== -1, c.message);
+            verify(c.message.indexOf("relancez la session bêta") !== -1, c.message);
+            verify(!c.canRetry, "a retry would get the same toile");
             ToileService.settingsStatus = "error";
             verify(c.canRetry);
             ToileService.calls = [];

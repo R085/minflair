@@ -178,6 +178,70 @@ function _json(text, max) {
     }
 }
 
+// retours-5 patch: which toile answers. A session keeps the toile it loaded while toile's files and
+// this HUD move on, so the HUD may talk to an older toile than it was written for. hello names
+// toile's build ("0.0.1+<commit>[-dirty]", as `hyprctl plugin list` shows it) and the protocol's
+// optional features it implements (toile's hud_proto.hpp HUD_FEATURES). A hello without
+// "features" is an older toile's: the base of proto 1 only (hello, watch, scene, center, zoom,
+// goto, place). A name this HUD does not know is kept and ignored; a malformed one is dropped.
+var BUILD_MAX = 64;
+var FEATURES_MAX = 32;
+var RE_BUILD = /^[0-9A-Za-z.+-]*$/;
+var RE_FEATURE = /^[a-z_]{1,32}$/;
+// The capsule's line, once per session, when a HUD action needs what the toile loaded lacks.
+var OUTDATED_TEXT = "toile n'est pas à jour : relancez la session bêta pour cette fonction.";
+var OUTDATED_MS = 5000;
+
+function _build(v) {
+    return (typeof v === "string" && v.length <= BUILD_MAX && RE_BUILD.test(v)) ? v : "";
+}
+
+function _features(v) {
+    if (!Array.isArray(v))
+        return [];
+    var out = [];
+    for (var i = 0; i < v.length && out.length < FEATURES_MAX; i++) {
+        if (typeof v[i] === "string" && RE_FEATURE.test(v[i]) && out.indexOf(v[i]) < 0)
+            out.push(v[i]);
+    }
+    return out;
+}
+
+// Does the toile that said hello implement `name`? Never for a name that is not a string.
+function hasFeature(features, name) {
+    return Array.isArray(features) && typeof name === "string" && features.indexOf(name) >= 0;
+}
+
+// Same names in the same order (the service then keeps its list: no change signal per event).
+function sameFeatures(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+        return false;
+    for (var i = 0; i < a.length; i++) {
+        if (a[i] !== b[i])
+            return false;
+    }
+    return true;
+}
+
+// The optional feature a command needs ("" for the base, and for anything else): its verb's.
+var VERB_FEATURES = {
+    "forget": "forget",
+    "save": "save",
+    "presses": "presses",
+    "settings": "settings",
+    "set": "settings",
+    "binds": "binds",
+    "windows": "windows",
+    "show": "show"
+};
+
+function commandFeature(cmd) {
+    if (typeof cmd !== "string" || !cmd.startsWith("toile "))
+        return "";
+    var verb = cmd.slice(6).split(" ")[0];
+    return Object.prototype.hasOwnProperty.call(VERB_FEATURES, verb) ? VERB_FEATURES[verb] : "";
+}
+
 // The reply to "toile hello 1". Anything else ("unknown request" without toile, an error) is null.
 function parseHello(text) {
     var o = _json(text, HELLO_MAX);
@@ -198,7 +262,9 @@ function parseHello(text) {
         fullscreen: o.fullscreen === 1,
         place: o.place,
         places: o.places,
-        monitor: o.monitor
+        monitor: o.monitor,
+        build: _build(o.build),
+        features: _features(o.features)
     };
 }
 
@@ -360,7 +426,9 @@ function initialState() {
         placesMask: 0,
         monitor: "",
         view: { x: 0, y: 0, zoom: 1, w: 0, h: 0 },
-        sceneSerial: 0
+        sceneSerial: 0,
+        build: "",              // hello's "build" ("" unknown)
+        features: []            // hello's "features" ([] an older toile's: the base only)
     };
 }
 
@@ -376,7 +444,9 @@ function _copy(s) {
         placesMask: s.placesMask,
         monitor: s.monitor,
         view: { x: s.view.x, y: s.view.y, zoom: s.view.zoom, w: s.view.w, h: s.view.h },
-        sceneSerial: s.sceneSerial
+        sceneSerial: s.sceneSerial,
+        build: s.build,
+        features: s.features.slice()
     };
 }
 
@@ -387,9 +457,13 @@ function applyHello(state, hello) {
         s.available = false;
         s.fullscreen = false;
         s.fullscreenMs = 0;
+        s.build = "";
+        s.features = [];
         return s;
     }
     s.available = true;
+    s.build = typeof hello.build === "string" ? hello.build : "";
+    s.features = Array.isArray(hello.features) ? hello.features.slice() : [];
     s.active = hello.active;
     s.maximized = hello.maximized;
     s.overview = hello.overview;

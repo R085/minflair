@@ -4,9 +4,10 @@ import "switcher.js" as Sw
 
 // The Alt + Tab switcher's logic (retours-4 L1), without a window: what Switcher.qml's sockets and
 // SwitcherPanel's keys and clicks do (switcher.js), the list asked once per opening (toile's
-// `windows`; without toile, or when it does not answer, Hyprland's clients through `wantsClients`),
-// and the window shown (toile's `show`; without toile, or for a window toile does not know,
-// `focusFallback`). Nothing runs while it is closed.
+// `windows`; without toile, with a toile too old to have it, or when it does not answer, Hyprland's
+// clients through `wantsClients`), and the window shown (toile's `show`; without toile, with a toile
+// too old to have it, or for a window toile does not know, `focusFallback`). Nothing runs while it
+// is closed.
 Item {
     id: core
 
@@ -72,8 +73,10 @@ Item {
 
     }
 
+    // Without toile, or with an older one that has no `windows` (it says once that it is not up to
+    // date): Hyprland's clients at once.
     function _fetch(seq) {
-        if (!ToileService.available) {
+        if (!ToileService.available || !ToileService.need("windows")) {
             core._askClients(seq);
             return ;
         }
@@ -99,8 +102,9 @@ Item {
         core.wantsClients(seq);
     }
 
+    // Without toile, or with an older one that has no `show`: Hyprland's focus at once.
     function _show(address) {
-        if (!ToileService.available) {
+        if (!ToileService.available || !ToileService.need("show")) {
             core.focusFallback(address);
             return ;
         }

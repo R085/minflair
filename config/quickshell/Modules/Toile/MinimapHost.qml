@@ -488,6 +488,10 @@ Item {
             view: root._cam
             currentPlace: ToileService.currentPlace
             placesMask: ToileService.placesMask
+            // retours-5 patch: a toile too old to save or forget a place (its hello does not name
+            // them): the menu's entries say so.
+            canSave: ToileService.has("save")
+            canForget: ToileService.has("forget")
             moving: root._moving
             animMs: Constants.animNormal
             windowColor: Theme.bgSecondary
@@ -525,7 +529,14 @@ Item {
                 ToileService.savePlace(n, cx, cy);
                 root._used();
             }
-            onMenuOpened: root._used()
+            // A menu with an entry the toile loaded cannot run: the capsule says once why.
+            onMenuOpened: {
+                root._used();
+                if (!mapItem.canSave)
+                    ToileService.need("save");
+                else if (!mapItem.canForget)
+                    ToileService.need("forget");
+            }
             onLargeToggleRequested: {
                 root.setLarge(!root.large);
                 root._used();

@@ -84,6 +84,9 @@ Item {
             ToileService.holdWindows = false;
             ToileService.windowsList = scene.four;
             ToileService.calls = [];
+            ToileService.features = ["forget", "fullscreen", "save", "presses", "overview_pick", "settings", "binds", "windows", "show"];
+            ToileService.outdated = 0;
+            ToileService.needed = [];
             scene.fallbacks = [];
             scene.clientAsks = 0;
         }
@@ -234,6 +237,42 @@ Item {
             compare(core.index, 1);
             core.release();
             compare(scene.fallbacks, ["0x10"], "focused by Hyprland");
+        }
+
+        // retours-5 patch: a toile older than this HUD (its hello names neither `windows` nor
+        // `show`): Hyprland's clients and Hyprland's focus at once, nothing asked of toile, and the
+        // capsule's "toile n'est pas à jour" asked for.
+        function test_older_toile_hyprland_does_it() {
+            ToileService.features = ["forget", "save"];
+            core.next();
+            compare(scene.clientAsks, 1, "Hyprland's clients at once");
+            core.clientsListed(scene.lastSeq, JSON.stringify([
+                { address: "0x10", class: "a", title: "older", focusHistoryID: 1 },
+                { address: "0x20", class: "b", title: "current", focusHistoryID: 0 }
+            ]));
+            verify(core.shown);
+            core.release();
+            compare(scene.fallbacks, ["0x10"], "focused by Hyprland");
+            compare(ToileService.calls.filter((c) => c.verb === "windows" || c.verb === "show").length, 0, "nothing asked of toile");
+            compare(ToileService.outdated, 1, "told");
+            verify(ToileService.needed.indexOf("show") >= 0);
+        }
+
+        // `windows` there, `show` not: toile's list, Hyprland's focus.
+        function test_toile_without_show() {
+            ToileService.features = ["windows"];
+            openWithKeyboard();
+            keyRelease(Qt.Key_Alt);
+            compare(shows(), [], "no show sent");
+            compare(scene.fallbacks, ["0xb2"], "focused by Hyprland");
+            compare(ToileService.outdated, 1, "told");
+        }
+
+        function test_current_toile_says_nothing() {
+            openWithKeyboard();
+            keyRelease(Qt.Key_Alt);
+            compare(shows(), ["0xb2"]);
+            compare(ToileService.outdated, 0);
         }
 
         function test_toile_refuses_the_window() {

@@ -92,7 +92,8 @@ const HELLO = '{"proto":1,"active":true,"maximized":1,"overview":0,"place":3,"pl
 
 test("parseHello_applies_state", () => {
     const h = P.parseHello(HELLO + "\n");
-    same(h, { proto: 1, active: true, maximized: true, overview: false, fullscreen: false, place: 3, places: 5, monitor: "HDMI-A-2" });
+    same(h, { proto: 1, active: true, maximized: true, overview: false, fullscreen: false, place: 3, places: 5, monitor: "HDMI-A-2",
+              build: "", features: [] });
     // A HUD that restarts gets the whole state at once, without waiting for a change.
     const s = P.applyHello(P.initialState(), h);
     assert.equal(s.available, true);
@@ -104,7 +105,90 @@ test("parseHello_applies_state", () => {
     assert.equal(s.monitor, "HDMI-A-2");
     // An empty monitor (no canvas view) is valid.
     const off = P.parseHello('{"proto":1,"active":false,"maximized":0,"overview":0,"place":0,"places":0,"monitor":""}');
-    same(off, { proto: 1, active: false, maximized: false, overview: false, fullscreen: false, place: 0, places: 0, monitor: "" });
+    same(off, { proto: 1, active: false, maximized: false, overview: false, fullscreen: false, place: 0, places: 0, monitor: "",
+                build: "", features: [] });
+});
+
+// retours-5 patch: toile's build and features, as toile 071a2ba says hello (hud_proto.hpp).
+const FEATURES = ["forget", "fullscreen", "save", "presses", "overview_pick", "settings", "binds", "windows", "show"];
+const HELLO_NEW = '{"proto":1,"active":true,"maximized":0,"overview":0,"fullscreen":0,"place":0,"places":0,'
+    + '"monitor":"HDMI-A-2","build":"0.0.1+071a2ba-dirty","features":' + JSON.stringify(FEATURES) + '}';
+
+test("parseHello_build_and_features", () => {
+    const h = P.parseHello(HELLO_NEW + "\n");
+    assert.equal(h.build, "0.0.1+071a2ba-dirty");
+    same(h.features, FEATURES);
+    assert.ok(HELLO_NEW.length < P.HELLO_MAX);
+    const s = P.applyHello(P.initialState(), h);
+    assert.equal(s.build, "0.0.1+071a2ba-dirty");
+    same(s.features, FEATURES);
+    for (const f of FEATURES)
+        assert.equal(P.hasFeature(s.features, f), true, f);
+    assert.equal(P.hasFeature(s.features, "teleport"), false);
+    assert.equal(P.hasFeature(s.features, null), false);
+    assert.equal(P.hasFeature(null, "show"), false);
+    // A hello without them: an older toile, the base only.
+    const old = P.applyHello(P.initialState(), P.parseHello(HELLO));
+    assert.equal(old.build, "");
+    same(old.features, []);
+    assert.equal(P.hasFeature(old.features, "show"), false);
+    // Unknown names are kept (a newer toile), malformed ones dropped, none twice, at most 32.
+    const odd = P.parseHello(HELLO.replace("}", ',"features":["show","teleport","Show","a b","",7,null,"show","'
+        + "x".repeat(33) + '"]}'));
+    same(odd.features, ["show", "teleport"]);
+    const many = Array.from({ length: 40 }, (_, i) => "f_" + String.fromCharCode(97 + (i % 26), 97 + Math.floor(i / 26)));
+    assert.equal(P.parseHello(HELLO.replace("}", ',"features":' + JSON.stringify(many) + "}")).features.length, P.FEATURES_MAX);
+    // A features that is not an array, or a bad build: absent, never a refused hello.
+    same(P.parseHello(HELLO.replace("}", ',"features":"show"}')).features, []);
+    same(P.parseHello(HELLO.replace("}", ',"features":{"show":1}}')).features, []);
+    assert.equal(P.parseHello(HELLO.replace("}", ',"build":"a\\"b"}')).build, "");
+    assert.equal(P.parseHello(HELLO.replace("}", ',"build":"' + "1".repeat(65) + '"}')).build, "");
+    assert.equal(P.parseHello(HELLO.replace("}", ',"build":7}')).build, "");
+    assert.equal(P.parseHello(HELLO.replace("}", ',"build":"0.0.1+abc def"}')).build, "");
+});
+
+test("features_forgotten_with_toile", () => {
+    let s = P.applyHello(P.initialState(), P.parseHello(HELLO_NEW));
+    s = P.applyEvent(s, P.parseEvent("ready,0"));
+    assert.equal(s.build, "");
+    same(s.features, []);
+    s = P.applyHello(P.applyHello(P.initialState(), P.parseHello(HELLO_NEW)), null);
+    assert.equal(s.available, false);
+    same(s.features, []);
+    // An older toile reloaded in place of a newer one: its hello replaces the features.
+    s = P.applyHello(P.applyHello(P.initialState(), P.parseHello(HELLO_NEW)), P.parseHello(HELLO));
+    same(s.features, []);
+    // A copy, never the hello's own array.
+    const h = P.parseHello(HELLO_NEW);
+    s = P.applyHello(P.initialState(), h);
+    h.features.push("teleport");
+    assert.equal(P.hasFeature(s.features, "teleport"), false);
+});
+
+test("same_features", () => {
+    assert.equal(P.sameFeatures([], []), true);
+    assert.equal(P.sameFeatures(["save", "show"], ["save", "show"]), true);
+    assert.equal(P.sameFeatures(["save", "show"], ["show", "save"]), false);
+    assert.equal(P.sameFeatures(["save"], ["save", "show"]), false);
+    assert.equal(P.sameFeatures(null, []), false);
+    assert.equal(P.sameFeatures([], undefined), false);
+});
+
+test("command_feature", () => {
+    assert.equal(P.commandFeature(P.cmdSave(1, 0, 0)), "save");
+    assert.equal(P.commandFeature(P.cmdForget(2)), "forget");
+    assert.equal(P.commandFeature(P.cmdShow("0xabc")), "show");
+    assert.equal(P.commandFeature(P.cmdWindows()), "windows");
+    assert.equal(P.commandFeature(P.cmdPresses(true)), "presses");
+    assert.equal(P.commandFeature("toile settings"), "settings");
+    assert.equal(P.commandFeature("toile set glide_ms 300"), "settings");
+    assert.equal(P.commandFeature("toile binds"), "binds");
+    for (const base of [P.cmdHello(), P.cmdWatch(true), P.cmdScene(), P.cmdCenter(1, 2, true), P.cmdZoom(2, 0, 0),
+                        P.cmdGoto(1), P.cmdPlace(1, 0, 0)])
+        assert.equal(P.commandFeature(base), "", base);
+    for (const odd of [null, undefined, 7, "", "save 1 0 0", "toile", "toile toString", "toile __proto__", "toile hasOwnProperty"])
+        assert.equal(P.commandFeature(odd), "", String(odd));
+    assert.equal(P.OUTDATED_TEXT, "toile n'est pas à jour : relancez la session bêta pour cette fonction.");
 });
 
 test("parseHello_rejects", () => {

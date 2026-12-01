@@ -25,6 +25,27 @@ QtObject {
     property var binds: []
     property string bindsStatus: available ? "ready" : "absent"
     property int settingsWatchers: 0
+    // As Minflair's (retours-5 patch): the toile's build and the optional features its hello named
+    // (all of today's by default; a test sets fewer for an older toile). need() counts the
+    // capsule's "toile n'est pas à jour" notices it would show (once per session: `outdated` 0 or 1).
+    property string build: "0.0.1+test"
+    property var features: ["forget", "fullscreen", "save", "presses", "overview_pick", "settings", "binds", "windows", "show"]
+    property int outdated: 0
+    property var needed: []
+
+    function has(feature) {
+        return available && features.indexOf(feature) >= 0;
+    }
+
+    function need(feature) {
+        if (has(feature))
+            return true;
+        if (available) {
+            needed = needed.concat([feature]);
+            outdated = 1;
+        }
+        return false;
+    }
 
     signal viewRest()
     signal viewMoved()
