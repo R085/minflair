@@ -485,3 +485,17 @@ test("lowest_free_place", () => {
     assert.equal(M.placesMask([{ n: 0 }, { n: 10 }, { n: 1.5 }, null]), 0);
     assert.equal(M.placesMask(null), 0);
 });
+
+// retours-4 L2: a place's view on the screen through the current camera (the overview).
+test("placeOnScreen_maps_a_place_through_the_camera", () => {
+    const view = { x: -1000, y: -500, zoom: 0.25, w: 1920, h: 1080 };
+    const r = M.placeOnScreen({ n: 1, x: 0, y: 0, zoom: 1 }, view);
+    assert.deepEqual(JSON.parse(JSON.stringify(r)), { x: 250, y: 125, w: 480, h: 270 });
+    const half = M.placeOnScreen({ n: 2, x: -1000, y: -500, zoom: 0.5 }, view);
+    assert.deepEqual(JSON.parse(JSON.stringify(half)), { x: 0, y: 0, w: 960, h: 540 }, "a place at zoom 0.5 shows twice the canvas");
+    const same = M.placeOnScreen({ n: 3, x: 40, y: 60, zoom: 2 }, { x: 40, y: 60, zoom: 2, w: 1920, h: 1080 });
+    assert.deepEqual(JSON.parse(JSON.stringify(same)), { x: 0, y: 0, w: 1920, h: 1080 }, "the camera on the place: the whole screen");
+    assert.equal(M.placeOnScreen(null, view), null);
+    assert.equal(M.placeOnScreen({ n: 1, x: 0, y: 0, zoom: 0 }, view), null);
+    assert.equal(M.placeOnScreen({ n: 1, x: 0, y: 0, zoom: 1 }, { x: 0, y: 0, zoom: 1, w: 0, h: 0 }), null, "no view yet");
+});

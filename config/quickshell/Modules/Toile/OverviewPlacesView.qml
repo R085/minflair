@@ -1,0 +1,99 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import qs.Core
+import "minimap.js" as Mini
+
+// retours-4 L2: during toile's overview (`overview,1`), each saved place drawn on the canvas where
+// it is: the outline of the view it shows and its number, light, the current place in the accent.
+// Placed through toile's camera (`view`, live while it moves) from the scene's places
+// (minimap.js placeOnScreen). Under the windows (OverviewPlaces.qml, the Bottom layer) and never
+// taking a click: toile handles the overview's clicks.
+//
+// It morphs in when `shown` turns on: each outline grows from its centre and fades in, one after
+// the other in their order (`appear`, instant with the animations off), and back out when it
+// turns off.
+Item {
+    id: root
+
+    property var scene: null
+    property var view: null
+    property bool shown: false
+    // 0 -> 1 as the places appear.
+    property real appear: 0
+    readonly property var places: (root.scene && root.scene.places) ? root.scene.places : []
+    readonly property int current: root.scene ? root.scene.current : 0
+    readonly property real stagger: 0.04
+
+    onShownChanged: root.appear = root.shown ? 1 : 0
+    Component.onCompleted: root.appear = root.shown ? 1 : 0
+
+    Repeater {
+        model: root.places
+
+        delegate: Item {
+            id: place
+
+            required property var modelData
+            required property int index
+            readonly property var r: Mini.placeOnScreen(place.modelData, root.view)
+            readonly property bool isCurrent: place.modelData.n === root.current
+            // This place's share of the morph, after the ones before it.
+            readonly property real t: Math.max(0, Math.min(1, (root.appear - place.index * root.stagger) / Math.max(0.01, 1 - root.places.length * root.stagger)))
+            // The frame's curve, at the zoom this place's view is drawn at.
+            readonly property real scaleOfView: (root.view && place.modelData.zoom > 0) ? root.view.zoom / place.modelData.zoom : 1
+
+            objectName: "overviewPlace" + place.modelData.n
+            visible: place.r !== null && place.t > 0
+            x: place.r ? place.r.x : 0
+            y: place.r ? place.r.y : 0
+            width: place.r ? place.r.w : 0
+            height: place.r ? place.r.h : 0
+            opacity: place.t
+            scale: 0.92 + 0.08 * place.t
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Math.max(0, Math.min(Constants.frameRadius * place.scaleOfView, Math.min(width, height) / 2))
+                color: place.isCurrent ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.06) : "transparent"
+                border.width: place.isCurrent ? 2 : 1.5
+                border.color: place.isCurrent ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.35)
+            }
+
+            Rectangle {
+                id: badge
+
+                x: Constants.sizeMd
+                y: Constants.sizeMd
+                width: Math.max(height, number.implicitWidth + Constants.sizeMd)
+                height: Constants.size2Xl + Constants.sizeXs
+                radius: height / 2
+                color: place.isCurrent ? Theme.accent : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.8)
+                border.width: place.isCurrent ? 0 : 1
+                border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.25)
+
+                Text {
+                    id: number
+
+                    anchors.centerIn: parent
+                    text: String(place.modelData.n)
+                    color: place.isCurrent ? Theme.bg : Theme.fg
+                    font.family: Constants.fontFamily
+                    font.pixelSize: Constants.sizeLg
+                    font.weight: Font.DemiBold
+                }
+
+            }
+
+        }
+
+    }
+
+    Behavior on appear {
+        NumberAnimation {
+            duration: Constants.animSlow
+            easing.type: Easing.OutQuint
+        }
+
+    }
+
+}

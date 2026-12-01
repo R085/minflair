@@ -8,6 +8,7 @@ import qs.Modules.PackageManager
 import qs.Modules.Pomodoro
 import qs.Modules.Settings
 import qs.Modules.Switcher
+import qs.Modules.Toile
 import qs.Modules.WallpaperSelector
 
 Item {
@@ -135,6 +136,10 @@ Item {
 
     // ALT + Tab: its own sockets (open / move, back, ALT's release), its window only while open.
     Switcher {
+    }
+
+    // toile's overview: its places on the canvas, under the windows, only while it is on.
+    OverviewPlaces {
     }
 
 }

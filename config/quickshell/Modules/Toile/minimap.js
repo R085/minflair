@@ -78,6 +78,21 @@ function placeCentre(place, viewW, viewH) {
     return _num(c.x) && _num(c.y) ? c : null;
 }
 
+// retours-4 L2: where a place's view is on the screen while toile's camera is `view` (the overview
+// zooms out on the canvas): the canvas rectangle the place shows (its camera at its zoom, over a
+// view of the same size), through the current camera, in screen pixels. null when either is not
+// usable.
+function placeOnScreen(place, view) {
+    var v = viewRect(view);
+    if (v === null || place === null || typeof place !== "object" || !_num(place.x) || !_num(place.y)
+        || !_num(place.zoom) || !(place.zoom > 0))
+        return null;
+    var z = view.zoom;
+    var r = { x: (place.x - view.x) * z, y: (place.y - view.y) * z,
+              w: view.w * z / place.zoom, h: view.h * z / place.zoom };
+    return _rect(r) ? r : null;
+}
+
 function viewCentre(view) {
     var r = viewRect(view);
     return r === null ? null : { x: r.x + r.w / 2, y: r.y + r.h / 2 };
