@@ -50,13 +50,17 @@ Item {
     property bool indexTruncated: false
     // "idle" (nobody uses it) | "loading" | "scanning" | "ready" | "off" (file search turned off) | "error".
     property string status: "idle"
-    // A folder typed in Settings: "" | "checking" | "missing".
+    // A folder typed in Settings: "" | "checking" | "missing" | "duplicate" (already listed).
     property string addState: ""
     property int _users: 0
     property bool _wantScan: false
     property bool _forceScan: false
     property bool _scanned: false
     property bool _clearAfterScan: false
+    // A scan this service stopped: its exit (143, or 0 if it had just ended) is not a failure. A
+    // stopped process still runs until its end is seen (Quickshell's Process): a new use meanwhile
+    // waits, and the next step is taken from that exit.
+    property bool _scanStopped: false
     property bool _configLoading: false
     // The index as read (start_search.js parseIndex), while someone uses it.
     property var _index: null
@@ -78,8 +82,10 @@ Item {
         if (svc._users > 0)
             return ;
 
-        if (scanProc.running)
+        if (scanProc.running) {
+            svc._scanStopped = true;
             scanProc.running = false;
+        }
 
         svc._wantScan = false;
         svc._forceScan = false;
@@ -110,14 +116,28 @@ Item {
 
     // What the user typed ("~/Projets", "/data/x"): checked by the script (an existing folder), then added.
     function addRoot(text) {
+        if (resolveProc.running)
+            return ;
+
         let path = Search.expandRoot(text, svc.home);
-        if (path === null || resolveProc.running) {
-            svc.addState = path === null ? "missing" : svc.addState;
+        if (path === null) {
+            svc.addState = "missing";
+            return ;
+        }
+        if (svc.roots.indexOf(path) !== -1) {
+            svc.addState = "duplicate";
             return ;
         }
         svc.addState = "checking";
         resolveProc.command = ["python3", svc.script, "resolve", path];
         resolveProc.running = true;
+    }
+
+    // The folder field edited: its last message goes.
+    function clearAddState() {
+        if (svc.addState !== "checking")
+            svc.addState = "";
+
     }
 
     function removeRoot(path) {
@@ -153,6 +173,7 @@ Item {
         // A scan running would write its list after: removed once it stopped.
         if (scanProc.running) {
             svc._clearAfterScan = true;
+            svc._scanStopped = true;
             scanProc.running = false;
         } else {
             svc._runClear();
@@ -319,9 +340,18 @@ Item {
         id: scanProc
 
         onExited: (exitCode) => {
+            let stopped = svc._scanStopped;
+            svc._scanStopped = false;
             if (svc._clearAfterScan) {
                 svc._clearAfterScan = false;
                 svc._runClear();
+                return ;
+            }
+            if (stopped) {
+                // Stopped by a release (or a clear): not run, and not a failure; whoever uses the
+                // files now may have a scan.
+                svc._scanned = false;
+                svc._step();
                 return ;
             }
             if (svc._users === 0)
@@ -350,9 +380,13 @@ Item {
                 svc.addState = "missing";
                 return ;
             }
+            // "~/x/" and "/home/u/x" are one folder: said, not added twice.
+            if (svc.roots.indexOf(path) !== -1) {
+                svc.addState = "duplicate";
+                return ;
+            }
             svc.addState = "";
-            if (svc.roots.indexOf(path) === -1)
-                svc._setRoots(svc.roots.concat([path]));
+            svc._setRoots(svc.roots.concat([path]));
 
         }
 

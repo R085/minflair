@@ -41,6 +41,19 @@ AppContainer {
         FileSearchService.addRoot(text);
     }
 
+    function addMessage(state) {
+        if (state === "missing")
+            return root.tr("Dossier introuvable : un chemin complet ou ~/…", "Folder not found: a full path or ~/…");
+
+        if (state === "duplicate")
+            return root.tr("Ce dossier est déjà dans la liste.", "This folder is already listed.");
+
+        if (state === "checking")
+            return root.tr("Vérification du dossier…", "Checking the folder…");
+
+        return "";
+    }
+
     // The index's state, in a sentence.
     function indexText() {
         let s = FileSearchService.status;
@@ -153,7 +166,7 @@ AppContainer {
                 required property int index
 
                 objectName: "folderRow"
-                label: Search.tildePath(folderRow.modelData, FileSearchService.home)
+                label: Search.displayText(Search.tildePath(folderRow.modelData, FileSearchService.home))
 
                 SvgIconButton {
                     id: removeButton
@@ -205,22 +218,24 @@ AppContainer {
 
         }
 
+        // What became of the folder typed: not found, already listed, being checked.
         RowLayout {
             objectName: "addMessage"
             Layout.fillWidth: true
-            visible: FileSearchService.addState === "missing"
+            visible: FileSearchService.addState !== ""
             spacing: Constants.sizeXs
 
             SvgIcon {
-                icon: "warning"
+                icon: FileSearchService.addState === "checking" ? "search" : (FileSearchService.addState === "duplicate" ? "info" : "warning")
                 iconSize: Constants.sizeMd
                 flat: true
-                iconColor: Theme.accentComplementary
+                iconColor: FileSearchService.addState === "missing" ? Theme.accentComplementary : Theme.muted
             }
 
             ThemedText {
+                objectName: "addMessageText"
                 Layout.fillWidth: true
-                text: root.tr("Dossier introuvable : un chemin complet ou ~/…", "Folder not found: a full path or ~/…")
+                text: root.addMessage(FileSearchService.addState)
                 color: Theme.fg
                 wrapMode: Text.WordWrap
             }
@@ -251,10 +266,14 @@ AppContainer {
 
     }
 
-    // Enter in the field adds the folder.
+    // Enter in the field adds the folder; an edit takes the last message away.
     Connections {
         function onAccepted() {
             root.submitFolder();
+        }
+
+        function onTextChanged() {
+            FileSearchService.clearAddState();
         }
 
         target: folderField.textField

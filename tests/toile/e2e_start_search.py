@@ -180,10 +180,21 @@ def test_menu_search_opens_files():
         hy.tap(ENTER)
         assert wait_for(lambda: hy.opened()[-1:] == [f"1:{h}/Documents/Projets/zorglub-b.txt"], 4), hy.opened()
 
-        # Escape closes: what is typed after goes nowhere.
+        # Escape with text clears it (the menu stays, the field keeps the keyboard).
+        hy.open_menu()
+        hy.type("zorglub")
+        hy.tap(ESC)
+        time.sleep(0.4)
+        hy.type("rapport")
+        time.sleep(0.4)
+        hy.tap(ENTER)
+        assert wait_for(lambda: hy.opened()[-1:] == [f"1:{h}/Documents/rapport-annuel-2024.pdf"], 4), hy.opened()
+
+        # Escape with none closes: what is typed after goes nowhere.
         n = len(hy.opened())
         hy.open_menu()
         hy.type("rapport")
+        hy.tap(ESC)
         hy.tap(ESC)
         time.sleep(0.6)
         hy.type("rapport")

@@ -83,16 +83,26 @@ Item {
             let field = scene.collect(page, "folderField")[0];
             field.text = "   ";
             scene.collect(page, "addButton")[0].clicked(null);
-            compare(FileSearchService.calls.length, 1, "nothing typed: nothing asked");
+            compare(FileSearchService.calls.filter((c) => c.indexOf("addRoot") === 0).length, 0, "nothing typed: nothing asked");
             field.text = "~/Projets";
             scene.collect(page, "addButton")[0].clicked(null);
-            compare(FileSearchService.calls[1], "addRoot:~/Projets");
+            compare(FileSearchService.calls.filter((c) => c.indexOf("addRoot") === 0), ["addRoot:~/Projets"]);
             field.text = "/data/photos";
             field.textField.accepted();
-            compare(FileSearchService.calls[2], "addRoot:/data/photos");
+            compare(FileSearchService.calls.filter((c) => c.indexOf("addRoot") === 0), ["addRoot:~/Projets", "addRoot:/data/photos"]);
             verify(!scene.collect(page, "addMessage")[0].visible);
             FileSearchService.addState = "missing";
             verify(scene.collect(page, "addMessage")[0].visible);
+            verify(scene.collect(page, "addMessageText")[0].text.indexOf("introuvable") !== -1);
+            // Edited: the message goes.
+            field.text = "/data/photo";
+            verify(!scene.collect(page, "addMessage")[0].visible);
+            compare(FileSearchService.calls[FileSearchService.calls.length - 1], "clearAddState");
+            // Already listed: said.
+            FileSearchService.addState = "duplicate";
+            compare(scene.collect(page, "addMessageText")[0].text, "Ce dossier est déjà dans la liste.");
+            FileSearchService.addState = "checking";
+            compare(scene.collect(page, "addMessageText")[0].text, "Vérification du dossier…");
         }
 
         function test_toggle_rebuild_clear() {

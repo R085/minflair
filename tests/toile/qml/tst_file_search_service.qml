@@ -122,12 +122,35 @@ Item {
             tryVerify(() => IoLog.running("scan").length === 1, 1000);
             let scan = IoLog.running("scan")[0];
             FileSearchService.release();
-            verify(!scan.running);
+            verify(scan.killed, "asked to stop");
             compare(FileSearchService.status, "idle");
+            scan.land();
+            compare(FileSearchService.status, "idle", "its exit 143 is not a failure");
             // The next use reads the index again.
             let reads = IoLog.reads.length;
             FileSearchService.acquire(false);
             tryVerify(() => IoLog.reads.length > reads, 1000);
+        }
+
+        // Closed and opened again before the stopped scan's end is seen (a slow folder): its exit
+        // 143 then is no failure, and the new search gets its scan.
+        function test_reopened_before_a_stopped_scan_ended() {
+            firstUse(true);
+            tryVerify(() => IoLog.running("scan").length === 1, 1000);
+            let scan = IoLog.running("scan")[0];
+            FileSearchService.release();
+            FileSearchService.acquire(true);
+            wait(100);
+            verify(scan.running && scan.killed, "still ending");
+            compare(started("scan").length, 1, "no second scan while the first is there");
+            scan.land();
+            verify(FileSearchService.status !== "error", FileSearchService.status);
+            tryCompare(FileSearchService, "status", "scanning", 1000);
+            compare(started("scan").length, 2, "the new search's scan");
+            IoLog.files[scene.index] = scene.indexText(["/home/u/Documents", "/home/u/Images"], ["/home/u/Documents/a.txt"]);
+            IoLog.running("scan")[0].finish(0, "{}");
+            tryCompare(FileSearchService, "status", "ready", 1000);
+            compare(FileSearchService.files.count, 1);
         }
 
         function test_settings_file_read_once_files_off() {
@@ -170,10 +193,21 @@ Item {
             // Removed: its files leave the results at once.
             FileSearchService.removeRoot("/home/u/Images");
             compare(FileSearchService.files.paths, ["/home/u/Documents/a.txt"]);
-            // A folder that is not there.
+            // A folder that is not there; the message goes when the field is edited.
             FileSearchService.addRoot("/nope");
             IoLog.running("resolve")[0].finish(1, "");
             compare(FileSearchService.addState, "missing");
+            FileSearchService.clearAddState();
+            compare(FileSearchService.addState, "");
+            // Already listed, typed either way: said, nothing asked or added.
+            let resolves = started("resolve").length;
+            FileSearchService.addRoot("~/Documents/");
+            compare(FileSearchService.addState, "duplicate");
+            compare(started("resolve").length, resolves);
+            FileSearchService.addRoot("/home/u/Doc");
+            IoLog.running("resolve")[0].finish(0, "\"/home/u/Documents\"");
+            compare(FileSearchService.addState, "duplicate", "the script's answer, already listed");
+            compare(FileSearchService.roots, ["/home/u/Documents", "/home/u/Projets"]);
             // The defaults again.
             FileSearchService.resetRoots();
             verify(FileSearchService.usingDefaults);
@@ -194,7 +228,9 @@ Item {
             tryVerify(() => IoLog.running("scan").length === 1, 1000);
             let scan = IoLog.running("scan")[0];
             FileSearchService.setFilesEnabled(false);
-            verify(!scan.running, "the scan is stopped");
+            verify(scan.killed, "the scan is stopped");
+            compare(IoLog.running("clear").length, 0, "not before its end");
+            scan.land();
             compare(IoLog.running("clear").length, 1, "then the index is removed");
             compare(IoLog.running("clear")[0].command, ["python3", scene.script, "clear", scene.index]);
             compare(FileSearchService.files.count, 0);

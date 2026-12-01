@@ -28,7 +28,8 @@ import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 // sections (or the results); the arrows move in a grid and from one section to the next (up from
 // the first row is the search field again), Tab / Shift + Tab jump a section, Home / End; Enter
 // (or Space, but while searching) acts; Ctrl + P pins or unpins the application under the cursor;
-// a letter typed anywhere goes to the search field; Escape closes. A right click pins or unpins too.
+// a letter typed anywhere goes to the search field; Escape clears the text, or closes when there is
+// none; Enter on an empty field opens the launcher. A right click pins or unpins too.
 // The keyboard's way is start_menu.js. Texts in the OS's language (lang.js).
 FocusScope {
     id: root
@@ -167,7 +168,7 @@ FocusScope {
     // holding it. Only an absolute, clean path (the index's, checked again).
     function openFile(path, folder) {
         let target = folder ? Search.parentDir(path) : path;
-        if (typeof target !== "string" || Search.cleanRoot(target) !== target)
+        if (!Search.isCleanPath(target))
             return ;
 
         root.close();
@@ -191,6 +192,17 @@ FocusScope {
             else
                 root.runAction(r.item.id);
         }
+    }
+
+    // Escape: with text, the text goes (the menu's sections come back, the field keeps the focus);
+    // with none, the menu closes.
+    function escape() {
+        if (searchBar.text === "") {
+            root.close();
+            return ;
+        }
+        searchBar.text = "";
+        root.focusSearch();
     }
 
     // A key typed while the cursor is in the sections: back to the search field, with it
@@ -344,7 +356,7 @@ FocusScope {
             root.typeInSearch("", true);
             break;
         case Qt.Key_Escape:
-            root.close();
+            root.escape();
             break;
         case Qt.Key_Menu:
             if (root.cursorApp())
@@ -557,6 +569,12 @@ FocusScope {
             preferredHeight: Constants.size4Xl
             placeholderText: root.tr("Chercher applis, fichiers, actions…", "Search apps, files, actions…")
             autoFocus: false
+            // Enter on an empty field: the launcher, as before the search was in the menu.
+            onAccepted: {
+                if (!root.searching)
+                    root.openLauncher("");
+
+            }
             // Enter: the best result (Ctrl + Enter: its folder).
             textField.Keys.onPressed: (event) => {
                 if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && root.searching) {
@@ -569,7 +587,7 @@ FocusScope {
                     root.moveCursor("backtab");
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Escape) {
-                    root.close();
+                    root.escape();
                     event.accepted = true;
                 }
             }
@@ -608,15 +626,16 @@ FocusScope {
                         Layout.preferredHeight: 44
                         kind: ["app", "file", "action"][resultSection.index]
                         item: resultRow.modelData
-                        title: resultSection.index === 0 ? resultRow.modelData.name : (resultSection.index === 1 ? resultRow.modelData.name : resultRow.modelData.label)
+                        // What is shown is what is there: no bidirectional override or invisible mark.
+                        title: Search.displayText(resultSection.index === 2 ? resultRow.modelData.label : resultRow.modelData.name)
                         subtitle: {
                             if (resultSection.index === 0)
                                 return root.tr("Application", "App");
 
                             if (resultSection.index === 1)
-                                return Search.tildePath(resultRow.modelData.parent, FileSearchService.home);
+                                return Search.displayText(Search.tildePath(resultRow.modelData.parent, FileSearchService.home));
 
-                            return resultRow.modelData.id === "launcher" ? "« " + root.query.trim() + " »" : "";
+                            return resultRow.modelData.id === "launcher" ? "« " + Search.displayText(root.query.trim()) + " »" : "";
                         }
                         folderLabel: root.tr("Ouvrir le dossier", "Open the folder")
                         best: root.cursor.s === -1 && searchModel.best().s === resultSection.index && resultRow.index === 0

@@ -44,6 +44,12 @@ QtObject {
         _call("addRoot", text);
     }
 
+    function clearAddState() {
+        if (addState !== "checking")
+            addState = "";
+        _call("clearAddState");
+    }
+
     function removeRoot(path) {
         customRoots = roots.filter((r) => r !== path);
         _call("removeRoot", path);
