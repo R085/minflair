@@ -5,13 +5,20 @@ import Quickshell
 import Quickshell.Io
 import qs.Core
 import qs.Core.Components
+import qs.Core.Services
 import qs.Core.Windows
 import qs.Modules.KeybindsCheatSheet.Components
+import "keybinds.js" as KB
 
 AppWindow {
     id: root
 
     property var hyprlandData: []
+    // parse_keybinds.py's sections as read, before the sort against toile's binds.
+    property var _rawHypr: []
+    // toile's binds and gestures (ToileService, asked at each opening): a "Toile" section first, and
+    // the Minflair entries toile replaces left out (keybinds.js).
+    readonly property var toileBinds: ToileService.available ? ToileService.binds : []
     property string searchText: ""
     property string selectedCategory: "All"
     readonly property alias searchField: keybindsHeader.searchField
@@ -49,7 +56,7 @@ AppWindow {
                     if (bind.is_subheader)
                         continue;
 
-                    let matchDesc = bind.desc && bind.desc.toLowerCase().indexOf(lowerSearch) !== -1;
+                    let matchDesc = (bind.desc && bind.desc.toLowerCase().indexOf(lowerSearch) !== -1) || (bind.gesture && bind.gesture.toLowerCase().indexOf(lowerSearch) !== -1);
                     let matchKey = false;
                     for (let k = 0; k < bind.uiElements.length; k++) {
                         if (bind.uiElements[k].isKey && bind.uiElements[k].text.toLowerCase().indexOf(lowerSearch) !== -1) {
@@ -112,6 +119,9 @@ AppWindow {
 
     function categoryIcon(sectionName) {
         let s = (sectionName || "").toLowerCase();
+        if (s === "toile")
+            return "layout";
+
         if (s.indexOf("workspace") !== -1)
             return "apps";
 
@@ -146,8 +156,16 @@ AppWindow {
     }
 
     function loadKeybinds() {
-        hyprlandData = [];
+        root._rawHypr = [];
+        root.rebuild();
         hyprProc.running = true;
+        ToileService.fetchBinds();
+    }
+
+    function rebuild() {
+        let data = processKeybindData(KB.dropCovered(root._rawHypr, root.toileBinds));
+        let toile = KB.toileSection(root.toileBinds);
+        root.hyprlandData = toile ? [toile].concat(data) : data;
     }
 
     function processKeybindData(rawData) {
@@ -228,6 +246,7 @@ AppWindow {
     onComputedBindsChanged: {
         root.displayedBinds = root.computedBinds;
     }
+    onToileBindsChanged: root.rebuild()
     widgetId: "minflair_keybinds"
     windowTitle: "Minflair Keybinds Cheat Sheet"
     contentPadding: 0
@@ -289,8 +308,8 @@ AppWindow {
         onExited: function(exitCode) {
             if (exitCode === 0) {
                 try {
-                    let rawData = JSON.parse(hyprOutput.text);
-                    root.hyprlandData = processKeybindData(rawData);
+                    root._rawHypr = JSON.parse(hyprOutput.text);
+                    root.rebuild();
                 } catch (e) {
                     console.error("Error parsing Hyprland keybinds: " + e);
                 }

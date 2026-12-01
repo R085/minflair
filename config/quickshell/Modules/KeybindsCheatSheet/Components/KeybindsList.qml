@@ -67,6 +67,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         uiElements: modelData.uiElements || []
                         desc: modelData.desc || ""
+                        gesture: modelData.gesture || ""
                     }
 
                 }
