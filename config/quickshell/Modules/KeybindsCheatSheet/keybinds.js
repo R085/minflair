@@ -331,11 +331,19 @@ function elements(text, lang) {
 }
 
 // A touchpad gesture's chip (shown after the touchpad icon): "2 doigts ↕ / pincer" -> "2 ↕ /
-// pincer", the icon saying the fingers. The whole text stays the chip's words.
+// pincer", the icon saying the fingers. Never a bare number ("3 doigts" stays whole). The whole
+// text stays the chip's words.
 function gestureLabel(gesture) {
     if (typeof gesture !== "string")
         return "";
-    return gesture.replace(/^(\d)\s+(?:doigts|fingers)\b/i, "$1").trim();
+    var short = gesture.replace(/^(\d)\s+(?:doigts|fingers)\b/i, "$1").trim();
+    return /^\d$/.test(short) ? gesture.trim() : short;
+}
+
+// Whether Minflair's rows wait for toile's: only while toile is there, has given none yet, and a
+// request is out (ToileService's "loading", which always ends).
+function waitForToile(available, count, status) {
+    return available === true && count === 0 && status === "loading";
 }
 
 // toile's binds as one cheat-sheet section (processSections's shape), by toile's groups in the
@@ -380,11 +388,12 @@ function toileSection(binds, lang) {
 var NAMES = {
     "Toile": ["Toile", "Toile"],
     "Applications": ["Applications", "Applications"],
-    "Windows": ["Fenêtres", "Windows"],
+    // Not "Fenêtres" / "Windows": toile's section has a group of that name.
+    "Windows": ["Gestion des fenêtres", "Window management"],
     "System": ["Système", "System"],
     "Quickshell": ["Quickshell", "Quickshell"],
     "Workspaces": ["Espaces de travail", "Workspaces"],
-    "Window Management": ["Gestion des fenêtres", "Window management"],
+    "Window Management": ["Général", "General"],
     "Window Groups": ["Groupes de fenêtres", "Window groups"],
     "Navigation": ["Navigation", "Navigation"],
     "Mouse Binds": ["Souris", "Mouse"],
@@ -474,7 +483,9 @@ var UI = {
     "all": ["Tous", "All"],
     "allTitle": ["Tous les raccourcis", "All shortcuts"],
     "count": ["%1 raccourcis", "%1 shortcuts"],
+    "count1": ["1 raccourci", "1 shortcut"],
     "found": ["%1 trouvés", "%1 found"],
+    "found1": ["1 trouvé", "1 found"],
     "search": ["Rechercher (/)", "Search (/)"],
     "empty": ["Aucun raccourci", "No shortcuts"],
     "loading": ["Chargement…", "Loading…"]
@@ -487,8 +498,10 @@ function _pair(table, key, lang) {
     return lang === "fr" ? p[0] : p[1];
 }
 
-// A word of the sheet in `lang`, "%1" replaced by n.
+// A word of the sheet in `lang`, "%1" replaced by n (its singular, key + "1", for one).
 function ui(key, lang, n) {
+    if (n === 1 && UI[key + "1"] !== undefined)
+        key = key + "1";
     var t = _pair(UI, key, lang);
     return n === undefined ? t : t.replace("%1", String(n));
 }

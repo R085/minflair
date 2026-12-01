@@ -9,7 +9,8 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- Derived from Tabler Icons' "mouse" (MIT License, https://tabler.io/icons): the left button marked. -->
+  <!-- Derived from Tabler Icons' "mouse" (https://tabler.io/icons), the left button marked.
+       Copyright (c) 2020-2024 Paweł Kuna. MIT License. -->
   <path stroke="none" d="M0 0h24v24H0z" fill="none" />
   <path d="M6 7a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-4a4 4 0 0 1 -4 -4l0 -10" />
   <path d="M12 3v8" />

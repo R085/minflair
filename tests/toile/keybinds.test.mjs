@@ -4,6 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadQmlJs } from "./load_qmljs.mjs";
@@ -213,6 +215,7 @@ test("toile_section_in_the_cheat_sheet_shape", () => {
     assert.equal(row("Quitter la vue globale").gestureLabel, "4 ↓", "the touchpad icon says the fingers");
     assert.equal(row("Zoomer au curseur").gestureLabel, "2 ↕ / pincer");
     assert.equal(row("Plein écran sous le curseur").gestureLabel, "3, double toucher");
+    assert.equal(row("Glisser la vue").gestureLabel, "3 doigts", "never a bare number");
     // An icon keeps its words: searched, read aloud.
     same(row("Glisser la vue").uiElements.filter((e) => e.icon).map((e) => e.text), ["clic milieu", "clic milieu"]);
     same(K.toileSection([{ group: "Vue", keys: "", action: "Zoomer", gesture: "Pincer" }], "fr").binds[1],
@@ -259,8 +262,14 @@ test("minflair_sections_in_both_languages", () => {
     const fr = K.processSections(raw, "fr");
     const en = K.processSections(raw, "en");
     same(fr.map((s) => s.section), plain(en.map((s) => s.section)), "kept by their source name");
-    same(fr.map((s) => s.title), ["Applications", "Fenêtres", "Système", "Quickshell", "Espaces de travail"]);
-    same(en.map((s) => s.title), ["Applications", "Windows", "System", "Quickshell", "Workspaces"]);
+    same(fr.map((s) => s.title), ["Applications", "Gestion des fenêtres", "Système", "Quickshell", "Espaces de travail"]);
+    same(en.map((s) => s.title), ["Applications", "Window management", "System", "Quickshell", "Workspaces"]);
+    // No name twice: toile's groups (its "Fenêtres" / "Windows") against Minflair's categories.
+    for (const [secs, toile, lang] of [[fr, TOILE, "fr"], [en, TOILE_EN, "en"]]) {
+        const groups = K.toileSection(toile, lang).binds.filter((b) => b.is_subheader).map((b) => b.name);
+        for (const s of secs)
+            assert.ok(groups.indexOf(s.title) === -1, lang + ": " + s.title + " twice");
+    }
     const all = (secs) => secs.flatMap((s) => s.binds.filter((b) => !b.is_subheader));
     // Every entry of Minflair's keybinds.lua has its French (none shown in English by default).
     for (const b of all(fr))
@@ -279,10 +288,19 @@ test("minflair_sections_in_both_languages", () => {
     // Both binds of "Toggle Touchpad" (keybinds.lua puts four under one comment).
     same(all(fr).filter((b) => b.desc === "Activer / couper le pavé").map(caps), ["[<touchpad>]", "[Super] + [Ctrl] + [T]"]);
     // The subheaders too.
-    assert.ok(fr[1].binds.some((b) => b.is_subheader && b.name === "Gestion des fenêtres"));
+    assert.ok(fr[1].binds.some((b) => b.is_subheader && b.name === "Général"));
     assert.equal(K.label("Something Unknown", "fr"), "Something Unknown", "unknown: as it is");
     assert.equal(K.ui("count", "fr", 3), "3 raccourcis");
     assert.equal(K.ui("count", "en", 3), "3 shortcuts");
+    // One: the singular (the Workspaces category has a single row with toile).
+    assert.equal(K.ui("count", "fr", 1), "1 raccourci");
+    assert.equal(K.ui("count", "en", 1), "1 shortcut");
+    assert.equal(K.ui("found", "fr", 1), "1 trouvé");
+    assert.equal(K.ui("found", "en", 1), "1 found");
+    assert.equal(K.ui("count", "fr", 0), "0 raccourcis");
+    assert.equal(K.ui("search", "fr", 1), "Rechercher (/)", "no singular: the word as it is");
+    const ws = fr.find((s) => s.section === "Workspaces");
+    assert.equal(K.ui("count", "fr", ws.bindCount), "1 raccourci");
 });
 
 test("minflair_keybinds_have_no_duplicate_combination", () => {
@@ -303,5 +321,41 @@ test("minflair_keybinds_have_no_duplicate_combination", () => {
                 seen.set(x, b.desc);
             }
         }
+    }
+});
+
+test("wait_for_toile_only_while_a_request_is_out", () => {
+    assert.equal(K.waitForToile(true, 0, "loading"), true);
+    // A toile that came back while the sheet was open: nothing asks it until the next opening.
+    assert.equal(K.waitForToile(true, 0, "idle"), false);
+    for (const status of ["ready", "error", "unsupported", "outdated", "absent"])
+        assert.equal(K.waitForToile(true, 0, status), false, status);
+    assert.equal(K.waitForToile(true, 23, "loading"), false, "rows already in (a reopening)");
+    assert.equal(K.waitForToile(false, 0, "loading"), false, "no toile");
+});
+
+test("a_blank_line_ends_a_comment_group", () => {
+    // A bind with no comment of its own, after a blank line, is not shown under the label above.
+    const dir = mkdtempSync(join(tmpdir(), "kb-"));
+    const file = join(dir, "keybinds.lua");
+    writeFileSync(file, [
+        "local mainMod = \"SUPER\"",
+        "-- ## Tools",
+        "-- # Toggle Touchpad",
+        "hl.bind(\"XF86TouchpadToggle\", hl.dsp.exec_cmd(\"t\"))",
+        "hl.bind(\"XF86TouchpadOn\", hl.dsp.exec_cmd(\"t\"))",
+        "hl.bind(mainMod .. \" + CTRL + T\", hl.dsp.exec_cmd(\"t\"))",
+        "",
+        "hl.bind(mainMod .. \" + ALT + T\", hl.dsp.exec_cmd(\"x\"))",
+        "",
+    ].join("\n"));
+    try {
+        const out = JSON.parse(execFileSync("python3", [join(root, "config/quickshell/Modules/KeybindsCheatSheet/scripts/parse_keybinds.py"), file],
+                                            { encoding: "utf8" }));
+        const tools = out.find((s) => s.section === "System").binds.filter((b) => !b.is_subheader);
+        same(tools.map((b) => [b.keys.join(" + "), b.desc]),
+             [["Touchpad", "Toggle Touchpad"], ["Super + Ctrl + T", "Toggle Touchpad"]]);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
     }
 });

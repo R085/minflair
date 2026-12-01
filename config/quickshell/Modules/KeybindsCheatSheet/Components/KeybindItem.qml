@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
@@ -36,9 +35,6 @@ Item {
             visible: root.gesture !== ""
             Accessible.role: Accessible.StaticText
             Accessible.name: root.gesture
-            ToolTip.text: root.gesture
-            ToolTip.visible: gestureHover.hovered && root.gestureLabel !== root.gesture
-            ToolTip.delay: 400
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: gestureRow.implicitWidth + Constants.sizeMd
             implicitHeight: Constants.size2Xl + 2
@@ -49,6 +45,12 @@ Item {
 
             HoverHandler {
                 id: gestureHover
+            }
+
+            ThemedTooltip {
+                objectName: "gestureTooltip"
+                text: root.gesture
+                visible: gestureHover.hovered && root.gestureLabel !== root.gesture
             }
 
             Row {
@@ -95,14 +97,17 @@ Item {
                     height: 26
                     Accessible.role: modelData.isKey ? Accessible.StaticText : Accessible.NoRole
                     Accessible.name: modelData.isKey ? modelData.text : ""
-                    ToolTip.text: modelData.text
-                    ToolTip.visible: capHover.hovered && hasIcon
-                    ToolTip.delay: 400
 
                     HoverHandler {
                         id: capHover
 
                         enabled: parent.hasIcon
+                    }
+
+                    ThemedTooltip {
+                        objectName: "capTooltip"
+                        text: modelData.text
+                        visible: capHover.hovered && hasIcon
                     }
 
                     Rectangle {

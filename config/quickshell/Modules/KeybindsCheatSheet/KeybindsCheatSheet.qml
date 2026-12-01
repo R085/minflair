@@ -17,8 +17,10 @@ AppWindow {
     // The OS's language ("fr" or "en"), by toile's rule: toile's rows come in it, the rest follows.
     readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
     // Minflair's rows wait for toile's (when toile is there) rather than show first and then lose
-    // the ones toile replaces: the sheet is laid out once.
-    readonly property bool waitingForToile: ToileService.available && ToileService.binds.length === 0 && (ToileService.bindsStatus === "loading" || ToileService.bindsStatus === "idle")
+    // the ones toile replaces: the sheet is laid out once. Only while a request is out ("loading",
+    // which always ends: ToileIpc's timeout), never on a toile that came back while the sheet was
+    // open ("idle": nothing would ask it until the next opening).
+    readonly property bool waitingForToile: KB.waitForToile(ToileService.available, ToileService.binds.length, ToileService.bindsStatus)
     property var hyprlandData: []
     // parse_keybinds.py's sections as read, before the sort against toile's binds.
     property var _rawHypr: []

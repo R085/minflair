@@ -24,7 +24,7 @@ Item {
     function find(node, test) {
         if (test(node))
             return node;
-        const kids = node.children || [];
+        const kids = node.data || node.children || [];
         for (let i = 0; i < kids.length; i++) {
             const r = find(kids[i], test);
             if (r)
@@ -36,7 +36,7 @@ Item {
     function all(node, test, out) {
         if (test(node))
             out.push(node);
-        const kids = node.children || [];
+        const kids = node.data || node.children || [];
         for (let i = 0; i < kids.length; i++)
             all(kids[i], test, out);
         return out;
@@ -60,6 +60,10 @@ Item {
             const icons = scene.all(item, (n) => n.icon === "mouse-middle" && n.iconSize !== undefined, []);
             compare(icons.length, 2, "two mouse icons drawn");
             verify(icons[0].visible);
+            // Minflair's themed tooltip, with the words, on an icon cap only.
+            const tips = scene.all(item, (n) => n.objectName === "capTooltip", []);
+            compare(tips.length, 5);
+            compare(tips[2].text, "molette");
         }
 
         function test_gesture_chip_short_with_its_words() {
@@ -67,6 +71,9 @@ Item {
             verify(label !== null, "the short form after the touchpad icon");
             const chip = scene.find(item, (n) => n.Accessible && n.Accessible.name === "2 doigts ↕ / pincer");
             verify(chip !== null, "the whole gesture read aloud");
+            const tip = scene.find(item, (n) => n.objectName === "gestureTooltip");
+            verify(tip !== null);
+            compare(tip.text, "2 doigts ↕ / pincer");
         }
     }
 }

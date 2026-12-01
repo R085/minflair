@@ -103,7 +103,13 @@ def parse_keybinds(filepath):
         line = lines[i].rstrip()
         i += 1
 
-        if not line or line.startswith("local") or line.startswith("$"):
+        # A blank line ends a comment's group: a bind further down with no comment of its own is
+        # never shown under the label above it.
+        if not line:
+            current_desc = None
+            continue
+
+        if line.startswith("local") or line.startswith("$"):
             continue
 
         if line.startswith("-- ## "):
