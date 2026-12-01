@@ -11,7 +11,7 @@
 //
 // Events, each returning {state, fetch, show}: `fetch` asks for the list (once per opening, tagged
 // with state.seq), `show` is the address to show (the switcher has closed then).
-// - open(dir): /tmp/quickshell_switcher (dir 1) or ..._switcher_prev (dir -1). Closed: opens, the
+// - open(dir): quickshell_switcher (dir 1) or ..._switcher_prev (dir -1). Closed: opens, the
 //   selection one step from the most recent window (1: the next one; -1: the oldest). Open: moves.
 // - release(): ALT released (the switcher's own key event, or ..._switcher_commit from a release
 //   bind). Open: shows the selection. Closed: remembered for RACE_MS, because a quick tap's
@@ -175,8 +175,8 @@ function fromHyprClients(text) {
     });
 }
 
-// The message of a connection to /tmp/quickshell_switcher: toile's binds write "next" (ALT + Tab)
-// or "prev" (ALT + SHIFT + Tab), one line; while ALT is held each further Tab is a new connection
+// The message of a connection to quickshell_switcher (in Minflair's runtime folder,
+// Core/Utils/runtime_dir.js): toile writes "next" (ALT + Tab) or "prev" (ALT + SHIFT + Tab), one line; while ALT is held each further Tab is a new connection
 // that steps the selection. "commit" (ALT's release) and "cancel" are accepted too. A connection
 // closed without a line is "" (a bare `socat` connect: next, or back while SHIFT is held). Anything
 // else: null (ignored).

@@ -2,7 +2,7 @@
 // twin in config/hypr/keybinds.lua. Run: node --test tests/toile/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadQmlJs } from "./load_qmljs.mjs";
@@ -29,15 +29,23 @@ test("socket_names", () => {
         assert.equal(R.socket("/tmp/e2e/run", bad), "", String(bad));
 });
 
-// No hard-coded socket folder left in the shell, its scripts or Hyprland's binds: every one goes
-// through runtime_dir.js (QML) or keybinds.lua's own runtime_dir.
+// No hard-coded socket folder left anywhere in config/ (the shell, its scripts, Hyprland's binds),
+// comments aside: every socket goes through runtime_dir.js (QML) or keybinds.lua's runtimeDir.
 test("no_hard_coded_socket_left", () => {
-    const files = ["config/quickshell/Core/Windows/WidgetLoader.qml", "config/quickshell/Modules/Switcher/Switcher.qml",
-                   "config/quickshell/Modules/LockScreen/Components/LockScreenIpcController.qml",
-                   "config/quickshell/Modules/Dashboard/DashboardContent.qml",
-                   "config/quickshell/Modules/PowerMenu/PowerMenuContent.qml", "config/hypr/keybinds.lua"];
-    for (const f of files) {
-        const code = readFileSync(join(root, f), "utf8").split("\n").filter((l) => !/^\s*(\/\/|--)/.test(l)).join("\n");
-        assert.equal(/\/tmp\/quickshell_/.test(code), false, f);
-    }
+    const comment = /^\s*(\/\/|--|#|\*)/;
+    const offenders = [];
+    const walk = (dir) => {
+        for (const e of readdirSync(dir, { withFileTypes: true })) {
+            const p = join(dir, e.name);
+            if (e.isDirectory())
+                walk(p);
+            else if (/\.(qml|js|mjs|lua|sh|py|conf)$/.test(e.name))
+                readFileSync(p, "utf8").split("\n").forEach((l, i) => {
+                    if (!comment.test(l) && /\/tmp\/quickshell_/.test(l))
+                        offenders.push(`${p}:${i + 1}`);
+                });
+        }
+    };
+    walk(join(root, "config"));
+    assert.deepEqual(offenders, []);
 });
