@@ -27,6 +27,8 @@ Item {
     // A literal, not Constants.size3Xl: Constants.frameRadius reads this, and a
     // binding back to Constants makes the two singletons a cycle (Constants undefined).
     property int hyprRounding: 32
+    // decoration:rounding_power, read only (Constants.frameKappa, FrameCurve.js); a literal too.
+    property real hyprRoundingPower: 2
     property int hyprActiveOpacity: 100
     property int hyprInactiveOpacity: 100
     property int hyprBlurSize: 6
@@ -620,6 +622,9 @@ Item {
 
                         if (prefs["decoration:rounding"] !== undefined)
                             hyprRounding = prefs["decoration:rounding"];
+
+                        if (typeof prefs["decoration:rounding_power"] === "number" && isFinite(prefs["decoration:rounding_power"]))
+                            hyprRoundingPower = prefs["decoration:rounding_power"];
 
                         if (prefs["decoration:active_opacity"] !== undefined)
                             hyprActiveOpacity = Math.round(prefs["decoration:active_opacity"] * 100);

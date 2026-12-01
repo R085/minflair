@@ -16,6 +16,9 @@ Item {
     property real flareHeight: Constants.sizeLg
     property real bottomRadius: Constants.sizeLg
     property real centerBottomRadius: bottomRadius
+    // The cubic handle of the centre's bottom corners: the frame's curve (Constants.frameKappa), as
+    // they grow to the frame's radius with the capsule's panel.
+    property real centerKappa: Constants.frameKappa
     property real topBezel: Constants.sizeXs
     property real baseHeight: 44
     property real leftW: 0
@@ -30,6 +33,7 @@ Item {
 
         let bh = baseH > 0 ? baseH : h;
         let centerR = (cbr !== undefined && cbr > 0) ? cbr : br;
+        let ck = 1 - root.centerKappa;
         let p = `M 0 0 `;
         // 1. Left notch
         p += `L 0 ${bh} `;
@@ -46,10 +50,10 @@ Item {
         if (cH - centerR > fh + tb)
             p += `L ${cX + fw} ${cH - centerR} `;
 
-        p += `C ${cX + fw} ${cH - centerR * 0.45}, ${cX + fw + centerR * 0.45} ${cH}, ${cX + fw + centerR} ${cH} `;
+        p += `C ${cX + fw} ${cH - centerR * ck}, ${cX + fw + centerR * ck} ${cH}, ${cX + fw + centerR} ${cH} `;
         // 4. Center notch bottom
         p += `L ${cX + cW - fw - centerR} ${cH} `;
-        p += `C ${cX + cW - fw - centerR * 0.45} ${cH}, ${cX + cW - fw} ${cH - centerR * 0.45}, ${cX + cW - fw} ${cH - centerR} `;
+        p += `C ${cX + cW - fw - centerR * ck} ${cH}, ${cX + cW - fw} ${cH - centerR * ck}, ${cX + cW - fw} ${cH - centerR} `;
         if (cH - centerR > fh + tb)
             p += `L ${cX + cW - fw} ${fh + tb} `;
 

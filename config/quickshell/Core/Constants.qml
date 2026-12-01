@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Core.Services
+import "Utils/FrameCurve.js" as FrameCurve
 pragma Singleton
 
 QtObject {
@@ -18,11 +19,18 @@ QtObject {
     property int size3Xl: 32
     property int size4Xl: 40
     property int size5Xl: 48
-    // The one curve of the frame (G3, third real-test feedback): the windows' corner radius, as
-    // Hyprland draws it (decoration:rounding, read live by HyprlandService, set in Minflair's window
-    // settings), for the frame's inner corners and the convex corners of every panel born from it
-    // (sidebars, drawer), so that a window maximized into the frame meets it corner to corner.
-    readonly property int frameRadius: Math.max(0, HyprlandService.hyprRounding)
+    // The one curve of the frame (G3, third real-test feedback; retours-4 L4): the windows' corner
+    // as Hyprland draws it (FrameCurve.js), for the frame's inner corners and the convex corners of
+    // every panel born from it (sidebars, drawer, the capsule's open panel, the minimap), so that a
+    // window maximized into the frame meets it corner to corner. Its radius is Hyprland's
+    // rounding(): decoration:rounding times decoration:rounding_power / 2 (both read live by
+    // HyprlandService, from literal defaults: never a binding back to this singleton). The border
+    // is not added: toile's anchored box is the frame's hole and Hyprland draws the border outside
+    // it, under the bands; what meets the frame's corner is the content's edge.
+    readonly property real framePower: FrameCurve.power(HyprlandService.hyprRoundingPower)
+    readonly property int frameRadius: Math.round(FrameCurve.radius(HyprlandService.hyprRounding, framePower))
+    // The cubic handle (a fraction of the radius) of a quarter of that curve: 0.552285 for a circle.
+    readonly property real frameKappa: FrameCurve.kappa(framePower)
     // The one concave join between a band of the frame and what grows out of it (the bar's
     // capsules: 18 x 16; sidebars, drawer, the minimap's corner).
     readonly property int frameFlare: sizeLg

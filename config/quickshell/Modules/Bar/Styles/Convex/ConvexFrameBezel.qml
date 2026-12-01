@@ -3,6 +3,7 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import qs.Core
 import qs.Core.Services
+import "../../../../Core/Utils/FrameCurve.js" as FrameCurve
 import "../../../../Core/Utils/FrameMotion.js" as FrameMotion
 
 // The convex frame: the screen's edges as bands, the bar on top, the hole they leave open with
@@ -18,9 +19,12 @@ Item {
     property int barHeight: Constants.size4Xl
     property string activeBarStyle: "convex"
     property int bezelSize: DisplayProfileService.gameModeActive ? 0 : Constants.sizeXs
-    // The windows' corner radius (Constants.frameRadius): a window maximized into the frame meets
-    // its inner corners exactly.
+    // The windows' corner (Constants.frameRadius, Constants.framePower: FrameCurve.js): a window
+    // maximized into the frame meets its inner corners exactly. The corners reach `cornerOverlap`
+    // past the window's antialiased rim mid-arc, so that the canvas never shows between the two.
     property int innerRadius: Constants.frameRadius
+    property real innerPower: Constants.framePower
+    property real cornerOverlap: FrameCurve.OVERLAP
     property real fsTransitionProg: 1
     // The frame's top edge, where the bar's base meets it (it moves up with the bar).
     property real frameTop: barHeight
@@ -66,9 +70,8 @@ Item {
                     // The outer edge lies past the screen's sides and bottom by more than the hole
                     // can go, so that the even-odd fill never paints a part of the hole.
                     let m = r + off + 1;
-                    let k = r * 0.552285;
                     let outer = `M ${-m} ${T} L ${W + m} ${T} L ${W + m} ${H + m} L ${-m} ${H + m} Z `;
-                    let inner = `M ${inX} ${inY + r} ` + `L ${inX} ${inY + inH - r} ` + `C ${inX} ${inY + inH - r + k}, ${inX + r - k} ${inY + inH}, ${inX + r} ${inY + inH} ` + `L ${inX + inW - r} ${inY + inH} ` + `C ${inX + inW - r + k} ${inY + inH}, ${inX + inW} ${inY + inH - r + k}, ${inX + inW} ${inY + inH - r} ` + `L ${inX + inW} ${inY + r} ` + `C ${inX + inW} ${inY + r - k}, ${inX + inW - r + k} ${inY}, ${inX + inW - r} ${inY} ` + `L ${inX + r} ${inY} ` + `C ${inX + r - k} ${inY}, ${inX} ${inY + r - k}, ${inX} ${inY + r} Z`;
+                    let inner = FrameCurve.holePath(inX, inY, inW, inH, r, root.innerPower, root.cornerOverlap);
                     return outer + inner;
                 }
             }

@@ -9,6 +9,7 @@ import subprocess
 OPTIONS = [
     "decoration:blur:enabled",
     "decoration:rounding",
+    "decoration:rounding_power",
     "decoration:active_opacity",
     "decoration:inactive_opacity",
     "decoration:blur:size",
