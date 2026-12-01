@@ -18,8 +18,8 @@ import "switcher.js" as Sw
 //   `commit` (ALT's release) and `cancel`. A bare connect without a line is `next` (back while
 //   SHIFT is held), as for the other modules;
 // - /tmp/quickshell_switcher_prev, /tmp/quickshell_switcher_commit: the same as `prev` and
-//   `commit`, for binds that only connect. ALT's release also comes as the window's own key event
-//   while the switcher has the keyboard; a release bind closes a quick tap released before that.
+//   `commit`, for binds that only connect. The switcher never takes the keyboard: ALT's release,
+//   Tab and Escape come from toile's submap binds (lua/toile/binds.lua) as lines on the socket.
 // Nothing is mapped and nothing runs while it is closed.
 Item {
     id: root
@@ -207,11 +207,14 @@ Item {
 
             screen: root._screenNamed(Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "")
             color: "transparent"
-            focusable: true
+            // No keyboard: toile's ALT + Tab submap sends next / prev / commit / cancel on the socket.
+            // Holding the keyboard (Exclusive) made Hyprland refuse toile's focus of the chosen
+            // window, then give it back to the previous one when the switcher closed.
+            focusable: false
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "minflair-switcher"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
             anchors {
                 top: true
