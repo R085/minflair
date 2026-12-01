@@ -14,15 +14,16 @@ import qs.Modules.Settings.IntegrationsSettings
 import qs.Modules.Settings.MouseSettings
 import qs.Modules.Settings.PersonalizationSettings
 import qs.Modules.Settings.SystemInfo
+import qs.Modules.Settings.ToileSettings
 import qs.Modules.Settings.WallpaperSettings
 import qs.Modules.Settings.WindowSettings
 
 AppWindow {
     id: root
 
-    property var pageComponents: [personalizationComp, barSettingsComp, effectsComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp]
+    property var pageComponents: [personalizationComp, barSettingsComp, effectsComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, toileComp]
     property int activeTab: 0
-    readonly property var navOrder: [0, 8, 1, 2, 3, 5, 6, 4, 7]
+    readonly property var navOrder: [0, 8, 1, 2, 3, 9, 5, 6, 4, 7]
     readonly property var tabMetadata: ({
         "0": {
             "title": "Appearance",
@@ -68,6 +69,11 @@ AppWindow {
             "title": "Wallpaper",
             "subtitle": "Screen crop preview, scaling modes, transitions, and shuffle",
             "category": "DESKTOP"
+        },
+        "9": {
+            "title": "Toile",
+            "subtitle": "Le canevas infini : réglages donnés par Toile, appliqués à l'instant",
+            "category": "TOILE"
         }
     })
     readonly property var currentTabMeta: tabMetadata[activeTab] || tabMetadata[0]
@@ -244,6 +250,15 @@ AppWindow {
         id: wallpaperComp
 
         WallpaperSettings {
+            anchors.fill: parent
+        }
+
+    }
+
+    Component {
+        id: toileComp
+
+        ToileSettings {
             anchors.fill: parent
         }
 

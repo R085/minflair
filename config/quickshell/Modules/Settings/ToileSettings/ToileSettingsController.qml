@@ -1,0 +1,105 @@
+import QtQuick
+import qs.Core.Services
+import "../../../Core/Utils/toile_prefs.js" as Prefs
+
+// The Toile section's state, apart from its controls (tests/toile/qml/tst_toile_settings.qml drives
+// it with the fake ToileService): it watches toile's settings while `active`, lays them out by
+// toile's groups, and applies a change with toile's `set`. Minflair knows no key: labels, helps,
+// groups, bounds and choices are toile's. Nothing is written anywhere but to toile, which keeps its
+// settings in its own file ($XDG_CONFIG_HOME/toile/settings.json), never in ~/.config/hypr.
+Item {
+    id: ctl
+
+    // The section shows (the Settings window open on it).
+    property bool active: false
+    readonly property var toile: ToileService
+    readonly property string status: ctl.toile.settingsStatus
+    readonly property var settings: ctl.toile.settings
+    // [{group, keys, types}]: rebuilt only when toile's list changes, not at each value.
+    readonly property string _layout: Prefs.layout(ctl.settings)
+    readonly property var groups: JSON.parse(ctl._layout)
+    readonly property bool ready: ctl.status === "ready" && ctl.groups.length > 0
+    // What the section says instead of the settings (empty when they show).
+    readonly property string message: {
+        switch (ctl.status) {
+        case "absent":
+            return "Toile n'est pas lancé. Ces réglages sont ceux du canevas infini : ils apparaissent dans la session Toile.";
+        case "unsupported":
+            return "Cette version de Toile ne donne pas encore ses réglages. Mettez Toile à jour.";
+        case "error":
+            return "Toile ne répond pas.";
+        case "ready":
+            return ctl.groups.length > 0 ? "" : "Toile n'a aucun réglage à proposer.";
+        default:
+            return "Lecture des réglages de Toile…";
+        }
+    }
+    readonly property bool canRetry: ctl.status === "error"
+    property bool _watching: false
+
+    function setting(key) {
+        return Prefs.findSetting(ctl.settings, key);
+    }
+
+    function isDefault(key) {
+        return Prefs.isDefault(ctl.setting(key));
+    }
+
+    // cb(ok), if given. False when refused before sending (a value toile did not describe).
+    function apply(key, value, cb) {
+        return ctl.toile.setSetting(key, value, cb);
+    }
+
+    function reset(key, cb) {
+        let s = ctl.setting(key);
+        if (!s) {
+            if (typeof cb === "function")
+                cb(false);
+
+            return false;
+        }
+        return ctl.apply(key, s.def, cb);
+    }
+
+    function retry() {
+        ctl.toile.refreshSettings();
+    }
+
+    // A value as the section shows it: a num with the decimals of its step, French style.
+    function format(key, value) {
+        let s = ctl.setting(key);
+        if (!s)
+            return "";
+
+        if (s.type === "num")
+            return Number(value).toLocaleString(Qt.locale("fr_FR"), "f", s.decimals);
+
+        if (s.type === "bool")
+            return value ? "activé" : "désactivé";
+
+        for (let i = 0; i < s.choices.length; i++) {
+            if (s.choices[i].value === value)
+                return s.choices[i].label;
+
+        }
+        return String(value);
+    }
+
+    function _sync() {
+        if (ctl.active === ctl._watching)
+            return ;
+
+        ctl._watching = ctl.active;
+        ctl.toile.watchSettings(ctl._watching);
+    }
+
+    visible: false
+    onActiveChanged: ctl._sync()
+    Component.onCompleted: ctl._sync()
+    Component.onDestruction: {
+        if (ctl._watching) {
+            ctl._watching = false;
+            ctl.toile.watchSettings(false);
+        }
+    }
+}
