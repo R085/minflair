@@ -249,6 +249,66 @@ function isCoord(v) {
     return typeof v === "number" && isFinite(v) && Math.abs(v) <= COORD_MAX;
 }
 
+// retours-4 (task L): the session's windows for the Alt + Tab switcher, and showing one.
+// `toile windows` -> one JSON line, most recently used first:
+//   [{"address":"0x...","class":"...","title":"...","canvas":true|false,"place":n|0}...]
+// `toile show <address>` -> "ok" | "error: unknown window": focus it and, on the canvas, glide the
+// camera to it.
+// Titles and classes come from any client: kept as plain text only (control characters dropped,
+// bounded), never markup.
+var WINDOWS_TEXT_MAX = 262144;
+var WINDOWS_MAX = 256;
+var WINDOW_TEXT_MAX = 256;
+var RE_ADDRESS = /^0x[0-9a-fA-F]{1,16}$/;
+
+// A Hyprland window address ("0x" and 1 to 16 hex digits), lowercased; null for anything else.
+function windowAddress(a) {
+    return (typeof a === "string" && RE_ADDRESS.test(a)) ? a.toLowerCase() : null;
+}
+
+function _plain(v) {
+    if (typeof v !== "string")
+        return "";
+    return v.replace(/[\x00-\x1f\x7f]/g, " ").slice(0, WINDOW_TEXT_MAX);
+}
+
+function cmdWindows() {
+    return "toile windows";
+}
+
+function cmdShow(address) {
+    var a = windowAddress(address);
+    return a === null ? null : "toile show " + a;
+}
+
+// The reply to "toile windows": [{address, cls, title, canvas, place}], in toile's order, or null
+// for a reply that is not a JSON array (an error, no toile). An entry without a valid address, or
+// one seen already, is dropped; at most WINDOWS_MAX are kept.
+function parseWindows(text) {
+    var o = _json(text, WINDOWS_TEXT_MAX);
+    if (!Array.isArray(o))
+        return null;
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < o.length && out.length < WINDOWS_MAX; i++) {
+        var w = o[i];
+        if (!_isObject(w))
+            continue;
+        var a = windowAddress(w.address);
+        if (a === null || seen[a] === true)
+            continue;
+        seen[a] = true;
+        out.push({
+            address: a,
+            cls: _plain(w["class"]),
+            title: _plain(w.title),
+            canvas: w.canvas === true || w.canvas === 1,
+            place: _isInt(w.place, 0, PLACE_COUNT) ? w.place : 0
+        });
+    }
+    return out;
+}
+
 // Returns a new queue with `item` last; the oldest items fall off past `max`.
 function pushNotice(queue, item, max) {
     var limit = (typeof max === "number" && max >= 1) ? Math.floor(max) : NOTICE_QUEUE_MAX;

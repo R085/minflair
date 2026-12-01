@@ -7,6 +7,7 @@ QtObject {
     property real durationFactor: 1
     property string fontFamily: ""
     property int sizeXs: 8
+    property int sizeSm: 12
     property int sizeMd: 14
     property int sizeLg: 16
     property int size2Xl: 24

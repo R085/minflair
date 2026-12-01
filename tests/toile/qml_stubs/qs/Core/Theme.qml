@@ -10,6 +10,7 @@ QtObject {
     property color muted: "#66e0e0e0"
     property color border: "#1ae0e0e0"
     property color accent: "#5c9cf5"
+    property color bgAccent: "#265c9cf5"
     property color shadow: "#80000000"
     property bool isDark: true
 }
