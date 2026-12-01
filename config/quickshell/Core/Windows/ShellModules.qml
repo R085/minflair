@@ -39,6 +39,11 @@ Item {
         widgetId: "systemUsage"
     }
 
+    // The top centre capsule's mini launcher (convex bar): its row of widgets, with the keyboard.
+    WidgetLoader {
+        widgetId: "capsule"
+    }
+
     // Application & drawer widgets
     WidgetLoader {
         widgetId: "launcher"
