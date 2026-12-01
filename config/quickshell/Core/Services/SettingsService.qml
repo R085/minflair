@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Core
+import "../Utils/start_menu.js" as StartMenu
 pragma Singleton
 
 Item {
@@ -40,9 +41,21 @@ Item {
     property bool islandSinglePill: false
     readonly property int barWidgetHeight: 28
     property int numberOfWorkspaces: 10
+    // The start menu's applications ({name, exec, icon, terminal}, start_menu.js): pinned in the
+    // user's order, recent newest first (launches from the start menu and the launcher).
+    property var startPinned: []
+    property var startRecent: []
 
     function saveSettings() {
         saveTimer.restart();
+    }
+
+    function noteLaunch(app) {
+        settingsService.startRecent = StartMenu.pushRecent(settingsService.startRecent, app, StartMenu.RECENT_MAX);
+    }
+
+    function togglePin(app) {
+        settingsService.startPinned = StartMenu.togglePin(settingsService.startPinned, app, StartMenu.PINNED_MAX);
     }
 
     function load() {
@@ -218,6 +231,16 @@ Item {
             saveSettings();
 
     }
+    onStartPinnedChanged: {
+        if (settingsLoaded)
+            saveSettings();
+
+    }
+    onStartRecentChanged: {
+        if (settingsLoaded)
+            saveSettings();
+
+    }
 
     Timer {
         id: saveTimer
@@ -270,7 +293,9 @@ Item {
                 "islandShowWorkspaces": settingsService.islandShowWorkspaces,
                 "islandShowTray": settingsService.islandShowTray,
                 "islandSinglePill": settingsService.islandSinglePill,
-                "numberOfWorkspaces": settingsService.numberOfWorkspaces
+                "numberOfWorkspaces": settingsService.numberOfWorkspaces,
+                "startPinned": settingsService.startPinned,
+                "startRecent": settingsService.startRecent
             };
             // SDDM only reads fontFamily from its preferences file, so credentials
             // are never written to /var/tmp (it is world readable and persists
@@ -454,6 +479,12 @@ fi"];
 
                         if (prefs.numberOfWorkspaces !== undefined)
                             settingsService.numberOfWorkspaces = prefs.numberOfWorkspaces;
+
+                        if (prefs.startPinned !== undefined)
+                            settingsService.startPinned = StartMenu.cleanApps(prefs.startPinned, StartMenu.PINNED_MAX);
+
+                        if (prefs.startRecent !== undefined)
+                            settingsService.startRecent = StartMenu.cleanApps(prefs.startRecent, StartMenu.RECENT_MAX);
 
                     } catch (e) {
                         console.error("Error loading settings: " + e);

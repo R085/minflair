@@ -12,6 +12,9 @@ Item {
     property var activeWidgetsList: []
     readonly property bool isFocusWidgetOpen: isWidgetOpen("launcher") || isWidgetOpen("clipboard") || isWidgetOpen("wallpaper") || isWidgetOpen("powerMenu") || isWidgetOpen("screenshot")
     property int pendingSettingsTab: -1
+    // Text typed in the start menu's search field, handed to the launcher it opens (read once by the
+    // launcher, then cleared).
+    property string launcherQuery: ""
     property var launcherApps: []
     property bool socketsCleaned: true
     property real islandWidth: 180
