@@ -21,6 +21,8 @@ Item {
     property bool positionAtLeft: false
     // The frame's curve (the windows' radius) and its concave join to the band.
     property int cornerRadius: Constants.frameRadius
+    // That curve's cubic handle (Constants.frameKappa: 0.552285 for Hyprland's circle).
+    property real cornerKappa: Constants.frameKappa
     property int contentPadding: Constants.sizeLg
     property int flareHeight: Constants.frameFlare
     property int flareWidth: Constants.frameFlare
@@ -169,7 +171,7 @@ Item {
                         let maxFw = Math.min(root.flareWidth, Math.max(0, (w - tb) * 0.35));
                         let maxFh = Math.min(root.flareHeight, Math.max(0, h * 0.25));
                         let maxR = Math.min(root.cornerRadius, Math.max(0, (w - tb - maxFw) * 0.5));
-                        let k = maxR * 0.552285;
+                        let k = maxR * root.cornerKappa;
                         let kf = maxFw * 0.552285;
                         let kh = maxFh * 0.552285;
                         if (root.positionAtLeft) {

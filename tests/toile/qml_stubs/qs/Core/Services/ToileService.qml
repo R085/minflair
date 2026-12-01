@@ -109,4 +109,34 @@ QtObject {
         calls = calls.concat([{ verb: "binds" }]);
         return available;
     }
+
+    // As Minflair's (retours-4 L1): `windows` answers windowsList (null: toile did not answer),
+    // at once unless holdWindows, then by replyWindows(); `show` is a command.
+    property var windowsList: []
+    property bool holdWindows: false
+    property var _windowsCbs: []
+
+    function windows(cb) {
+        calls = calls.concat([{ verb: "windows" }]);
+        if (!available) {
+            cb(null);
+            return false;
+        }
+        if (holdWindows)
+            _windowsCbs = _windowsCbs.concat([cb]);
+        else
+            cb(windowsList);
+        return true;
+    }
+
+    function replyWindows() {
+        const cbs = _windowsCbs;
+        _windowsCbs = [];
+        for (const cb of cbs)
+            cb(windowsList);
+    }
+
+    function show(address, cb) {
+        return _call({ verb: "show", address: address }, cb);
+    }
 }

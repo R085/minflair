@@ -31,7 +31,9 @@ Item {
     property bool clockSeconds: false
     property bool clockShowDate: true
     property string cursorTheme: "Bibata-Modern-Classic"
-    property int cursorSize: Constants.size2Xl
+    // A literal (Constants.size2Xl), not a binding: Constants reads SettingsService (fontFamily),
+    // and a binding back makes the two singletons a cycle (tests/test_singleton_cycles.py).
+    property int cursorSize: 24
     property string barStyle: "convex"
     property bool barIslandMode: barStyle === "island"
     property bool barConvexMode: barStyle === "convex"

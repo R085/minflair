@@ -353,6 +353,26 @@ Item {
         return toileService._command(Proto.cmdForget(n), cb);
     }
 
+    // The session's windows, most recently used first (toile's `windows` verb, for the Alt + Tab
+    // switcher): cb(list) with [{address, cls, title, canvas, place}], or cb(null) when toile is
+    // absent or did not answer. Asked when needed only.
+    function windows(cb) {
+        let answer = (typeof cb === "function") ? cb : function(list) {
+        };
+        if (!toileService.available) {
+            answer(null);
+            return false;
+        }
+        return ipc.request(Proto.cmdWindows(), function(text) {
+            answer(text === null ? null : Proto.parseWindows(text));
+        });
+    }
+
+    // Focus a window and, on the canvas, glide the camera to it (toile's `show` verb); cb(ok).
+    function show(address, cb) {
+        return toileService._command(Proto.cmdShow(address), cb);
+    }
+
     function _command(cmd, cb) {
         let answer = function(ok) {
             if (typeof cb === "function")

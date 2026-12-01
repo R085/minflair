@@ -65,6 +65,16 @@ Item {
         return h > 0 ? h : Constants.size2Xl;
     }
     readonly property int calculatedIconSize: Math.max(Constants.sizeLg, Math.round(textContentHeight))
+    // The height of the text's first line: the title's (one line), else the body's first.
+    readonly property real firstLineHeight: {
+        if (summaryText.visible && summaryText.text !== "")
+            return summaryText.height;
+
+        if (bodyText.visible && bodyText.text !== "")
+            return bodyText.height / Math.max(1, bodyText.lineCount);
+
+        return textColumn.height;
+    }
 
     implicitHeight: layout.implicitHeight
     // Its width unwrapped (a bubble hugs it; the capsule sets its own width).
@@ -77,15 +87,28 @@ Item {
         anchors.margins: Constants.sizeSm
         spacing: Constants.sizeSm
 
-        NotificationIcon {
-            id: iconContainer
+        // The icon's column, as tall as the row. The icon is placed on the text, not on the row:
+        // the capsule is taller than its text (its minimum height), the row's top is not the
+        // text's (retours-4 L3). An urgency icon sits on the middle of the first line, an app icon
+        // (as tall as the text) on the text block.
+        Item {
+            id: iconSlot
 
-            Layout.alignment: iconContainer.isUrgencyIcon ? (Qt.AlignTop | Qt.AlignLeft) : Qt.AlignVCenter
-            Layout.topMargin: iconContainer.isUrgencyIcon ? Constants.size3Xs : 0
-            Layout.preferredWidth: iconContainer.isUrgencyIcon ? Constants.sizeLg : root.calculatedIconSize
-            Layout.preferredHeight: iconContainer.isUrgencyIcon ? Constants.sizeLg : root.calculatedIconSize
-            notifData: root.notifData
-            bgColor: root.isConvex ? "transparent" : Theme.bgSecondary
+            Layout.fillHeight: true
+            Layout.preferredWidth: iconContainer.width
+            implicitHeight: iconContainer.height
+
+            NotificationIcon {
+                id: iconContainer
+
+                objectName: "notifIcon"
+                y: Math.round(textColumn.y + (iconContainer.isUrgencyIcon ? (root.firstLineHeight - iconContainer.height) / 2 : (textColumn.height - iconContainer.height) / 2))
+                width: iconContainer.isUrgencyIcon ? Constants.sizeLg : root.calculatedIconSize
+                height: iconContainer.width
+                notifData: root.notifData
+                bgColor: root.isConvex ? "transparent" : Theme.bgSecondary
+            }
+
         }
 
         ColumnLayout {
@@ -98,6 +121,7 @@ Item {
             ThemedText {
                 id: summaryText
 
+                objectName: "notifSummary"
                 Layout.fillWidth: true
                 text: root.parsedNotif.title
                 color: Theme.fg
@@ -112,6 +136,7 @@ Item {
             ThemedText {
                 id: bodyText
 
+                objectName: "notifBody"
                 Layout.fillWidth: true
                 text: root.parsedNotif.message
                 wrapMode: Text.Wrap
