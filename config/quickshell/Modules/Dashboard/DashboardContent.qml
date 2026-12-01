@@ -97,7 +97,8 @@ FocusScope {
 
         return StartMenu.capitalize(String(Quickshell.env("USER") || ""));
     }
-    readonly property date now: SystemInfoService.currentTime
+    // The shell's clock, read only while the menu shows (hidden, its header follows nothing).
+    readonly property date now: root.visible ? SystemInfoService.currentTime : new Date(0)
 
     function isCurrent(s, i) {
         return root.cursor.s === s && root.cursor.i === i;
