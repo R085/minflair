@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "config" / "quickshell" / "Modules" / "Dashboard" / "scripts" / "start_search.py"
@@ -153,6 +154,47 @@ class StartSearchTests(unittest.TestCase):
         doc = self.read_index()
         self.assertEqual(doc["entries"], [f"{d}/ok.txt"])
         self.assertEqual(doc["roots"], [str(d), str(self.home / "missing")])
+
+    def test_names_a_display_could_misread_are_refused(self):
+        d = self.home / "Documents"
+        self.tree(["Documents/ok.txt"])
+        for name in ("facture\u202efdp.exe", "a\u2066b", "a\u200fb", "a\u0085b", "a\u2028b", "a\ufeffb", "a\u200bb"):
+            (d / name).write_text("x")
+        (d / "caf\u00e9 \u200d\U0001f600.txt").write_text("x")  # accents, a joiner (emoji): kept
+        entries, _ = S.scan([str(d)])
+        self.assertEqual(sorted(entries), sorted([f"{d}/ok.txt", f"{d}/caf\u00e9 \u200d\U0001f600.txt"]))
+        self.assertIsNone(S._clean("/home/u/\u202eevil"))
+
+    def test_bytes_bounded_below_what_the_reader_takes(self):
+        self.tree([f"Documents/{'n' * 200}{i:03}.txt" for i in range(40)])
+        d = str(self.home / "Documents")
+        entries, truncated = S.scan([d], max_bytes=2000)
+        self.assertTrue(truncated)
+        self.assertLessEqual(len(json.dumps(entries, ensure_ascii=False).encode()), 2000)
+        self.assertGreater(len(entries), 0)
+        env = dict(self.env, START_SEARCH_MAX_BYTES="3000")
+        r = self.run_script("scan", self.index, d, env=env)
+        self.assertTrue(json.loads(r.stdout)["truncated"])
+        self.assertLessEqual(len(self.index.read_bytes()), 3000 + 200)
+        # The writer's bound is below the reader's 8 MB (start_search.js MAX_INDEX_TEXT).
+        self.assertLess(S.MAX_BYTES + 4096, 8 * 1024 * 1024)
+
+    def test_a_folder_slow_to_list_is_cut_by_the_timer(self):
+        self.tree(["Documents/a.txt", "Documents/slow/b.txt"])
+        real = os.scandir
+
+        def slow(path):
+            if str(path).endswith("/slow"):
+                time.sleep(30)  # a network mount that does not answer
+            return real(path)
+
+        t0 = time.monotonic()
+        with unittest.mock.patch.object(S.os, "scandir", slow):
+            entries, truncated = S.scan([str(self.home / "Documents")], max_seconds=0.2)
+        self.assertLess(time.monotonic() - t0, 5)
+        self.assertTrue(truncated)
+        self.assertIn(f"{self.home}/Documents/a.txt", entries)
+        self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0), "the timer is off after")
 
     def test_only_its_own_files_are_written_or_removed(self):
         victim = self.home / "notes.txt"

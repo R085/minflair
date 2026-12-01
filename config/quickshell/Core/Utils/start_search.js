@@ -191,8 +191,32 @@ function _keep(best, cand, limit) {
 
 // ---- Paths -----------------------------------------------------------------------------------
 
+// What a path may not hold (start_search.py _bad_char): C0 and C1 controls, bidirectional marks,
+// overrides and isolates ("facture\u202efdp.exe" shown as "factureexe.pdf"), line and paragraph
+// separators, invisible operators, the byte order mark.
+var _BAD = /[\x00-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/;
+var _BAD_ALL = /[\x00-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+
 function _cleanStr(v, max) {
-    return typeof v === "string" && v.length > 0 && v.length <= max && !/[\x00-\x1f\x7f]/.test(v);
+    return typeof v === "string" && v.length > 0 && v.length <= max && !_BAD.test(v);
+}
+
+// A text to show (a name from the index, an application's name): those characters taken out, so
+// that what is shown is what is there, in its order.
+function displayText(s) {
+    return typeof s === "string" ? s.replace(_BAD_ALL, "") : "";
+}
+
+// A path the menu may hand to xdg-open: absolute, clean, no "." or ".." part, at most MAX_PATH.
+function isCleanPath(p) {
+    if (!_cleanStr(p, MAX_PATH) || p.charAt(0) !== "/" || p.indexOf("//") !== -1)
+        return false;
+    var parts = p.split("/");
+    for (var i = 1; i < parts.length; i++) {
+        if (parts[i] === "." || parts[i] === ".." || (parts[i] === "" && i < parts.length - 1))
+            return false;
+    }
+    return p.length === 1 || p.charAt(p.length - 1) !== "/";
 }
 
 // An absolute path without "." or ".." parts, without a trailing slash; "/" is refused (not

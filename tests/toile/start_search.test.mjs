@@ -222,3 +222,24 @@ test("twenty_thousand_files_searched_quickly", () => {
     assert.ok(ms < 50, `${ms.toFixed(1)} ms per query`);
     same(names(S.searchFiles(p, "numero 19999", 8)), ["fichier numéro 19999 rapport.txt"]);
 });
+
+test("names_a_display_could_misread", () => {
+    // Refused in the index (as start_search.py refuses them), whatever wrote it.
+    const idx = S.parseIndex(index([`${H}/Documents/facture‮fdp.exe`, `${H}/Documents/a⁦b`, `${H}/Documents/a\u0085b`,
+        `${H}/Documents/a b`, `${H}/Documents/a﻿b`, `${H}/Documents/ok ‍.txt`]));
+    same(plain(idx.entries), [`${H}/Documents/ok ‍.txt`], "a joiner (emoji, scripts) is kept");
+    assert.equal(S.cleanRoot("/home/u/‮evil"), null);
+    // Shown: taken out, in their order.
+    assert.equal(S.displayText("facture‮fdp.exe"), "facturefdp.exe");
+    assert.equal(S.displayText("Fire​fox‎"), "Firefox");
+    assert.equal(S.displayText("Été 🙂"), "Été 🙂");
+    assert.equal(S.displayText(null), "");
+});
+
+test("paths_handed_to_xdg_open", () => {
+    assert.ok(S.isCleanPath(`${H}/Documents/a.txt`));
+    assert.ok(S.isCleanPath(`${H}/${"d".repeat(2000)}/a.txt`), "longer than a folder may be, as the index allows");
+    assert.ok(!S.isCleanPath(`/${"d".repeat(S.MAX_PATH)}`));
+    for (const bad of ["rel/a", "/a/../b", "/a/./b", "/a//b", "/a/", "", "/a\nb", "/a‮b", null])
+        assert.ok(!S.isCleanPath(bad), String(bad));
+});

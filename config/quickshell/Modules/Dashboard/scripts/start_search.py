@@ -15,7 +15,10 @@ watcher. Every path is an argument (an argument array, never a shell line).
     start_search.py scan INDEX ROOT...
         Lists the folders and files under the roots into INDEX (start_search_index.json):
         breadth first (the shallow ones kept when a bound is reached), at most MAX_DEPTH folders
-        down, MAX_ENTRIES entries, MAX_SECONDS; hidden files and folders skipped; symbolic links
+        down, MAX_ENTRIES entries, MAX_BYTES of paths (the reader takes 8 MB at most), MAX_SECONDS
+        (checked at each entry, and a timer one second later cuts a folder that is slow to list);
+        hidden files and folders skipped, and names a display could misread (bidirectional
+        overrides, invisible controls, line separators); symbolic links
         listed but never followed (no loop, nothing outside the roots); a folder reached twice
         (overlapping roots) read once. Written atomically (a private temporary file renamed over
         it), mode 0600, in a 0700 folder; a scan stopped (SIGTERM) leaves the old index intact.
@@ -24,6 +27,11 @@ watcher. Every path is an argument (an argument array, never a shell line).
         Writes the settings (start_search.json) the same way, checked.
     start_search.py clear INDEX
         Removes the index.
+
+Time limit: a folder on a slow network mount (sshfs, NFS, rclone) inside a chosen folder is cut by
+the timer; but a hard NFS mount that does not answer can hold a read where no signal lands (the
+kernel's uninterruptible wait): the scan then ends only when the mount answers, the shell's stop
+included. Choose such folders knowingly.
 
 The INDEX and CONFIG file names are fixed (start_search_index.json, start_search.json): nothing
 else is written or removed.
@@ -45,6 +53,8 @@ CONFIG_VERSION = 1
 MAX_ENTRIES = 20000
 MAX_DEPTH = 8
 MAX_SECONDS = 3.0
+# Below start_search.js's MAX_INDEX_TEXT (8 MB): UTF-8 bytes are never fewer than its UTF-16 units.
+MAX_BYTES = 7 * 1024 * 1024
 MAX_ROOTS = 32
 MAX_PATH = 4096
 MAX_CONFIG_TEXT = 256 * 1024
@@ -60,7 +70,7 @@ def _clean(path):
     """An absolute, normalized path without control characters, not "/"; None otherwise."""
     if not isinstance(path, str) or not path or len(path) > MAX_PATH or not path.startswith("/"):
         return None
-    if any(ord(c) < 32 or ord(c) == 127 for c in path):
+    if any(_bad_char(c) for c in path):
         return None
     parts = [p for p in path.split("/") if p]
     if not parts or any(p in (".", "..") for p in parts):
@@ -144,6 +154,15 @@ def _atomic_write(path, text):
                 pass
 
 
+def _bad_char(c):
+    """A character a name may not hold: C0 and C1 controls, line and paragraph separators,
+    bidirectional marks and overrides ("facture\u202efdp.exe" shown as "factureexe.pdf"),
+    invisible operators and the byte order mark."""
+    o = ord(c)
+    return (o < 32 or 0x7F <= o <= 0x9F or o in (0x061C, 0x200E, 0x200F, 0x2028, 0x2029, 0xFEFF)
+            or 0x202A <= o <= 0x202E or 0x2060 <= o <= 0x2069 or o == 0x200B)
+
+
 def _name_ok(name):
     if name.startswith("."):
         return False
@@ -151,16 +170,37 @@ def _name_ok(name):
         name.encode("utf-8")
     except UnicodeEncodeError:  # not UTF-8 on disk: no path the shell could hand back
         return False
-    return not any(ord(c) < 32 or ord(c) == 127 for c in name)
+    return not any(_bad_char(c) for c in name)
 
 
-def scan(roots, max_entries=MAX_ENTRIES, max_depth=MAX_DEPTH, max_seconds=MAX_SECONDS):
+class _OutOfTime(Exception):
+    pass
+
+
+def _out_of_time(signum, frame):
+    raise _OutOfTime()
+
+
+def scan(roots, max_entries=MAX_ENTRIES, max_depth=MAX_DEPTH, max_seconds=MAX_SECONDS, max_bytes=MAX_BYTES):
     """(entries, truncated): absolute paths, folders ending in "/"."""
-    deadline = time.monotonic() + max_seconds
     entries = []
+    # A timer one second past the bound: a folder slow to list (a network mount) is cut there.
+    old = signal.signal(signal.SIGALRM, _out_of_time)
+    signal.setitimer(signal.ITIMER_REAL, max_seconds + 1)
+    try:
+        return _walk(roots, entries, max_entries, max_depth, time.monotonic() + max_seconds, max_bytes)
+    except _OutOfTime:
+        return entries, True
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+
+
+def _walk(roots, entries, max_entries, max_depth, deadline, max_bytes):
     seen = set()
     queue = deque((r, 0) for r in roots)
     truncated = False
+    size = 0
     while queue:
         if time.monotonic() > deadline:
             truncated = True
@@ -179,6 +219,8 @@ def scan(roots, max_entries=MAX_ENTRIES, max_depth=MAX_DEPTH, max_seconds=MAX_SE
         except OSError:
             continue
         for e in children:
+            if time.monotonic() > deadline:
+                return entries, True
             if not _name_ok(e.name):
                 continue
             path = folder + "/" + e.name
@@ -192,13 +234,18 @@ def scan(roots, max_entries=MAX_ENTRIES, max_depth=MAX_DEPTH, max_seconds=MAX_SE
             if is_dir:
                 if e.name in SKIP_DIRS:
                     continue
-                entries.append(path + "/")
-                if depth + 1 < max_depth:
-                    queue.append((path, depth + 1))
-            elif is_file:
-                entries.append(path)
-            else:
+                path += "/"
+            elif not is_file:
                 continue  # sockets, pipes, devices
+            # Its bytes in the JSON list: the UTF-8 path, its quotes and comma, and one more for each
+            # " or \\ (escaped; no other character a name may hold is).
+            cost = len(path.encode("utf-8")) + path.count('"') + path.count("\\") + 3
+            if size + cost > max_bytes:
+                return entries, True
+            size += cost
+            entries.append(path)
+            if is_dir and depth + 1 < max_depth:
+                queue.append((path[:-1], depth + 1))
             if len(entries) >= max_entries:
                 return entries, True
     return entries, truncated or bool(queue)
@@ -244,8 +291,9 @@ def main(argv):
         max_entries = int(os.environ.get("START_SEARCH_MAX_ENTRIES", MAX_ENTRIES))
         max_depth = int(os.environ.get("START_SEARCH_MAX_DEPTH", MAX_DEPTH))
         max_seconds = float(os.environ.get("START_SEARCH_MAX_SECONDS", MAX_SECONDS))
+        max_bytes = int(os.environ.get("START_SEARCH_MAX_BYTES", MAX_BYTES))
         entries, truncated = scan(roots, min(max_entries, MAX_ENTRIES), min(max_depth, MAX_DEPTH),
-                                  min(max_seconds, MAX_SECONDS))
+                                  min(max_seconds, MAX_SECONDS), min(max_bytes, MAX_BYTES))
         doc = {"version": INDEX_VERSION, "created": int(time.time() * 1000), "roots": roots,
                "truncated": truncated, "entries": entries}
         _atomic_write(index, json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
