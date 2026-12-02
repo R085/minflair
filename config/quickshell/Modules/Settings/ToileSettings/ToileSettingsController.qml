@@ -26,7 +26,7 @@ Item {
         case "absent":
             return Constants.pick("Toile n'est pas lancé\u00a0: ces réglages apparaissent dans sa session.", "Toile isn't running: these settings show in its session.");
         case "unsupported":
-            return Constants.pick("Ce Toile ne donne pas ses réglages\u00a0: mettez-le à jour.", "This Toile gives no settings yet: update it.");
+            return Constants.pick("Cette version de Toile ne donne pas ses réglages\u00a0: mettez-la à jour.", "This version of Toile gives no settings yet: update it.");
         case "outdated":
             // retours-5 patch: the toile loaded is older than this HUD (the session keeps the one it
             // started with).

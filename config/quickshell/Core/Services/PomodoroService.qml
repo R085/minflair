@@ -32,7 +32,6 @@ Item {
     readonly property int todayCompletedCount: completedDate === dateKey() ? completedToday : 0
     readonly property int cyclePosition: Math.min(focusCountInCycle, longBreakEvery)
     readonly property real progress: sessionTotalMs > 0 ? Math.max(0, Math.min(1, 1 - remainingMs / sessionTotalMs)) : 0
-    readonly property string phaseLabel: phase === "focus" ? "FOCUS" : (phase === "shortBreak" ? "SHORT BREAK" : "LONG BREAK")
     readonly property string formattedTime: {
         let totalSeconds = Math.ceil(Math.max(0, remainingMs) / 1000);
         let minutes = Math.floor(totalSeconds / 60);
@@ -185,7 +184,7 @@ Item {
         let soundFile = "/usr/share/sounds/freedesktop/stereo/complete.oga";
         let canberraId = "complete";
         if (finishedPhase === "focus") {
-            body = nextPhase === "longBreak" ? Constants.pick("Bravo. Pause longue de " + longBreakMinutes + "\u00a0min.", "Great work. Take a " + longBreakMinutes + " minute break.") : Constants.pick("Session terminée. Pause de " + shortBreakMinutes + "\u00a0min.", "Session done. Take a " + shortBreakMinutes + " minute break.");
+            body = nextPhase === "longBreak" ? Constants.pick("Bravo. Pause longue de " + longBreakMinutes + "\u00a0min.", "Great work. Take a " + longBreakMinutes + "-minute long break.") : Constants.pick("Session terminée. Pause de " + shortBreakMinutes + "\u00a0min.", "Session done. Take a " + shortBreakMinutes + "-minute break.");
             soundFile = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga";
             canberraId = "alarm-clock-elapsed";
         } else {

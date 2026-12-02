@@ -93,7 +93,7 @@ ColumnLayout {
     ThemedText {
         Layout.alignment: Qt.AlignHCenter
         visible: SettingsService.clockShowDate
-        text: Constants.locale.toString(SystemInfoService.currentTime, "ddd · dd MMM · yyyy").toUpperCase()
+        text: Constants.locale.toString(SystemInfoService.currentTime, "ddd d MMM yyyy").toUpperCase()
         customSize: Constants.sizeSm
         font.letterSpacing: 3
         font.bold: true

@@ -149,7 +149,7 @@ Item {
                     icon: isActive ? "bell-off" : "bell"
                     iconColor: isActive ? Theme.fg : Theme.accent
                     iconSize: Constants.sizeSm
-                    textIcon: isActive ? Constants.pick("Réactiver", "Unmute") : Constants.pick("Silence", "Mute")
+                    textIcon: isActive ? Constants.pick("Réactiver", "Unmute") : Constants.pick("Couper", "Mute")
                     textIconSize: Constants.sizeSm
                     useCustomWidth: true
                     onClicked: {

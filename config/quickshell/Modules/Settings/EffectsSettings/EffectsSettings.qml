@@ -22,7 +22,7 @@ AppContainer {
             suffix: "x"
             decimals: 1
             allowOff: true
-            offText: Constants.pick("Arrêt", "Off")
+            offText: Constants.pick("Désactivé", "Off")
             onMoved: (val) => {
                 if (val <= 0.001) {
                     HyprlandService.enableAnimations = false;
@@ -118,7 +118,7 @@ AppContainer {
                 stepSize: 1
                 value: HyprlandService.hyprShadowRange
                 defaultValue: 20
-                suffix: "px"
+                suffix: Constants.pick("\u00a0px", "px")
                 onMoved: (val) => {
                     HyprlandService.hyprShadowRange = Math.round(val);
                 }

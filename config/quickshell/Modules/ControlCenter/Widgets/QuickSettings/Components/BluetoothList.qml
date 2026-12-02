@@ -94,7 +94,7 @@ Rectangle {
 
         ThemedText {
             Layout.alignment: Qt.AlignHCenter
-            text: Constants.pick("Mettez l'appareil en appairage", "Put the device in pairing mode")
+            text: Constants.pick("Mettez l'appareil en mode association", "Put the device in pairing mode")
             color: Theme.muted
             customSize: Constants.sizeXs + 2
             visible: !root.isScanning

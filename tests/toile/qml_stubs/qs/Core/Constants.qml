@@ -6,7 +6,9 @@ import QtQuick
 QtObject {
     property real durationFactor: 1
     // As Minflair's: the HUD's language ("en" here: the tests read the English texts; a test sets
-    // "fr" to read the French ones), its locale, and pick(fr, en).
+    // "fr" to read the French ones, so it is writable here, readonly in Minflair), its locale,
+    // pick(fr, en), countText, percent. measure() passes the text through (lang.js measure is
+    // tested in node: a QML test that reads a measure would need the real one).
     property string lang: "en"
     readonly property var locale: Qt.locale(lang === "fr" ? "fr_FR" : "en_US")
     property string fontFamily: ""
@@ -64,6 +66,7 @@ QtObject {
     }
 
     function countText(n, frOne, frMany, enOne, enMany) {
+        n = Number(n) || 0;
         if (lang === "fr")
             return n + "\u00a0" + (Math.abs(n) < 2 ? frOne : frMany);
         return n + " " + (n === 1 ? enOne : enMany);

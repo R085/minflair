@@ -15,7 +15,7 @@ Item {
     property var widget: null
     property var shotModel: {
         let items = [{
-            "label": Constants.pick("Plein écran", "Full screen"),
+            "label": Constants.pick("Écran", "Screen"),
             "icon": "monitor",
             "shotMode": "full",
             "actionType": "shot"

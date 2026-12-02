@@ -181,7 +181,7 @@ Item {
             verify(!c.canRetry);
             ToileService.available = true;
             ToileService.settingsStatus = "unsupported";
-            verify(c.message.indexOf("mettez-le à jour") !== -1, c.message);
+            verify(c.message.indexOf("mettez-la à jour") !== -1, c.message);
             ToileService.settingsStatus = "outdated";
             verify(c.message.indexOf("trop ancien") !== -1, c.message);
             verify(c.message.indexOf("relancez la session bêta") !== -1, c.message);

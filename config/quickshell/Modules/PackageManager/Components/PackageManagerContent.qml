@@ -226,7 +226,7 @@ ColumnLayout {
                             }
 
                             ThemedText {
-                                text: managerRoot.actionMode === "install" ? Constants.pick("Installer", "Install") : managerRoot.actionMode === "update" ? Constants.pick("Mettre à jour", "Update") : Constants.pick("Supprimer", "Remove")
+                                text: managerRoot.actionMode === "install" ? Constants.pick("Installer", "Install") : managerRoot.actionMode === "update" ? Constants.pick("Mettre à jour", "Update") : Constants.pick("Désinstaller", "Remove")
                                 font.bold: true
                                 color: Theme.bg
                                 customSize: Constants.sizeSm

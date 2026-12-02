@@ -90,7 +90,7 @@ Item {
 
         SettingToggle {
             label: Constants.pick("Enchaîner les phases", "Auto-start next phase")
-            description: Constants.pick("Lancer la suivante seule", "Start the next one automatically")
+            description: Constants.pick("Démarrer la phase suivante", "Start the next phase")
             checked: PomodoroService.autoStart
             onToggled: (checked) => {
                 PomodoroService.autoStart = checked;

@@ -131,7 +131,7 @@ Card {
                 ThemedText {
                     text: {
                         if (!root.isCropMode)
-                            return Constants.pick("Fond entier (mode " + HyprlandService.wpResizeMode + ")", "Whole wallpaper (" + HyprlandService.wpResizeMode + " mode)");
+                            return HyprlandService.wpResizeMode === "stretch" ? Constants.pick("Fond entier, étiré", "Whole wallpaper, stretched") : Constants.pick("Fond entier, ajusté", "Whole wallpaper, fitted");
 
                         if (root.isWider)
                             return Constants.pick("Image large sur écran " + root.getScreenRatioString() + "\u00a0: glisser pour cadrer", "Wide image on a " + root.getScreenRatioString() + " display: drag to frame");

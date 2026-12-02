@@ -70,12 +70,12 @@ AppWindow {
         },
         "8": {
             "title": Constants.pick("Fond d'écran", "Wallpaper"),
-            "subtitle": Constants.pick("Cadrage, rotation, transitions", "Framing, shuffle, transitions"),
+            "subtitle": Constants.pick("Cadrage, diaporama, transitions", "Framing, shuffle, transitions"),
             "category": Constants.pick("BUREAU", "DESKTOP")
         },
         "9": {
             "title": "Toile",
-            "subtitle": Constants.pick("Canevas infini, appliqué à l'instant", "Infinite canvas, applied live"),
+            "subtitle": Constants.pick("Réglages du canevas, appliqués en direct", "Canvas settings, applied live"),
             "category": "TOILE"
         },
         "10": {

@@ -91,7 +91,7 @@ Item {
             return Constants.pick("Aucun", "None");
 
         if (id === "custom")
-            return Constants.pick("Commande perso", "Custom command");
+            return Constants.pick("Autre commande", "Custom command");
 
         if (root.playerDisplayNames && root.playerDisplayNames[id])
             return root.playerDisplayNames[id];

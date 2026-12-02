@@ -156,7 +156,7 @@ AppContainer {
             stepSize: 1
             value: HyprlandService.hyprRounding
             defaultValue: 32
-            suffix: "px"
+            suffix: Constants.pick("\u00a0px", "px")
             onMoved: (val) => {
                 HyprlandService.hyprRounding = Math.round(val);
             }
@@ -170,7 +170,7 @@ AppContainer {
             stepSize: 1
             value: HyprlandService.hyprGapsIn
             defaultValue: 4
-            suffix: "px"
+            suffix: Constants.pick("\u00a0px", "px")
             onMoved: (val) => {
                 HyprlandService.hyprGapsIn = Math.round(val);
             }
@@ -184,7 +184,7 @@ AppContainer {
             stepSize: 1
             value: HyprlandService.hyprGapsOut
             defaultValue: Constants.sizeXs
-            suffix: "px"
+            suffix: Constants.pick("\u00a0px", "px")
             onMoved: (val) => {
                 HyprlandService.hyprGapsOut = Math.round(val);
             }
@@ -197,7 +197,7 @@ AppContainer {
             stepSize: 1
             value: HyprlandService.hyprBorderSize
             defaultValue: 2
-            suffix: "px"
+            suffix: Constants.pick("\u00a0px", "px")
             onMoved: (val) => {
                 HyprlandService.hyprBorderSize = Math.round(val);
             }

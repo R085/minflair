@@ -15,7 +15,7 @@ Card {
         "Maintainer": Constants.pick("Mainteneur", "Maintainer"),
         "Licenses": Constants.pick("Licences", "Licenses"),
         "Architecture": "Architecture",
-        "Download Size": Constants.pick("Téléchargement", "Download size"),
+        "Download Size": Constants.pick("Taille téléch.", "Download size"),
         "Installed Size": Constants.pick("Taille installée", "Installed size"),
         "Install Date": Constants.pick("Installé le", "Installed on"),
         "Build Date": Constants.pick("Compilé le", "Built on"),

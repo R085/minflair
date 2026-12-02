@@ -75,6 +75,8 @@ test("measures_in_french", () => {
     const nb = "\u00a0";
     assert.equal(L.measure("fr", "3.92 GHz"), "3,92" + nb + "GHz");
     assert.equal(L.measure("fr", "69°C"), "69" + nb + "°C");
+    assert.equal(L.measure("fr", "HP 2211 (1920x1080 @ 60Hz)"), "HP 2211 (1920x1080 @ 60" + nb + "Hz)");
+    assert.equal(L.measure("fr", "143.99Hz"), "143,99" + nb + "Hz");
     assert.equal(L.measure("fr", "23.2 GB"), "23,2" + nb + "Go");
     assert.equal(L.measure("fr", "512 MiB"), "512" + nb + "Mio");
     assert.equal(L.measure("fr", "6 Cores, 12 Threads"), "6" + nb + "cœurs, 12" + nb + "threads");

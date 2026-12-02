@@ -189,7 +189,7 @@ AppContainer {
             decimals: 0
             allowOff: true
             offText: Constants.pick("Jamais", "Never")
-            suffix: "s"
+            suffix: Constants.pick("\u00a0s", " s")
             value: HyprlandService.cursorInactiveTimeout
             defaultValue: 5
             onMoved: (val) => {
@@ -215,7 +215,7 @@ AppContainer {
 
         SettingToggle {
             label: Constants.pick("Ne pas déplacer le curseur", "No cursor warping")
-            description: Constants.pick("Pas de saut au centre d'une fenêtre qui s'ouvre", "No jump to a new window's center")
+            description: Constants.pick("Pas de saut vers les nouvelles fenêtres", "No jump to new windows")
             bindTarget: HyprlandService
             bindProperty: "cursorNoWarps"
         }
@@ -228,7 +228,7 @@ AppContainer {
 
         SettingToggle {
             label: Constants.pick("Toucher pour cliquer", "Tap to click")
-            description: Constants.pick("Un doigt touche, un clic", "One-finger tap clicks")
+            description: Constants.pick("D'un doigt", "With one finger")
             bindTarget: HyprlandService
             bindProperty: "touchpadTapToClick"
         }

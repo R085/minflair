@@ -67,7 +67,7 @@ AppContainer {
                     let p = MprisService.availablePlayers[i];
                     map[p.id] = p.name;
                 }
-                map["custom"] = Constants.pick("Commande perso", "Custom command");
+                map["custom"] = Constants.pick("Autre commande", "Custom command");
                 return map;
             }
             iconMap: {

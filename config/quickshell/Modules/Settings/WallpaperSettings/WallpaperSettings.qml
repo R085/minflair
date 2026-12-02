@@ -43,7 +43,7 @@ AppContainer {
     }
 
     AppGroup {
-        title: Constants.pick("Rotation et transitions", "Shuffle & transitions")
+        title: Constants.pick("Diaporama et transitions", "Shuffle & transitions")
         icon: "sparkles"
 
         SettingToggle {
@@ -72,7 +72,7 @@ AppContainer {
             model: ["none", "grow", "fade", "wipe", "wave", "random"]
             textMap: ({
                 "none": Constants.pick("Aucune", "None"),
-                "grow": Constants.pick("Croissance", "Grow"),
+                "grow": Constants.pick("Agrandissement", "Grow"),
                 "fade": Constants.pick("Fondu", "Fade"),
                 "wipe": Constants.pick("Balayage", "Wipe"),
                 "wave": Constants.pick("Vague", "Wave"),

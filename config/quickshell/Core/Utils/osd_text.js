@@ -3,7 +3,7 @@
 // own services and by the scripts that call it over IPC (`qs ipc call osd showMessage "Touchpad"
 // "Enabled" "touchpad"`: hypr/scripts, Scripts, ScreenCapture/scripts); that English stays the
 // protocol, and the OSD shows its word for it here. A text it does not know (a layout's name, a
-// a notice already written in the language) is shown as it is. Pure
+// notice already written in the language) is shown as it is. Pure
 // (tests/toile/osd_text.test.mjs).
 //
 // Top-level declarations are `var` and `function` only (tests/toile/load_qmljs.mjs).

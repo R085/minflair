@@ -18,7 +18,7 @@ QuickSettingsTile {
 
         let status = SystemInfoService.batteryStatus;
         if (!status || status === "Unknown")
-            return SystemInfoService.batteryPercentage;
+            return Constants.percent(SystemInfoService.batteryLevel);
 
         // The kernel's words (power_supply status), in the HUD's language.
         let words = {
@@ -27,7 +27,7 @@ QuickSettingsTile {
             "Full": Constants.pick("Pleine", "Full"),
             "Not charging": Constants.pick("Pas en charge", "Not charging")
         };
-        return SystemInfoService.batteryPercentage + " • " + (words[status] || status);
+        return Constants.percent(SystemInfoService.batteryLevel) + " • " + (words[status] || status);
     }
 
     isActive: root.isLimitActive

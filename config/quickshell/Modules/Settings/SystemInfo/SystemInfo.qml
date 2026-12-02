@@ -132,7 +132,7 @@ AppContainer {
         }
 
         InfoRow {
-            label: Constants.pick("Graphismes", "Graphics")
+            label: Constants.pick("Carte graphique", "Graphics")
             value: root.gpuName
             visible: root.gpuName !== "" && root.gpuName !== "None"
         }

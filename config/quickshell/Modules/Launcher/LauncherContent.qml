@@ -25,7 +25,7 @@ Item {
     readonly property string emptyStateText: {
         let engine = engineForQuery(searchField.text);
         if (engine)
-            return Constants.pick("Rechercher sur " + engine.name + "…", "Search " + engine.name + "…");
+            return Constants.pick("Chercher sur " + engine.name + "…", "Search " + engine.name + "…");
 
         return Constants.pick("Aucun résultat", "No results");
     }

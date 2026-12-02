@@ -9,7 +9,7 @@ Item {
 
     readonly property color phaseColor: PomodoroService.isFocus ? Theme.accent : Theme.accentComplementary
     readonly property string statusText: PomodoroService.running ? Constants.pick("En cours", "In progress") : (PomodoroService.isIdle ? Constants.pick("Prêt", "Ready") : Constants.pick("En pause", "Paused"))
-    // PomodoroService.phaseLabel, in the HUD's language.
+    // The phase's name, in the HUD's language.
     readonly property string phaseText: PomodoroService.phase === "focus" ? Constants.pick("CONCENTRATION", "FOCUS") : (PomodoroService.phase === "shortBreak" ? Constants.pick("PAUSE COURTE", "SHORT BREAK") : Constants.pick("PAUSE LONGUE", "LONG BREAK"))
 
     implicitWidth: timerColumn.implicitWidth
