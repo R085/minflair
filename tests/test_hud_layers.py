@@ -6,7 +6,10 @@ Core/Services/HudFocus.qml; perf audit n° 3).
   (order 0): a new layer cannot be added without its order.
 - A HudLayer is never hidden: HudLayer.qml binds `visible: true` and no use of it sets `visible`
   (a hidden layer is destroyed, and Quickshell can crash tearing a window down; shell.qml).
-- HudFocus reads no other singleton (it is read by every layer, at creation)."""
+- HudFocus reads no other singleton (it is read by every layer, at creation).
+- A click beside an open panel (the outside catcher, SidebarWindow's own) is a left or right one,
+  never the middle button: a middle click beside a panel does nothing, and on toile's canvas a middle
+  drag there moves the view (the user's decision of 2026-12-02)."""
 
 import re
 import unittest
@@ -94,6 +97,18 @@ class HudLayerTests(unittest.TestCase):
         self.assertIn("HudFocus", singletons)
         read = set(re.findall(r"\b([A-Z]\w+)\.", _code(HUD_FOCUS.read_text(encoding="utf-8"))))
         self.assertEqual(read & (singletons - {"HudFocus"}), set())
+
+    def test_a_click_beside_a_panel_is_never_the_middle_button(self):
+        desktop = _code((CONFIG / "Modules" / "Bar" / "Styles" / "Convex" / "ConvexDesktop.qml").read_text(encoding="utf-8"))
+        self.assertEqual(len([w for w, _ in uses("HudLayer") if "ConvexDesktop" in w]), 1, "the outside catcher")
+        catcher = desktop[desktop.index("HudLayer {"):desktop.index("ConvexExclusions {")]
+        self.assertIn("layerName: Hud.OUTSIDE", catcher)
+        self.assertEqual(re.findall(r"acceptedButtons:\s*([^\n]+)", catcher), ["Qt.LeftButton | Qt.RightButton"])
+        self.assertIn("windows: [root, outsideLayer]", desktop, "the catcher is in the panel's focus grab")
+        sidebar = _code((CONFIG / "Core" / "Windows" / "SidebarWindow.qml").read_text(encoding="utf-8"))
+        beside = re.search(r"MouseArea \{\s*anchors\.fill: parent\s*acceptedButtons: ([^\n]+)\n\s*enabled: root\.isOpen\s*onClicked: root\.close\(\)", sidebar)
+        self.assertIsNotNone(beside, "SidebarWindow's click beside the panel")
+        self.assertEqual(beside.group(1).strip(), "Qt.LeftButton | Qt.RightButton")
 
 
 if __name__ == "__main__":

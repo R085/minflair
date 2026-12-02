@@ -11,6 +11,8 @@ Item {
     property string widgetId: "dashboard"
     property bool isOpen: false
     readonly property bool _visible: contentLoader.item ? contentLoader.item._visible : false
+    // Where its panel takes input (SidebarWindow.maskRect), or null.
+    readonly property var maskRect: contentLoader.item ? contentLoader.item.maskRect : null
 
     signal widgetOpened()
     signal widgetClosed()

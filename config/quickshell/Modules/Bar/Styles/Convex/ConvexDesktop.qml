@@ -5,10 +5,12 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Core
+import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar
 import qs.Modules.Bar.Components
 import "../../../../Core/Utils/FrameMotion.js" as FrameMotion
+import "../../../../Core/Utils/HudLayer.js" as Hud
 import "../../../../Core/Utils/toile_proto.js" as Proto
 
 PanelWindow {
@@ -60,6 +62,18 @@ PanelWindow {
     readonly property bool minimapGrab: root.isConvexMode && convexPanels.minimapWantsGrab && !root.needsFocus
     // The capsule's panel is open as a peek and nothing else is open: only the capsule takes clicks.
     readonly property bool isPeekAlone: convexPanels.isConvexCenterOpen && !convexPanels.hasAnyPanelOpen && AppState.centerPeek
+    // A panel is open (a sidebar, the drawer, the capsule's panel but for a peek alone): a click
+    // beside it closes it.
+    readonly property bool clickOutsideCloses: root.isConvexMode && (convexPanels.hasAnyPanelOpen || convexPanels.isConvexCenterOpen) && !root.isPeekAlone
+    // The outside catcher is up: a panel is open, or the capsule's widget launcher (MOD + D, its
+    // focus grab closed it on a click beside it, and still does: the catcher is in the grab).
+    readonly property bool outsideUp: root.outsideLayered && (root.clickOutsideCloses || (root.isConvexMode && AppState.isWidgetOpen("capsule")))
+    // The split HUD (perf audit n° 3), once Hyprland is seen to stack its layers in toile's
+    // session's order (HudOrderCheck): the click beside an open panel is the outside catcher's
+    // (its own layer, under this one), and this layer takes input only where its panels are. Until
+    // then, and if the order is never right (Hyprland without toile's session and out of order),
+    // this layer covers the screen while a panel is open, as before.
+    readonly property bool outsideLayered: orderCheck.ordered
 
     function triggerStyleSwitch() {
         root.activeBarStyle = SettingsService.barStyle;
@@ -114,12 +128,14 @@ PanelWindow {
     }
 
     // One grab for the window: the drawer's focus widget, or the minimap's menu (never both: an
-    // open drawer folds a map that is not pinned and closes its menu).
+    // open drawer folds a map that is not pinned and closes its menu). The outside catcher is in
+    // it: a click beside the panel is its own (it closes the panel), and toile, seeing the grab
+    // accept the catcher, keeps a middle drag there for the view (the panel stays open).
     HyprlandFocusGrab {
         id: surfaceFocusGrab
 
         active: root.needsFocus || root.minimapGrab
-        windows: [root]
+        windows: [root, outsideLayer]
         onCleared: {
             if (root.minimapGrab)
                 convexPanels.minimapDismiss();
@@ -144,6 +160,45 @@ PanelWindow {
         hyprFullscreen: root.hyprFullscreen
         animationsOn: Constants.durationFactor > 0
         fallbackMs: Constants.animUltraSlow
+    }
+
+    // Whether the split HUD's layers are in order (once, at load; a notice in toile's session if
+    // they are not: its rules are missing).
+    HudOrderCheck {
+        id: orderCheck
+
+        active: SettingsService.settingsLoaded
+        inToile: ToileService.available
+        lang: Constants.lang
+        onNotice: (text) => OsdService.displayNotice(text, 4000)
+    }
+
+    // The outside catcher (`minflair-outside`, under every other layer of the HUD by toile's
+    // rules): the screen while a panel is open, 1 x 1 without input otherwise. A left or right
+    // click there closes the panels; the middle button does nothing (toile keeps a middle drag
+    // there for the view, and the wheel and two fingers for the canvas). It draws nothing.
+    HudLayer {
+        id: outsideLayer
+
+        readonly property var screenRect: ({
+            "x": 0,
+            "y": 0,
+            "w": root.width,
+            "h": root.height
+        })
+
+        layerName: Hud.OUTSIDE
+        screen: root.screen
+        edge: "top-left"
+        envelope: root.outsideUp ? screenRect : null
+        inputRect: envelope
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: AppState.closeAllWidgets()
+        }
+
     }
 
     ConvexExclusions {
@@ -313,10 +368,11 @@ PanelWindow {
             height: root.isConvexMode ? Math.round(root.bandInset) : 0
         }
 
-        // Active Panels Overlay (Full Screen for Clicks/Focus). Not for a peek of the capsule's
-        // panel alone: then only the capsule takes clicks, a click on a window reaches it.
+        // Active Panels Overlay (Full Screen for Clicks/Focus), when the outside catcher is not
+        // used (outsideLayered). Not for a peek of the capsule's panel alone: then only the capsule
+        // takes clicks, a click on a window reaches it.
         Region {
-            property bool isActive: root.isConvexMode && (convexPanels.hasAnyPanelOpen || convexPanels.isConvexCenterOpen) && !root.isPeekAlone
+            property bool isActive: root.clickOutsideCloses && !root.outsideLayered
 
             x: 0
             y: 0
@@ -352,6 +408,36 @@ PanelWindow {
             y: r ? Math.floor(r.y) : 0
             width: r ? Math.ceil(r.w) + 1 : 0
             height: r ? Math.ceil(r.h) + 1 : 0
+        }
+
+        // The open panels, exactly: the start menu, the right sidebar, the drawer (their morphs' masks:
+        // the union of where they start and where they go; nothing when folded). Beside them, the
+        // outside catcher.
+        Region {
+            readonly property var r: Hud.localRegion(root.isConvexMode ? convexPanels.dashboardMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+            x: r.x
+            y: r.y
+            width: r.w
+            height: r.h
+        }
+
+        Region {
+            readonly property var r: Hud.localRegion(root.isConvexMode ? convexPanels.rightMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+            x: r.x
+            y: r.y
+            width: r.w
+            height: r.h
+        }
+
+        Region {
+            readonly property var r: Hud.localRegion(root.isConvexMode ? convexPanels.drawerMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+            x: r.x
+            y: r.y
+            width: r.w
+            height: r.h
         }
 
         // toile's minimap: exactly the surface on every frame of its morph (the union of where it

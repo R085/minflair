@@ -61,6 +61,9 @@ Item {
     })
     // A change of content while the panel shows glides; sizes known before it shows land at once.
     readonly property bool _glide: root.animationsOn && root._visible
+    // Where the panel takes input (its morph's mask: the union of where it starts and where it
+    // goes; the open rect at rest; null folded), for a host that keeps an exact input mask.
+    readonly property var maskRect: morph.maskRect
 
     signal widgetOpened()
     signal widgetClosed()
@@ -149,9 +152,11 @@ Item {
         }
     }
 
+    // A click beside the panel closes it; not the middle button (a middle click beside an open
+    // panel does nothing; on toile's canvas a middle drag there moves the view).
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.AllButtons
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         enabled: root.isOpen
         onClicked: root.close()
     }

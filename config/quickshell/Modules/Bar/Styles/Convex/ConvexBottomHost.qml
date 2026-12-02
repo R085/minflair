@@ -44,6 +44,8 @@ Item {
     property string displayedWidgetId: ""
     readonly property bool isOpen: activeWidgetId !== ""
     property bool _visible: false
+    // Where the drawer takes input (its morph's mask), or null folded.
+    readonly property var maskRect: contentContainer.maskRect
     readonly property bool isCompactWidget: displayedWidgetId === "powerMenu" || displayedWidgetId === "screenshot"
     // The frame's curve (the windows' radius; a compact panel keeps a small one) and its concave
     // join to the band.

@@ -42,7 +42,8 @@ for name in ("VKEYBOARD", "VPOINTER"):
 # pipewire, the portal, are not these).
 ERROR = re.compile(r"ReferenceError|TypeError|is not defined|Binding loop|could not be loaded|Unable to assign"
                    r"|Expected token|Cannot read property|Cannot call method|Type \S+ unavailable"
-                   r"|Failed to load configuration|Detected function|Minflair: core singletons")
+                   r"|Failed to load configuration|Detected function|Minflair: core singletons"
+                   r"|HUD.s layers are not in the order")
 LOADED = "Configuration Loaded"
 
 

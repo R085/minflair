@@ -39,10 +39,17 @@ Item {
     readonly property bool hasAnyDrawerOpen: bottomDrawer && (bottomDrawer.isOpen || bottomDrawer._visible)
     readonly property bool hasAnyPanelOpen: hasAnyDrawerOpen || hasAnySidebarOpen
     readonly property bool isConvexCenterOpen: SettingsService.barConvexMode && AppState.openCenterWidget !== ""
+    // Where the open panels take input ({x, y, w, h} of the screen, or null each): the start menu,
+    // the right sidebar, the drawer.
+    readonly property var dashboardMask: sidebarDashboard.maskRect
+    readonly property var rightMask: rightHost.maskRect
+    readonly property var drawerMask: bottomDrawer.maskRect
 
     anchors.fill: parent
 
-    // Click outside to close any open panels/drawers
+    // Click outside to close any open panels/drawers. With the outside catcher (ConvexDesktop's
+    // own layer, under this one), only the clicks in this layer's input regions come here: an empty
+    // spot of the bar or a band.
     MouseArea {
         anchors.fill: parent
         enabled: root.hasAnyPanelOpen || root.isConvexCenterOpen

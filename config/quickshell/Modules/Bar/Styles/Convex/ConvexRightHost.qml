@@ -86,6 +86,8 @@ Item {
     readonly property bool isOpen: activeWidgetId !== ""
     property string displayedWidgetId: "controlCenter"
     readonly property bool _visible: sidebarWindow._visible
+    // Where its panel takes input (SidebarWindow.maskRect), or null.
+    readonly property var maskRect: sidebarWindow.maskRect
     property alias controlCenterWidget: ccFacade
     property alias notificationsCenterWidget: ncFacade
     readonly property var activeTrayMenu: isTray ? sidebarWindow : null
