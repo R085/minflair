@@ -11,7 +11,9 @@ Core/Services/HudFocus.qml; perf audit n° 3).
 - HudFocus reads no other singleton (it is read by every layer, at creation).
 - A click beside an open panel (the outside catcher, SidebarWindow's own) is a left or right one,
   never the middle button: a middle click beside a panel does nothing, and on toile's canvas a middle
-  drag there moves the view (the user's decision of 2026-12-02)."""
+  drag there moves the view (the user's decision of 2026-12-02).
+- Every popup (Popup, PopupWindow: a select's list) registers its rect with HudPopups, follows its
+  moves while open, and leaves when it closes."""
 
 import os
 import re
@@ -141,6 +143,22 @@ class HudLayerTests(unittest.TestCase):
         beside = re.search(r"MouseArea \{\s*anchors\.fill: parent\s*acceptedButtons: ([^\n]+)\n\s*enabled: root\.isOpen\s*onClicked: root\.close\(\)", sidebar)
         self.assertIsNotNone(beside, "SidebarWindow's click beside the panel")
         self.assertEqual(beside.group(1).strip(), "Qt.LeftButton | Qt.RightButton")
+
+    def test_every_popup_registers_its_rect(self):
+        # A popup (a select's list) may spill past its panel: its rect must join the layer's input
+        # region (HudPopups), or a click on it lands on the outside catcher and closes the panel.
+        # A ToolTip takes no input.
+        found = []
+        for path in sorted(CONFIG.rglob("*.qml")):
+            text = _code(path.read_text(encoding="utf-8"))
+            if not re.search(r"(^|[\s:])(Popup|PopupWindow)\s*\{", text, re.M):
+                continue
+            found.append(path.name)
+            where = path.relative_to(CONFIG)
+            self.assertIn("HudPopups.show(", text, f"{where}: a popup that never registers its rect")
+            self.assertIn("HudPopups.hide(", text, f"{where}: a popup that never leaves HudPopups")
+            self.assertRegex(text, r"\.(x|y)Changed\.connect\(", f"{where}: the rect does not follow the list's moves")
+        self.assertIn("ThemedSelect.qml", found, "the scan sees the selects")
 
 
 if __name__ == "__main__":

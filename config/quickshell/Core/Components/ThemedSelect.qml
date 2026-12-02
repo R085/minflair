@@ -23,13 +23,19 @@ SettingRowTemplate {
 
     signal activated(int index)
 
-    // The open list's rect in its window, for the split HUD's input region (HudPopups).
+    // The ancestors whose moves move the open list (a panel's glide, a scroll): followed while it
+    // is open, so that its input rect follows it (nothing at rest).
+    property var _followed: []
+
+    // The open list's rect in its window, where it is drawn (its popup item, after any shift that
+    // keeps it in the window), for the split HUD's input region (HudPopups).
     function _popupRect() {
         const p = internalCombo.popup;
         if (!p || !p.parent)
             return null;
 
-        const r = p.parent.mapToItem(null, p.x, p.y, p.width, p.height);
+        const item = p.contentItem ? p.contentItem.parent : null;
+        const r = item ? item.mapToItem(null, 0, 0, item.width, item.height) : p.parent.mapToItem(null, p.x, p.y, p.width, p.height);
         return {
             "x": r.x,
             "y": r.y,
@@ -40,6 +46,20 @@ SettingRowTemplate {
 
     function _registerPopup() {
         HudPopups.show(root, root.Window.window, root._popupRect());
+    }
+
+    function _follow(on) {
+        for (const a of root._followed) {
+            a.xChanged.disconnect(root._registerPopup);
+            a.yChanged.disconnect(root._registerPopup);
+        }
+        const next = [];
+        for (let a = on ? internalCombo : null; a; a = a.parent) {
+            a.xChanged.connect(root._registerPopup);
+            a.yChanged.connect(root._registerPopup);
+            next.push(a);
+        }
+        root._followed = next;
     }
 
     function closePopup() {
@@ -53,7 +73,10 @@ SettingRowTemplate {
             closePopup();
 
     }
-    Component.onDestruction: HudPopups.hide(root)
+    Component.onDestruction: {
+        root._follow(false);
+        HudPopups.hide(root);
+    }
 
     ComboBox {
         id: internalCombo
@@ -222,13 +245,17 @@ SettingRowTemplate {
                 }
                 popupListView.updateCurrentIndex();
             }
-            onOpened: root._registerPopup()
+            onOpened: {
+                root._registerPopup();
+                root._follow(true);
+            }
             onHeightChanged: {
                 if (visible)
                     root._registerPopup();
 
             }
             onClosed: {
+                root._follow(false);
                 HudPopups.hide(root);
                 if (root.searchable)
                     root._filteredModel = root.model;
