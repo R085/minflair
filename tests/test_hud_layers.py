@@ -4,7 +4,7 @@ Core/Services/HudFocus.qml; perf audit n° 3).
 - One set of names and orders everywhere: the rules of config/hypr/windowrules.lua (HUD_LAYERS, the
   source), HudLayer.js ORDER (the order check at load), and the copy toile's session declares for an
   installed Minflair that predates the rules (lua/toile/session.lua HUD_LAYERS, read from the toile
-  tree in $TOILE, default ~/Projets/toile-beta; skipped without it). Every `minflair-*` layer name of
+  tree in $TOILE, default ~/Projets/toile-beta; skipped without it, or before its HUD_LAYERS). Every `minflair-*` layer name of
   the QML has its order, or is one of the few known to sit on top (order 0).
 - A HudLayer is never hidden: HudLayer.qml binds `visible: true` and no use of it sets `visible`
   (a hidden layer is destroyed, and Quickshell can crash tearing a window down; shell.qml).
@@ -101,7 +101,10 @@ class HudLayerTests(unittest.TestCase):
         session = TOILE / "lua" / "toile" / "session.lua"
         if not session.is_file():
             self.skipTest(f"no toile tree at {TOILE} (TOILE=...)")
-        self.assertEqual(lua_layers(session.read_text(encoding="utf-8")), lua_layers(RULES.read_text(encoding="utf-8")),
+        text = session.read_text(encoding="utf-8")
+        if not re.search(r"HUD_LAYERS = \{", text):
+            self.skipTest(f"{session} declares no HUD_LAYERS yet (a toile before the split; TOILE=...)")
+        self.assertEqual(lua_layers(text), lua_layers(RULES.read_text(encoding="utf-8")),
                          f"{session} and windowrules.lua")
 
     def test_every_layer_name_has_its_order(self):
