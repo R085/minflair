@@ -87,18 +87,25 @@ Item {
         }
 
         function test_centre_edge_follows_the_band() {
-            compare(shape.centerEdgePath(8, 18, 16, 16, 540, 200, 40, 16, 1), "", "a capsule flush with the filled band has no free edge");
-            const e = shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 16, 1);
+            compare(shape.centerEdgePath(8, 18, 16, 16, 540, 200, 40, 40, 16, 1), "", "a capsule flush with the filled band has no free edge");
+            const e = shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 40, 16, 1);
             verify(e.indexOf("M 540 40 ") === 0, "the free edge starts on the filled band: " + e);
-            compare(shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 16, 0), shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 16), "rest unchanged");
-            verify(shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 16, 0).indexOf("M 540 8 ") === 0);
+            compare(shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 40, 16, 0), shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 40, 16), "rest unchanged");
+            verify(shape.centerEdgePath(8, 18, 16, 16, 540, 200, 96, 40, 16, 0).indexOf("M 540 8 ") === 0);
         }
 
         function test_band_fill_reaches_the_shape() {
+            // What the shape fills (shapePath, its PathSvg's), not a path computed here.
+            const rest = shape.shapePath;
+            verify(rest.indexOf("L 540 8 ") >= 0, "at rest: " + rest);
             shape.bandFill = 1;
-            for (const [x, y] of points(shape.getPath(shape.width, shape.height, shape.leftW, shape.centerX, shape.centerW, shape.rightW, shape.topBezel, shape.flareWidth, shape.flareHeight, shape.bottomRadius, shape.centerHeight, shape.baseHeight, shape.centerBottomRadius, shape.bandFill)))
+            verify(shape.shapePath !== rest, "bandFill never reached the shape");
+            for (const [x, y] of points(shape.shapePath))
                 verify(y === 0 || Math.abs(y - 40) < 1e-9, x + "," + y);
+            shape.bandFill = 0.5;
+            verify(shape.shapePath.indexOf("L 540 24 ") >= 0, "halfway: " + shape.shapePath);
             shape.bandFill = 0;
+            compare(shape.shapePath, rest);
         }
     }
 }

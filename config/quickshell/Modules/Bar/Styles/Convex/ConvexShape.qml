@@ -31,14 +31,16 @@ Item {
     // filled down to `baseHeight`, the capsules' flares and bottom corners melted into it
     // (FrameMotion.bandCeiling, notchScale). The capsules' outlines do not move.
     property real bandFill: 0
+    // The outline the shape fills, at its current geometry.
+    readonly property string shapePath: getPath(width, height, leftW, centerX, centerW, rightW, topBezel, flareWidth, flareHeight, bottomRadius, centerHeight, baseHeight, centerBottomRadius, bandFill)
 
     // The centre notch alone, open at the band (its flares start on the band's edge): the capsule's
     // free edge, which SurfaceEdge strokes while the capsule is more than its idle pill.
-    function centerEdgePath(tb, fw, fh, br, cX, cW, cH, cbr, fill) {
+    function centerEdgePath(tb, fw, fh, br, cX, cW, cH, baseH, cbr, fill) {
         let baseR = (cbr !== undefined && cbr > 0) ? cbr : br;
-        // The band's ceiling (the band itself while it fills), and what is left of the flares and
-        // the bottom corners under it.
-        tb = FrameMotion.bandCeiling(tb, root.baseHeight > 0 ? root.baseHeight : cH, fill || 0);
+        // The band's ceiling (the band itself while it fills: getPath's), and what is left of the
+        // flares and the bottom corners under it.
+        tb = FrameMotion.bandCeiling(tb, baseH > 0 ? baseH : cH, fill || 0);
         let cs = FrameMotion.notchScale(fill || 0, cH - tb, fh, baseR);
         if (cW <= 2 * fw || cH <= tb)
             return "";
@@ -134,7 +136,7 @@ Item {
             fillColor: root.color
 
             PathSvg {
-                path: root.getPath(root.width, root.height, root.leftW, root.centerX, root.centerW, root.rightW, root.topBezel, root.flareWidth, root.flareHeight, root.bottomRadius, root.centerHeight, root.baseHeight, root.centerBottomRadius, root.bandFill)
+                path: root.shapePath
             }
 
         }

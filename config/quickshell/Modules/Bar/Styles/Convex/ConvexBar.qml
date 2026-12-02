@@ -49,7 +49,7 @@ Item {
         z: -1
         visible: opacity > 0
         opacity: convexCenter.isOccupied ? 1 : 0
-        path: visible ? barShape.centerEdgePath(barShape.topBezel, barShape.flareWidth, barShape.flareHeight, barShape.bottomRadius, barShape.centerX, barShape.centerW, barShape.centerHeight, barShape.centerBottomRadius, barShape.bandFill) : ""
+        path: visible ? barShape.centerEdgePath(barShape.topBezel, barShape.flareWidth, barShape.flareHeight, barShape.bottomRadius, barShape.centerX, barShape.centerW, barShape.centerHeight, barShape.baseHeight, barShape.centerBottomRadius, barShape.bandFill) : ""
 
         Behavior on opacity {
             NumberAnimation {
