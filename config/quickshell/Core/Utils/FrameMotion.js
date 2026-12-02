@@ -2,6 +2,8 @@
 // How the convex frame leaves the screen for a real fullscreen window and comes back (ConvexDesktop,
 // ConvexFrameBezel): one movement for the bar, its capsules and the frame, on one progress, with no
 // Qt and no QML type, so that node can test it (tests/toile/frame_motion.test.mjs).
+// And how its top band fills between the capsules for a window maximized by toile (bandCeiling,
+// notchScale: ConvexShape).
 //
 // `p` is the frame's presence: 1 shown, 0 gone. Every inner edge of the frame slides outward, past
 // the screen's edge by the inner corner's radius (so that the rounded corners leave the screen too),
@@ -32,6 +34,25 @@ function barShift(barHeight, radius, p) {
 // The frame's top edge (where the bar's base meets it): the base bar's bottom, moved with the bar.
 function frameTop(baseHeight, travelHeight, radius, p) {
     return baseHeight + barShift(travelHeight, radius, p);
+}
+
+// The top band between the capsules for a window maximized by toile (ConvexBar, ConvexShape):
+// `fill` 0 at rest (the band's `topBezel`, 8 px), 1 down to the bar's base (`baseHeight`, the
+// height toile reserves at the top), where the frame's inner corners meet the window's top
+// corners as on the other sides. Where the gaps between the capsules end at the top.
+function bandCeiling(topBezel, baseHeight, fill) {
+    return topBezel + Math.max(0, baseHeight - topBezel) * clamp01(fill);
+}
+
+// What is left of a capsule's flare and bottom corner as the band fills (1 whole, 0 gone): they
+// melt into the band, never taller than the room under its ceiling (`depth`: from the ceiling to
+// the capsule's bottom; `flareHeight` + `radius` is what they need), and whole with the band at
+// rest (`fill` 0), whatever the room.
+function notchScale(fill, depth, flareHeight, radius) {
+    var need = Math.max(0, flareHeight) + Math.max(0, radius);
+    var room = need > 0 ? clamp01(depth / need) : 1;
+    var rest = 1 - clamp01(fill);
+    return room > rest ? room : rest;
 }
 
 // When the frame leaves and for how long (ConvexFullscreenMotion). Two sources:

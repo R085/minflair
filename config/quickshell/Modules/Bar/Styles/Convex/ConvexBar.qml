@@ -26,6 +26,13 @@ Item {
     // The band of the notification bubbles under the notch (this item's coordinates, the window's),
     // or null: ConvexDesktop adds it to its input mask.
     readonly property var bubbleMask: bubbles.maskRect
+    // toile's camera sits on a window it maximized, on this screen (ConvexDesktop): the band
+    // between the capsules fills down to the bar's base, the frame's colour above the window,
+    // whose top corners meet the frame's as on the other sides (retours-6 audit D n° 2). In and
+    // out on the common motion (the camera's glide), instant with the animations off; nothing
+    // runs at rest.
+    property bool bandFilled: false
+    property real bandFill: bandFilled ? 1 : 0
 
     anchors.top: parent.top
     anchors.left: parent.left
@@ -42,7 +49,7 @@ Item {
         z: -1
         visible: opacity > 0
         opacity: convexCenter.isOccupied ? 1 : 0
-        path: visible ? barShape.centerEdgePath(barShape.topBezel, barShape.flareWidth, barShape.flareHeight, barShape.bottomRadius, barShape.centerX, barShape.centerW, barShape.centerHeight, barShape.centerBottomRadius) : ""
+        path: visible ? barShape.centerEdgePath(barShape.topBezel, barShape.flareWidth, barShape.flareHeight, barShape.bottomRadius, barShape.centerX, barShape.centerW, barShape.centerHeight, barShape.centerBottomRadius, barShape.bandFill) : ""
 
         Behavior on opacity {
             NumberAnimation {
@@ -70,6 +77,7 @@ Item {
         z: -1
         enableShadow: false
         centerBottomRadius: convexCenter.currentRadius
+        bandFill: root.bandFill
     }
 
     // A burst of notifications: the first in the notch, the next ones as bubbles born from its body,
@@ -131,6 +139,16 @@ Item {
         contentMargin: Constants.sizeXs
         controlCenterWidget: root.controlCenterWidget
         notificationsCenterWidget: root.notificationsCenterWidget
+    }
+
+    Behavior on bandFill {
+        enabled: Constants.motionMedium > 0
+
+        NumberAnimation {
+            duration: Constants.motionMedium
+            easing.type: Constants.easeStandard
+        }
+
     }
 
 }

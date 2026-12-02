@@ -224,6 +224,9 @@ PanelWindow {
                 onLoaded: {
                     if (item) {
                         item.notificationService = root.notificationService;
+                        item.bandFilled = Qt.binding(() => {
+                            return root.toileHere && root.toile.maximized;
+                        });
                         item.mainPanelWidget = Qt.binding(() => {
                             return convexPanels.dashboardWidget;
                         });

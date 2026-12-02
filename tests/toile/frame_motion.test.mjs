@@ -84,3 +84,29 @@ test("transition_time_is_the_window_s", () => {
     assert.equal(F.transitionMs(true, true, 320, false, 400, false), 0);
     assert.equal(F.transitionMs(false, false, 0, true, NaN, true), 0, "never NaN");
 });
+
+// retours-6 audit D n° 2: a window maximized by toile gets the band between the capsules filled down
+// to the bar's base (40), where the frame's inner corners meet its top corners.
+test("band_ceiling_goes_from_the_band_to_the_bar_s_base", () => {
+    near(F.bandCeiling(8, 40, 0), 8, "at rest: the 8 px band");
+    near(F.bandCeiling(8, 40, 1), 40, "filled: the bar's base");
+    near(F.bandCeiling(8, 40, 0.5), 24);
+    near(F.bandCeiling(8, 40, 2), 40, "bounded");
+    near(F.bandCeiling(8, 40, NaN), 8, "NaN never escapes");
+    near(F.bandCeiling(8, 4, 1), 8, "never above the band");
+});
+
+test("notches_are_whole_at_rest_and_melt_into_the_band", () => {
+    // Side notches (40 high, flare 16 + corner 16 under an 8 px band): exactly the room left.
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        const tb = F.bandCeiling(8, 40, f);
+        near(F.notchScale(f, 40 - tb, 16, 16), 1 - f, `side notch at ${f}`);
+    }
+    near(F.notchScale(0, 2, 16, 16), 1, "at rest whole, whatever the room");
+    // The centre hanging lower (a notification, a panel): its flares stay whole under the band.
+    near(F.notchScale(1, 120 - 40, 16, 32), 1, "room enough");
+    near(F.notchScale(1, 64 - 40, 16, 32), 0.5, "as much as the room");
+    near(F.notchScale(1, 0, 16, 16), 0, "gone at the base");
+    near(F.notchScale(1, -3, 16, 16), 0, "never negative");
+    near(F.notchScale(0.5, 5, 0, 0), 1, "nothing to shrink");
+});
