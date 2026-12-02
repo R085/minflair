@@ -305,6 +305,10 @@ SettingRowTemplate {
                 TextField {
                     id: popupSearchInput
 
+                    // Blinks 10 s after a key or the focus, then lit: nothing runs at rest (decision 12).
+                    cursorDelegate: HudCursor {
+                    }
+
                     Layout.fillWidth: true
                     Layout.preferredHeight: Constants.size3Xl
                     leftPadding: Constants.sizeSm

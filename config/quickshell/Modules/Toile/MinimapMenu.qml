@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "../../Core/Components"
 import "../../Core/Utils/toile_proto.js" as Proto
 
 // The minimap's context menu (Minimap.qml): a short list of actions drawn in the map's own panel,
@@ -186,6 +187,10 @@ FocusScope {
 
         TextInput {
             id: field
+
+            // Blinks 10 s after a key or the focus, then lit: nothing runs at rest (decision 12).
+            cursorDelegate: HudCursor {
+            }
 
             objectName: "minimapMenuInput"
             anchors.verticalCenter: parent.verticalCenter

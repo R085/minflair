@@ -58,6 +58,10 @@ FocusScope {
                 TextField {
                     id: textInput
 
+                    // Blinks 10 s after a key or the focus, then lit: nothing runs at rest (decision 12).
+                    cursorDelegate: HudCursor {
+                    }
+
                     focus: true
                     Layout.fillWidth: true
                     Layout.fillHeight: true
