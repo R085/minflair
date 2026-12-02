@@ -9,31 +9,40 @@ AppHeader {
     required property var managerRoot
     property var contentComp: null
     readonly property alias searchField: searchField
+    // The categories' names, as the sidebar shows them.
+    readonly property var categoryNames: ({
+        "internet": "Internet",
+        "development": Constants.pick("Développement", "Development"),
+        "multimedia": Constants.pick("Multimédia", "Multimedia"),
+        "gaming": Constants.pick("Jeux", "Gaming"),
+        "utilities": Constants.pick("Utilitaires", "Utilities"),
+        "office": Constants.pick("Bureautique", "Office")
+    })
 
     title: {
         if (managerRoot.actionMode === "install")
-            return managerRoot.selectedCategory === "featured" ? "Discover Packages" : (managerRoot.selectedCategory.charAt(0).toUpperCase() + managerRoot.selectedCategory.slice(1));
+            return managerRoot.selectedCategory === "featured" ? Constants.pick("Découvrir", "Discover") : (headerRoot.categoryNames[managerRoot.selectedCategory] || managerRoot.selectedCategory);
 
         if (managerRoot.actionMode === "remove")
-            return "Installed Packages";
+            return Constants.pick("Paquets installés", "Installed packages");
 
-        return "System Updates";
+        return Constants.pick("Mises à jour", "Updates");
     }
     category: "PACMAN & AUR"
     subtitle: {
         if (managerRoot.isSearching)
-            return "Searching packages...";
+            return Constants.pick("Recherche…", "Searching…");
 
         if (managerRoot.actionMode === "update")
-            return managerRoot.allResults.length > 0 ? (managerRoot.allResults.length + " updates available") : "All packages up to date";
+            return managerRoot.allResults.length > 0 ? Constants.countText(managerRoot.allResults.length, "mise à jour", "mises à jour", "update", "updates") : Constants.pick("Tout est à jour", "All up to date");
 
         if (managerRoot.searchText.length > 0)
-            return managerRoot.resultsModel.count + " packages found";
+            return Constants.countText(managerRoot.resultsModel.count, "paquet trouvé", "paquets trouvés", "package found", "packages found");
 
         if (managerRoot.actionMode === "remove")
-            return managerRoot.resultsModel.count + " packages installed";
+            return Constants.countText(managerRoot.resultsModel.count, "paquet installé", "paquets installés", "package installed", "packages installed");
 
-        return "Curated software and community repositories";
+        return Constants.pick("Logiciels choisis et dépôts communautaires", "Curated software and community repos");
     }
     showDivider: true
 
@@ -49,7 +58,7 @@ AppHeader {
 
             anchors.fill: parent
             customSize: Constants.sizeSm
-            placeholderText: managerRoot.actionMode === "remove" ? "Search installed (/)..." : "Search to install (/)..."
+            placeholderText: managerRoot.actionMode === "remove" ? Constants.pick("Chercher parmi les installés (/)…", "Search installed (/)…") : Constants.pick("Chercher à installer (/)…", "Search to install (/)…")
             text: managerRoot.searchText
             onSearchRequested: (text) => {
                 managerRoot.searchText = text;

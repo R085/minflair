@@ -48,7 +48,7 @@ ColumnLayout {
                     visible: managerRoot.resultsModel.count === 0 && !managerRoot.isSearching && !managerRoot.isDebounceTimerRunning() && !(managerRoot.actionMode === "install" && managerRoot.searchText.length < 2)
                     icon: managerRoot.actionMode === "update" ? "check" : "ghost"
                     iconColor: managerRoot.actionMode === "update" ? Theme.accent : Theme.muted
-                    text: managerRoot.actionMode === "update" ? "System is up to date" : "No packages found"
+                    text: managerRoot.actionMode === "update" ? Constants.pick("Système à jour", "System up to date") : Constants.pick("Aucun paquet", "No packages")
                     isAnimating: visible && managerRoot.actionMode !== "update"
                 }
 
@@ -74,7 +74,7 @@ ColumnLayout {
                     }
 
                     ThemedText {
-                        text: "Searching"
+                        text: Constants.pick("Recherche", "Searching")
                         color: Theme.fg
                         font.bold: true
                         customSize: Constants.sizeMd
@@ -82,7 +82,7 @@ ColumnLayout {
                     }
 
                     TypewriterText {
-                        text: "for packages..."
+                        text: Constants.pick("de paquets…", "for packages…")
                         color: Theme.muted
                         customSize: Constants.sizeSm
                         Layout.alignment: Qt.AlignHCenter
@@ -201,7 +201,7 @@ ColumnLayout {
                         spacing: Constants.sizeSm
 
                         ThemedText {
-                            text: managerRoot.selectedPackages.length + " selected"
+                            text: Constants.countText(managerRoot.selectedPackages.length, "sélectionné", "sélectionnés", "selected", "selected")
                             font.bold: true
                             color: Theme.bg
                             customSize: Constants.sizeSm
@@ -226,7 +226,7 @@ ColumnLayout {
                             }
 
                             ThemedText {
-                                text: managerRoot.actionMode === "install" ? "Install" : managerRoot.actionMode === "update" ? "Update" : "Remove"
+                                text: managerRoot.actionMode === "install" ? Constants.pick("Installer", "Install") : managerRoot.actionMode === "update" ? Constants.pick("Mettre à jour", "Update") : Constants.pick("Supprimer", "Remove")
                                 font.bold: true
                                 color: Theme.bg
                                 customSize: Constants.sizeSm

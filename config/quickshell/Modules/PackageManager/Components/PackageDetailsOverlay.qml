@@ -102,7 +102,7 @@ Rectangle {
                     }
 
                     ThemedText {
-                        text: "Back to Packages"
+                        text: Constants.pick("Retour aux paquets", "Back to packages")
                         customSize: Constants.sizeSm
                         font.bold: true
                         color: backHover.hovered ? Theme.fg : Theme.muted
@@ -154,7 +154,7 @@ Rectangle {
                 }
 
                 ThemedText {
-                    text: detailsOverlay.detailText === "Loading details..." ? "Loading package details..." : (detailsOverlay.detailText.indexOf("Could not load") !== -1 ? "Could not load package details" : "")
+                    text: detailsOverlay.detailText === "Loading details..." ? Constants.pick("Chargement des détails…", "Loading details…") : (detailsOverlay.detailText.indexOf("Could not load") !== -1 ? Constants.pick("Détails indisponibles", "Could not load details") : "")
                     color: Theme.muted
                     customSize: Constants.sizeMd
                     Layout.alignment: Qt.AlignHCenter
@@ -224,7 +224,7 @@ Rectangle {
                                     }
 
                                     ThemedText {
-                                        text: "ABOUT"
+                                        text: Constants.pick("À PROPOS", "ABOUT")
                                         font.bold: true
                                         font.letterSpacing: 0.8
                                         customSize: Constants.sizeXs + 2
@@ -234,7 +234,7 @@ Rectangle {
                                 }
 
                                 ThemedText {
-                                    text: detailsOverlay.parsedInfo["Description"] || "No description provided."
+                                    text: detailsOverlay.parsedInfo["Description"] || Constants.pick("Pas de description", "No description")
                                     color: Theme.fg
                                     customSize: Constants.sizeSm
                                     wrapMode: Text.Wrap

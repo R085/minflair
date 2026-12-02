@@ -38,7 +38,7 @@ Card {
             }
 
             ThemedText {
-                text: "DEPENDENCIES"
+                text: Constants.pick("DÉPENDANCES", "DEPENDENCIES")
                 font.bold: true
                 font.letterSpacing: 0.8
                 customSize: Constants.sizeXs + 2
@@ -54,7 +54,7 @@ Card {
             visible: depsRoot.getValue("Depends On", "None") !== "None"
 
             ThemedText {
-                text: "Required"
+                text: Constants.pick("Requises", "Required")
                 customSize: Constants.sizeSm
                 color: Theme.fg
                 font.bold: true
@@ -113,7 +113,7 @@ Card {
             visible: depsRoot.getValue("Make Deps", "None") !== "None"
 
             ThemedText {
-                text: "Build (Make)"
+                text: Constants.pick("Compilation", "Build")
                 customSize: Constants.sizeSm
                 color: Theme.fg
                 font.bold: true
@@ -165,7 +165,7 @@ Card {
             visible: depsRoot.getValue("Optional Deps", "None") !== "None"
 
             ThemedText {
-                text: "Optional"
+                text: Constants.pick("Facultatives", "Optional")
                 customSize: Constants.sizeSm
                 color: Theme.fg
                 font.bold: true
@@ -212,7 +212,7 @@ Card {
 
         // Fallback when no dependencies
         ThemedText {
-            text: "No dependencies required"
+            text: Constants.pick("Aucune dépendance", "No dependencies")
             color: Theme.muted
             customSize: Constants.sizeSm
             visible: depsRoot.getValue("Depends On", "None") === "None" && depsRoot.getValue("Make Deps", "None") === "None" && depsRoot.getValue("Optional Deps", "None") === "None"

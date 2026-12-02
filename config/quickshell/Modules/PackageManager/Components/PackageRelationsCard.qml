@@ -40,7 +40,7 @@ Card {
             }
 
             ThemedText {
-                text: "PACKAGE RELATIONS"
+                text: "RELATIONS"
                 font.bold: true
                 font.letterSpacing: 0.8
                 customSize: Constants.sizeXs + 2
@@ -55,7 +55,7 @@ Card {
             visible: relRoot.getValue("Provides", "None") !== "None"
 
             ThemedText {
-                text: "Provides"
+                text: Constants.pick("Fournit", "Provides")
                 color: Theme.muted
                 customSize: Constants.sizeSm
                 Layout.preferredWidth: 100
@@ -77,7 +77,7 @@ Card {
             visible: relRoot.getValue("Conflicts With", "None") !== "None"
 
             ThemedText {
-                text: "Conflicts"
+                text: Constants.pick("Conflits", "Conflicts")
                 color: Theme.muted
                 customSize: Constants.sizeSm
                 Layout.preferredWidth: 100
@@ -99,7 +99,7 @@ Card {
             visible: relRoot.getValue("Replaces", "None") !== "None"
 
             ThemedText {
-                text: "Replaces"
+                text: Constants.pick("Remplace", "Replaces")
                 color: Theme.muted
                 customSize: Constants.sizeSm
                 Layout.preferredWidth: 100

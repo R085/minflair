@@ -10,6 +10,19 @@ Card {
     property var parsedInfo: ({
     })
 
+    readonly property var fieldNames: ({
+        "Version": "Version",
+        "Maintainer": Constants.pick("Mainteneur", "Maintainer"),
+        "Licenses": Constants.pick("Licences", "Licenses"),
+        "Architecture": "Architecture",
+        "Download Size": Constants.pick("Téléchargement", "Download size"),
+        "Installed Size": Constants.pick("Taille installée", "Installed size"),
+        "Install Date": Constants.pick("Installé le", "Installed on"),
+        "Build Date": Constants.pick("Compilé le", "Built on"),
+        "First Submitted": Constants.pick("Publié le", "First submitted"),
+        "Last Modified": Constants.pick("Modifié le", "Last modified")
+    })
+
     function getValue(key, defaultVal) {
         return (parsedInfo && parsedInfo[key] !== undefined) ? parsedInfo[key] : defaultVal;
     }
@@ -50,7 +63,7 @@ Card {
             }
 
             ThemedText {
-                text: "SPECIFICATIONS"
+                text: Constants.pick("CARACTÉRISTIQUES", "SPECIFICATIONS")
                 font.bold: true
                 font.letterSpacing: 0.8
                 customSize: Constants.sizeXs + 2
@@ -100,7 +113,8 @@ Card {
                 spacing: Constants.sizeSm
 
                 ThemedText {
-                    text: modelData.key
+                    // pacman's field (LANG=C), named in the HUD's language.
+                    text: specsRoot.fieldNames[modelData.key] || modelData.key
                     color: Theme.muted
                     customSize: Constants.sizeSm
                     Layout.preferredWidth: 105
@@ -128,7 +142,7 @@ Card {
             Layout.topMargin: Constants.size2Xs
 
             ThemedText {
-                text: "AUR Stats"
+                text: Constants.pick("Statistiques AUR", "AUR stats")
                 color: Theme.muted
                 customSize: Constants.sizeSm
                 Layout.preferredWidth: 105

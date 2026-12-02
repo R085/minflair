@@ -47,7 +47,7 @@ Card {
             }
 
             ThemedText {
-                text: "RESOURCES"
+                text: Constants.pick("RESSOURCES", "RESOURCES")
                 font.bold: true
                 font.letterSpacing: 0.8
                 customSize: Constants.sizeXs + 2
@@ -100,7 +100,7 @@ Card {
                     spacing: Constants.size3Xs
 
                     ThemedText {
-                        text: "Project Website"
+                        text: Constants.pick("Site du projet", "Project website")
                         font.bold: true
                         customSize: Constants.sizeSm
                         color: projectHover.hovered ? Theme.accent : Theme.fg
@@ -211,7 +211,7 @@ Card {
                     spacing: Constants.size3Xs
 
                     ThemedText {
-                        text: "AUR Package Page"
+                        text: Constants.pick("Page AUR", "AUR page")
                         font.bold: true
                         customSize: Constants.sizeSm
                         color: aurHover.hovered ? Theme.accent : Theme.fg

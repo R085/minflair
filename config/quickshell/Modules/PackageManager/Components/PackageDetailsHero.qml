@@ -131,7 +131,7 @@ Card {
                         }
 
                         ThemedText {
-                            text: heroRoot.isInstalled ? "Installed" : (parent.parent.isOutOfDate ? "Out-of-date" : "Not Installed")
+                            text: heroRoot.isInstalled ? Constants.pick("Installé", "Installed") : (parent.parent.isOutOfDate ? Constants.pick("Périmé", "Out of date") : Constants.pick("Non installé", "Not installed"))
                             customSize: Constants.sizeXs
                             color: heroRoot.isInstalled ? Theme.accent : (parent.parent.isOutOfDate ? Theme.accentComplementary : Theme.fg)
                             font.bold: heroRoot.isInstalled
@@ -184,7 +184,7 @@ Card {
 
             // Description
             ThemedText {
-                text: heroRoot.getValue("Description", "No description available")
+                text: heroRoot.getValue("Description", Constants.pick("Pas de description", "No description"))
                 customSize: Constants.sizeSm
                 color: Theme.fg
                 opacity: 0.85

@@ -163,7 +163,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: {
                                     if (delegateRoot.installed)
-                                        return "Installed";
+                                        return Constants.pick("Installé", "Installed");
 
                                     let r = (delegateRoot.source === "AUR" ? "aur" : delegateRoot.repo).toLowerCase();
                                     if (r === "aur")
@@ -259,7 +259,7 @@ Item {
                         id: moreInfoText
 
                         anchors.centerIn: parent
-                        text: "Details"
+                        text: Constants.pick("Détails", "Details")
                         customSize: Constants.sizeSm
                         font.bold: moreInfoHover.hovered
                         color: moreInfoHover.hovered ? Theme.accent : Theme.fg
