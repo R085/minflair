@@ -30,7 +30,9 @@ QtObject {
     // (all of today's by default; a test sets fewer for an older toile). need() counts the
     // capsule's "toile n'est pas à jour" notices it would show (once per session: `outdated` 0 or 1).
     property string build: "0.0.1+test"
-    property var features: ["forget", "fullscreen", "save", "presses", "overview_pick", "settings", "binds", "windows", "show", "names"]
+    property var features: ["forget", "fullscreen", "save", "presses", "overview_pick", "settings", "binds", "windows", "show", "names", "hud_resize"]
+    // As Minflair's: toile draws a HUD layer resized while it shows unstretched (split decision 10).
+    readonly property bool hudResize: available && features.indexOf("hud_resize") >= 0
     // retours-7, as Minflair's: the workspaces' names by place (index n - 1, "" unnamed), the OS's
     // language, and renamePlace (on ok the name shows at once).
     property var placeNames: ["", "", "", "", "", "", "", "", ""]

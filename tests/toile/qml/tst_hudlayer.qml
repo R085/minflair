@@ -123,6 +123,34 @@ Item {
             left.inputRect = null;
         }
 
+        // Split decision 10: in toile's session (hello's hud_resize: toile draws a layer resized while
+        // it shows unstretched) the layer draws at every size, each buffer showing its own part of the
+        // screen (its place from the size it HAS), and its input region follows that size.
+        function test_live_draws_at_every_size_placed_by_its_size() {
+            right.live = true;
+            right.atRest = false;
+            right.envelope = { "x": 1400, "y": 80, "w": 520, "h": 600 };
+            right.width = 1;
+            right.height = 1080;
+            verify(!right.sized, "not at the size asked (a morph waits)");
+            verify(right.drawn, "but it draws");
+            compare(right.origin.x, 1919, "placed by the size it has");
+            right.inputRect = { "x": 1500, "y": 100, "w": 300, "h": 300 };
+            compare(right.region.w, 0, "nothing of the panel in its 1 px");
+            right.width = 528;
+            verify(right.sized && right.drawn);
+            compare(right.origin.x, 1392);
+            compare(right.region.x, 108);
+            compare(right.region.w, 300);
+            right.live = false;
+            right.width = 1;
+            verify(!right.drawn, "without toile's hook: only at the size asked");
+            compare(right.region.w, 0);
+            right.inputRect = null;
+            right.atRest = true;
+            right.envelope = null;
+        }
+
         function test_right_and_corner_origins() {
             right.atRest = false;
             right.envelope = { "x": 1400, "y": 80, "w": 520, "h": 600 };

@@ -8,6 +8,12 @@ import "../Utils/HudLayer.js" as Hud
 // screen, whether it draws (only at the size it asked for: Hyprland stretches the previous buffer
 // into the new size for one frame), its input region in its own pixels, and its keyboard
 // (HudFocus: only while it is the owner; losing it drops its focused field).
+//
+// `live` (toile's hello names `hud_resize`, split decision 10): toile draws a layer of this HUD
+// resized while it shows from its last buffer, at that buffer's size and at its anchors, until the
+// new one comes. The layer then draws at every size, each buffer showing its own part of the
+// screen (its place from the size it HAS, not the one it asked for), and may follow what it holds
+// while it shows. Without it, it draws only at the size it asked for.
 QtObject {
     id: state
 
@@ -31,12 +37,23 @@ QtObject {
     property string focusKey: ""
     // The item its content lives in: its focused field is dropped with the keyboard.
     property Item focusRoot: null
+    // toile draws it unstretched while it resizes (ToileService.hudResize).
+    property bool live: false
     readonly property var wanted: Hud.sizeFor(state.edge, state.envelope, state.screenSize)
     // Assigned by _resize only (grows at once, shrinks at rest).
     property var asked: Hud.sizeFor(state.edge, null, state.screenSize)
-    readonly property var origin: Hud.origin(state.edge, state.asked, state.screenSize)
+    // The size its buffers have now: the window's when live, the size asked otherwise (it draws only
+    // at that size then).
+    readonly property var size: state.live ? ({
+        "w": state.width,
+        "h": state.height
+    }) : state.asked
+    readonly property var origin: Hud.origin(state.edge, state.size, state.screenSize)
+    // It has the size it asked for (a morph out of nothing may start: its layer is grown).
     readonly property bool sized: Hud.isSized(state.asked, state.width, state.height)
-    readonly property var region: Hud.localRegion(state.sized ? state.inputRect : null, state.origin, state.asked)
+    // It draws: at every size when live, at the size asked for otherwise.
+    readonly property bool drawn: state.live ? (state.width >= 1 && state.height >= 1) : state.sized
+    readonly property var region: Hud.localRegion(state.drawn ? state.inputRect : null, state.origin, state.size)
     readonly property bool hasKeyboard: state.focusKey !== "" && HudFocus.owner === state.focusKey
 
     function _resize() {

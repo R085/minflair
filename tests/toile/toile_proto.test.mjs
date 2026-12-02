@@ -827,3 +827,11 @@ test("settings_event", () => {
     const s = P.applyEvent(P.initialState(), P.parseEvent("settings"));
     assert.deepEqual(JSON.parse(JSON.stringify(s)), JSON.parse(JSON.stringify(P.initialState())));
 });
+
+// Split decision 10: a toile whose resize hook passed its self-check names "hud_resize" last; an
+// older toile (or one whose check has not passed yet) does not.
+test("parseHello_hud_resize", () => {
+    const with_ = P.parseHello(HELLO_NEW.replace('"show"]', '"show","names","hud_resize"]'));
+    assert.equal(P.hasFeature(with_.features, "hud_resize"), true);
+    assert.equal(P.hasFeature(P.parseHello(HELLO_NEW).features, "hud_resize"), false);
+});

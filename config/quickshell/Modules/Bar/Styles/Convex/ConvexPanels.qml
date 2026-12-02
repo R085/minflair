@@ -25,6 +25,9 @@ Item {
     property real shadowBlurMax: 0
     // toile's minimap (MinimapHost): may it show on this screen.
     property bool minimapAllowed: false
+    // A full-size item of the screen on the frame's bottom band's layer (ConvexFrameBand), over the
+    // map's: where the minimap's active corner lives (its own item below when null).
+    property Item cornerParent: null
     // A real fullscreen window, and the frame's presence (FrameMotion): the map leaves with it.
     property bool minimapFullscreen: false
     property real minimapPresence: 1
@@ -77,9 +80,9 @@ Item {
         }
     }
 
-    // The minimap's active corner (8 x 8, on the frame's band): its zone lives in this layer, the
-    // band's, above the map's own layer (a full-size parent with nothing hoverable under it:
-    // DwellZone's rule).
+    // The minimap's active corner (8 x 8, on the frame's bottom band): its zone lives in that band's
+    // layer (cornerParent), above the map's own (a full-size parent with nothing hoverable under it:
+    // DwellZone's rule); here only without one.
     Item {
         id: minimapCornerZone
 
@@ -88,25 +91,29 @@ Item {
 
     // toile's minimap, out of the frame's bottom-right corner, in a Top layer of its own
     // (`minflair-minimap`, with the panels: under the bands, over the outside catcher; an open
-    // sidebar or drawer folds a map that is not pinned). 1 px folded, the enlarged map's size
-    // while it shows (it changes size while it shows: enlarged, reduced), grown before its morph
-    // starts. Its input is the map's mask; its keyboard on demand while it owns it.
+    // sidebar or drawer folds a map that is not pinned). 1 px folded; while it shows, in toile's
+    // session (which draws a layer resized while it shows unstretched: ToileService.hudResize) the
+    // map's size (grown as it starts growing, shrunk once its resize is over), else the enlarged
+    // map's size (it changes size while it shows: enlarged, reduced). Grown before its morph starts.
+    // Its input is the map's mask; its keyboard on demand while it owns it.
     HudLayer {
         id: minimapLayer
 
         readonly property real screenW: root.screen ? root.screen.width : 0
         readonly property real screenH: root.screen ? root.screen.height : 0
+        readonly property var size: minimapLayer.drawsResized ? minimapHost.reachSize : minimapHost.maxSize
+        readonly property bool drawsResized: ToileService.hudResize
 
         layerName: "minflair-minimap"
         screen: root.screen
         edge: "bottom-right"
         envelope: minimapHost.layerShown ? Hud.envelope([{
-            "x": minimapLayer.screenW - minimapHost.maxSize.w,
-            "y": minimapLayer.screenH - minimapHost.maxSize.h,
-            "w": minimapHost.maxSize.w,
-            "h": minimapHost.maxSize.h
+            "x": minimapLayer.screenW - minimapLayer.size.w,
+            "y": minimapLayer.screenH - minimapLayer.size.h,
+            "w": minimapLayer.size.w,
+            "h": minimapLayer.size.h
         }], root._margin) : null
-        atRest: !minimapHost.layerShown
+        atRest: !minimapHost.layerShown || (minimapLayer.drawsResized && !minimapHost.resizing)
         inputRect: minimapHost.maskRegion
         focusKey: "minimap"
         focusMode: WlrKeyboardFocus.OnDemand
@@ -125,7 +132,7 @@ Item {
             bezelSize: root.bezelSize
             blocked: root.hasAnyPanelOpen
             openGate: minimapLayer.sized
-            cornerParent: minimapCornerZone
+            cornerParent: root.cornerParent ? root.cornerParent : minimapCornerZone
         }
 
     }

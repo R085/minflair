@@ -129,6 +129,13 @@ Item {
         "w": root._largeSize.w + root.bezelSize + root._flareSize,
         "h": root._largeSize.h + root.bezelSize + root._flareSize
     })
+    // What it takes from that corner now: the map's size, or the size it goes to when larger (it
+    // grows at once as the map starts growing), with the band and the flares. For a layer that may
+    // resize while it shows (toile's `hud_resize`: ConvexPanels), shrunk once `resizing` is over.
+    readonly property var reachSize: ({
+        "w": Math.max(root._mapW, root._mapW0) + root.bezelSize + root._flareSize,
+        "h": Math.max(root._mapH, root._mapH0) + root.bezelSize + root._flareSize
+    })
 
     // ---- private
     // Live: shown and used (no fullscreen window). Present: drawn (live, or leaving with the frame).

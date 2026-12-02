@@ -33,8 +33,11 @@ PanelWindow {
     // Its keyboard mode while it owns the keyboard (HudFocus).
     property int focusMode: WlrKeyboardFocus.Exclusive
     readonly property alias hasKeyboard: layerState.hasKeyboard
-    // It draws (it has the size it asked for).
+    // It has the size it asked for (a morph out of nothing may start).
     readonly property alias sized: layerState.sized
+    // It draws: at every size in toile's session (ToileService.hudResize), only at the size asked
+    // for otherwise.
+    readonly property alias drawn: layerState.drawn
     // The compositor gave it the keyboard (its window is active).
     readonly property bool windowActive: screenItem.Window.active
     // Its top-left corner on the screen.
@@ -73,18 +76,20 @@ PanelWindow {
         width: root.width
         height: root.height
         focusRoot: screenItem
+        live: ToileService.hudResize
     }
 
     // The layer's own pixels: its content faded, and its shadow (an effect the layer's size, not
-    // the screen's). Drawn only at the size asked: hidden by its opacity, never by `visible` (an
-    // invisible item loses the keyboard's focus: the start menu's search field, focused as the
-    // menu opens, while its layer is still growing).
+    // the screen's). Drawn only at the size asked (but in toile's session, which draws a resized
+    // layer unstretched): hidden by its opacity, never by `visible` (an invisible item loses the
+    // keyboard's focus: the start menu's search field, focused as the menu opens, while its layer is
+    // still growing).
     Item {
         id: drawn
 
         width: root.width
         height: root.height
-        opacity: layerState.sized ? root.contentOpacity : 0
+        opacity: layerState.drawn ? root.contentOpacity : 0
         layer.enabled: root.shadowOn
         layer.effect: MultiEffect {
             shadowEnabled: true
@@ -115,10 +120,10 @@ PanelWindow {
 
         // A popup open in this layer (its rect in the layer's own pixels).
         Region {
-            readonly property var r: Hud.localRegion(layerState.sized ? HudPopups.unionIn(screenItem.Window.window) : null, ({
+            readonly property var r: Hud.localRegion(layerState.drawn ? HudPopups.unionIn(screenItem.Window.window) : null, ({
                 "x": 0,
                 "y": 0
-            }), layerState.asked)
+            }), layerState.size)
 
             x: r.x
             y: r.y

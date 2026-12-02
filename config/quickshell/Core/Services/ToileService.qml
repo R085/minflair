@@ -61,6 +61,12 @@ Item {
     // the capsule says once per session that the beta session must restart.
     property string build: ""
     property var features: []
+    // toile draws a layer of this HUD resized while it shows from its last buffer, at that buffer's
+    // size and at its anchors, until the new one comes (hello's "hud_resize", split decision 10):
+    // the HUD's layers may then follow what they hold while it shows (HudLayer). Without it (no
+    // toile, an older one, Hyprland alone) the compositor stretches that buffer for a frame: a
+    // layer draws only at the size it asked for.
+    readonly property bool hudResize: toileService.has("hud_resize")
     property bool _outdatedAnnounced: false
     // toile's own settings (`settings`, toile_prefs.js), for the Settings page's Toile section:
     // asked when a consumer starts watching them (watchSettings), again on `toile>>settings` while
