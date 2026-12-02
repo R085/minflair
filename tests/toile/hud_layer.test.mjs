@@ -90,6 +90,9 @@ test("grows_at_once_shrinks_only_at_rest", () => {
 test("draws_only_at_the_size_asked", () => {
     assert.equal(H.isSized({ w: 576, h: 1080 }, 576, 1080), true);
     assert.equal(H.isSized({ w: 576, h: 1080 }, 1, 1080), false, "the configure not there yet");
+    // A fractional scale may round a logical size the other way: within a pixel.
+    assert.equal(H.isSized({ w: 1504, h: 1003 }, 1504, 1002), true, "1002.67 given as 1002");
+    assert.equal(H.isSized({ w: 576, h: 1080 }, 574, 1080), false, "two pixels off");
     assert.equal(H.isSized({ w: 1, h: 1 }, 576, 1080), false, "shrinking");
     assert.equal(H.isSized(null, 1, 1), false);
 });

@@ -152,9 +152,10 @@ function nextSize(current, wanted, atRest) {
 }
 
 // The window has the size it asked for: only then does it draw (the frame that carries a new size
-// shows the previous buffer stretched into it).
+// shows the previous buffer stretched into it). Within a pixel: on a fractional scale the
+// compositor may round a logical size the other way (1002.67 asked as 1003, given as 1002).
 function isSized(asked, width, height) {
-    return !!asked && Math.round(_num(width)) === asked.w && Math.round(_num(height)) === asked.h;
+    return !!asked && Math.abs(_num(width) - asked.w) <= 1 && Math.abs(_num(height) - asked.h) <= 1;
 }
 
 // A rectangle of the screen in the layer's own pixels, whole and rounded outwards, cut to the

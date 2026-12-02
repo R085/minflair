@@ -23,6 +23,25 @@ SettingRowTemplate {
 
     signal activated(int index)
 
+    // The open list's rect in its window, for the split HUD's input region (HudPopups).
+    function _popupRect() {
+        const p = internalCombo.popup;
+        if (!p || !p.parent)
+            return null;
+
+        const r = p.parent.mapToItem(null, p.x, p.y, p.width, p.height);
+        return {
+            "x": r.x,
+            "y": r.y,
+            "w": r.width,
+            "h": r.height
+        };
+    }
+
+    function _registerPopup() {
+        HudPopups.show(root, root.Window.window, root._popupRect());
+    }
+
     function closePopup() {
         if (internalCombo && internalCombo.popup && internalCombo.popup.visible)
             internalCombo.popup.close();
@@ -34,6 +53,7 @@ SettingRowTemplate {
             closePopup();
 
     }
+    Component.onDestruction: HudPopups.hide(root)
 
     ComboBox {
         id: internalCombo
@@ -195,13 +215,21 @@ SettingRowTemplate {
             implicitHeight: Math.min(contentItem.implicitHeight + (padding * 2), 200)
             padding: Constants.sizeXs
             onAboutToShow: {
+                Qt.callLater(root._registerPopup);
                 if (root.searchable) {
                     popupSearchInput.text = "";
                     popupSearchInput.forceActiveFocus();
                 }
                 popupListView.updateCurrentIndex();
             }
+            onOpened: root._registerPopup()
+            onHeightChanged: {
+                if (visible)
+                    root._registerPopup();
+
+            }
             onClosed: {
+                HudPopups.hide(root);
                 if (root.searchable)
                     root._filteredModel = root.model;
 

@@ -168,7 +168,6 @@ PanelWindow {
         id: orderCheck
 
         active: SettingsService.settingsLoaded
-        inToile: ToileService.available
         lang: Constants.lang
         onNotice: (text) => OsdService.displayNotice(text, 4000)
     }
@@ -433,6 +432,16 @@ PanelWindow {
 
         Region {
             readonly property var r: Hud.localRegion(root.isConvexMode ? convexPanels.drawerMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+            x: r.x
+            y: r.y
+            width: r.w
+            height: r.h
+        }
+
+        // A popup open in a panel (a select's list), which may spill past the panel's edge.
+        Region {
+            readonly property var r: Hud.localRegion(root.isConvexMode ? HudPopups.unionIn(convexPanels.Window.window) : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
 
             x: r.x
             y: r.y

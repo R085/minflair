@@ -67,7 +67,6 @@ Item {
 
         active: false
         lang: "fr"
-        inToile: true
     }
 
     SignalSpy {
@@ -168,6 +167,25 @@ Item {
             verify(elsewhere.activeFocus, "not under the layer's root: kept");
         }
 
+        // A select's list that spills past its panel: its rect, per window, while it is open.
+        function test_hud_popups_per_window() {
+            const a = {}, b = {}, w1 = {}, w2 = {};
+            compare(HudPopups.unionIn(w1), null);
+            HudPopups.show(a, w1, { "x": 10, "y": 500, "w": 140, "h": 120 });
+            HudPopups.show(b, w2, { "x": 0, "y": 0, "w": 5, "h": 5 });
+            compare(JSON.stringify(HudPopups.unionIn(w1)), JSON.stringify({ "x": 10, "y": 500, "w": 140, "h": 120 }));
+            HudPopups.show(a, w1, { "x": 10, "y": 480, "w": 140, "h": 100 });
+            compare(HudPopups.entries.length, 2, "one entry per owner");
+            compare(HudPopups.unionIn(w1).y, 480, "moved");
+            HudPopups.show(b, w1, { "x": 300, "y": 600, "w": 10, "h": 10 });
+            compare(JSON.stringify(HudPopups.unionIn(w1)), JSON.stringify({ "x": 10, "y": 480, "w": 300, "h": 130 }));
+            HudPopups.hide(a);
+            HudPopups.hide(b);
+            compare(HudPopups.unionIn(w1), null);
+            HudPopups.show(a, w1, { "x": 0, "y": 0, "w": 0, "h": 4 });
+            compare(HudPopups.entries.length, 0, "an empty rect is none");
+        }
+
         function test_order_check_in_order() {
             check._looks = 0;
             check.ordered = false;
@@ -177,19 +195,25 @@ Item {
             compare(notices.count, 0);
         }
 
-        function test_order_check_out_of_order_says_so_in_toile() {
+        function test_order_check_out_of_order_says_so() {
             check._looks = 0;
             check.ordered = true;
             check._verdict(JSON.stringify({ "DP-1": { "levels": { "2": [{ "namespace": "quickshell" }, { "namespace": "minflair-outside" }] } } }));
             verify(!check.ordered && check.checked);
             compare(notices.count, 1);
             compare(notices.signalArguments[0][0], "Règles des couches absentes");
-            // Outside toile's session (plain Hyprland): a warning only.
-            check.inToile = false;
-            check._looks = 0;
-            check._verdict(JSON.stringify({ "DP-1": { "levels": { "2": [{ "namespace": "quickshell" }, { "namespace": "minflair-outside" }] } } }));
-            compare(notices.count, 1, "no notice outside toile");
-            check.inToile = true;
+        }
+
+        // Made active again (the settings reloaded): three looks afresh, never a final verdict on
+        // the first unknown one.
+        function test_order_check_counts_afresh_when_active_again() {
+            check._looks = 2;
+            check.checked = false;
+            check.active = true;
+            compare(check._looks, 0);
+            check._verdict("{}");
+            verify(!check.checked, "a first look, not a third");
+            check.active = false;
         }
 
         function test_order_check_looks_again_while_nothing_is_known() {
@@ -206,7 +230,6 @@ Item {
         }
 
         function test_order_check_runs_hyprctl() {
-            check._looks = 0;
             check.checked = false;
             check.active = true;
             tryVerify(() => IoLog.started.length === 1, 3000, "hyprctl started after 1.5 s");

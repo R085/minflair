@@ -52,6 +52,8 @@ Item {
     // spot of the bar or a band.
     MouseArea {
         anchors.fill: parent
+        // A left or right click (a two-finger tap) closes, as beside the panel; never the middle one.
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         enabled: root.hasAnyPanelOpen || root.isConvexCenterOpen
         onClicked: {
             AppState.closeAllWidgets();
