@@ -15,7 +15,7 @@ RowLayout {
 
     ThemedText {
         text: label.text.toUpperCase()
-        customSize: Constants.sizeXs + 2
+        customSize: Constants.typeCaption
         font.weight: Font.Bold
         font.letterSpacing: 0.9
         color: Theme.muted
@@ -26,7 +26,7 @@ RowLayout {
         horizontalAlignment: Text.AlignRight
         visible: label.hint !== ""
         text: label.hint
-        customSize: Constants.sizeXs + 2
+        customSize: Constants.typeCaption
         color: Theme.muted
         elide: Text.ElideRight
     }

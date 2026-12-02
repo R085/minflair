@@ -65,7 +65,7 @@ StartTile {
                 Layout.fillWidth: true
                 visible: row.subtitle !== ""
                 text: row.subtitle
-                customSize: Constants.sizeXs + 3
+                customSize: Constants.typeCaption
                 color: Theme.muted
                 elide: Text.ElideMiddle
             }

@@ -32,6 +32,8 @@ QtObject {
     readonly property real strokeHair: 1
     readonly property real strokeFocus: 1.5
     readonly property real strokeIndicator: 2
+    readonly property real elevationShadowNear: 1.5
+    readonly property real elevationShadowFar: 3
     readonly property int typeCaption: 11
     readonly property int typeBody: 13
     readonly property int typeTitle: 16

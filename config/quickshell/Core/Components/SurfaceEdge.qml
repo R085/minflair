@@ -24,10 +24,11 @@ Shape {
 
     preferredRendererType: Shape.CurveRenderer
 
-    // The light shadow: two strokes, 3 and 1.5 px out of the edge.
+    // The light shadow: two strokes, Constants.elevationShadowFar and ...Near out of the edge
+    // (a stroke is centred on the path: twice as wide).
     ShapePath {
-        strokeWidth: root._shadow ? 6 : 0
-        strokeColor: root._shadow ? Qt.rgba(Theme.shadow.r, Theme.shadow.g, Theme.shadow.b, Theme.isDark ? 0.18 : 0.08) : "transparent"
+        strokeWidth: root._shadow ? Constants.elevationShadowFar * 2 : 0
+        strokeColor: root._shadow ? Theme.elevationShadowFar : "transparent"
         fillColor: "transparent"
         joinStyle: ShapePath.RoundJoin
 
@@ -37,8 +38,8 @@ Shape {
     }
 
     ShapePath {
-        strokeWidth: root._shadow ? 3 : 0
-        strokeColor: root._shadow ? Qt.rgba(Theme.shadow.r, Theme.shadow.g, Theme.shadow.b, Theme.isDark ? 0.22 : 0.1) : "transparent"
+        strokeWidth: root._shadow ? Constants.elevationShadowNear * 2 : 0
+        strokeColor: root._shadow ? Theme.elevationShadowNear : "transparent"
         fillColor: "transparent"
         joinStyle: ShapePath.RoundJoin
 

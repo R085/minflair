@@ -64,6 +64,13 @@ QtObject {
     readonly property real strokeFocus: 1.5             // the current item (keyboard cursor, selection)
     readonly property real strokeIndicator: 2           // the canvas' focus frame, the current place, the minimap's view
 
+    // Elevation of a surface over the windows (SurfaceEdge; colours: Theme.elevation*). Level 1,
+    // every surface born from the frame or floating over the windows: the hairline (strokeHair)
+    // and, without Hyprland's shadows, a light shadow of two steps reaching these distances out of
+    // the edge. With Hyprland's shadows, the frame's group draws the real one instead.
+    readonly property real elevationShadowNear: 1.5
+    readonly property real elevationShadowFar: 3
+
     // Type scale (pixels, before SettingsService.fontScale). typeCaption is the floor: no text of
     // the HUD is smaller (ThemedText enforces it).
     readonly property int typeCaption: 11

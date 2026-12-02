@@ -128,7 +128,7 @@ Item {
                 Layout.fillWidth: true
                 text: root.parsedNotif.title
                 color: root.critical ? Theme.danger : Theme.fg
-                customSize: Constants.sizeSm
+                customSize: Constants.typeBody
                 font.weight: Font.DemiBold
                 maximumLineCount: 1
                 elide: Text.ElideRight
@@ -144,7 +144,7 @@ Item {
                 text: root.parsedNotif.message
                 wrapMode: Text.Wrap
                 color: Theme.muted
-                customSize: Constants.sizeXs + 2
+                customSize: Constants.typeCaption
                 maximumLineCount: 2
                 elide: Text.ElideRight
                 visible: root.parsedNotif.message !== ""

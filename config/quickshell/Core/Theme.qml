@@ -54,6 +54,9 @@ QtObject {
     readonly property color danger: isDark ? "#ff7a85" : "#b01f37"
     readonly property color warning: isDark ? "#f5c26b" : "#7f5000"
     readonly property color success: isDark ? "#7ed99a" : "#166638"
+    // The light shadow of a surface without Hyprland's (Constants.elevationShadow*): its two steps.
+    readonly property color elevationShadowNear: Qt.rgba(shadow.r, shadow.g, shadow.b, isDark ? 0.22 : 0.1)
+    readonly property color elevationShadowFar: Qt.rgba(shadow.r, shadow.g, shadow.b, isDark ? 0.18 : 0.08)
     readonly property color bgDanger: Qt.rgba(danger.r, danger.g, danger.b, isDark ? 0.14 : 0.16)
     property color accent: themes[0].dark.accent
     property color accentComplementary: themes[0].dark.accentComplementary

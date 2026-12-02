@@ -498,7 +498,8 @@ FocusScope {
         id: column
 
         width: root.width > 0 ? root.width : root.menuWidth
-        spacing: Constants.sizeLg
+        // Between the menu's sections; a section's title sits Constants.gapItem over its items.
+        spacing: Constants.gapSection
 
         // Who and when.
         RowLayout {
@@ -605,7 +606,7 @@ FocusScope {
                 readonly property bool indexing: resultSection.index === 1 && FileSearchService.status === "scanning"
 
                 Layout.fillWidth: true
-                spacing: Constants.size2Xs
+                spacing: Constants.gapItem
                 visible: resultSection.results.length > 0 || resultSection.indexing
 
                 StartSectionLabel {
@@ -658,7 +659,7 @@ FocusScope {
         // Pinned applications, or suggestions while none is.
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Constants.sizeSm
+            spacing: Constants.gapItem
             visible: !root.searching && root.appTiles.length > 0
 
             StartSectionLabel {
@@ -710,7 +711,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 text: appTile.modelData.name
-                                customSize: Constants.sizeXs + 3
+                                customSize: Constants.typeCaption
                                 elide: Text.ElideRight
                             }
 
@@ -727,7 +728,7 @@ FocusScope {
         // Recent applications (not pinned).
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Constants.size2Xs
+            spacing: Constants.gapItem
             visible: !root.searching && root.recent.length > 0
 
             StartSectionLabel {
@@ -792,7 +793,7 @@ FocusScope {
         // toile's saved places: go there.
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: Constants.sizeSm
+            spacing: Constants.gapItem
             visible: !root.searching && root.toileHere
 
             StartSectionLabel {
@@ -845,60 +846,65 @@ FocusScope {
         }
 
         // Quick actions, under their own title (never read as places).
-        StartSectionLabel {
-            visible: !root.searching
-            text: root.tr("Actions", "Actions")
-        }
-
-        Grid {
-            id: actionGrid
-
+        ColumnLayout {
             Layout.fillWidth: true
+            spacing: Constants.gapItem
             visible: !root.searching
-            columns: 5
-            columnSpacing: Constants.size2Xs
 
-            Repeater {
-                model: root.actions
+            StartSectionLabel {
+                text: root.tr("Actions", "Actions")
+            }
 
-                StartTile {
-                    id: actionTile
+            Grid {
+                id: actionGrid
 
-                    required property var modelData
-                    required property int index
+                Layout.fillWidth: true
+                columns: 5
+                columnSpacing: Constants.size2Xs
 
-                    width: (actionGrid.width - actionGrid.columnSpacing * 4) / 5
-                    height: 76
-                    current: root.isCurrent(root.secActions, actionTile.index)
-                    onCurrentChanged: {
-                        if (actionTile.current)
-                            root.ensureVisible(actionTile);
+                Repeater {
+                    model: root.actions
 
-                    }
-                    onActivated: root.runAction(actionTile.modelData.id)
+                    StartTile {
+                        id: actionTile
 
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: Constants.size2Xs
+                        required property var modelData
+                        required property int index
 
-                        SvgIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            icon: actionTile.modelData.icon
-                            iconSize: Constants.sizeXl
-                            flat: true
-                            iconColor: (actionTile.current || actionTile.hovered) ? Theme.accent : Theme.fg
+                        width: (actionGrid.width - actionGrid.columnSpacing * 4) / 5
+                        height: 76
+                        current: root.isCurrent(root.secActions, actionTile.index)
+                        onCurrentChanged: {
+                            if (actionTile.current)
+                                root.ensureVisible(actionTile);
+
                         }
+                        onActivated: root.runAction(actionTile.modelData.id)
 
-                        ThemedText {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: actionTile.width - Constants.sizeXs
-                            horizontalAlignment: Text.AlignHCenter
-                            text: actionTile.modelData.label
-                            customSize: Constants.sizeXs + 3
-                            color: Theme.muted
-                            wrapMode: Text.WordWrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            spacing: Constants.size2Xs
+
+                            SvgIcon {
+                                Layout.alignment: Qt.AlignHCenter
+                                icon: actionTile.modelData.icon
+                                iconSize: Constants.sizeXl
+                                flat: true
+                                iconColor: (actionTile.current || actionTile.hovered) ? Theme.accent : Theme.fg
+                            }
+
+                            ThemedText {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: actionTile.width - Constants.sizeXs
+                                horizontalAlignment: Text.AlignHCenter
+                                text: actionTile.modelData.label
+                                customSize: Constants.typeCaption
+                                color: Theme.muted
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                            }
+
                         }
 
                     }

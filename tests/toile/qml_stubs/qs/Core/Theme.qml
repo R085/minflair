@@ -22,4 +22,6 @@ QtObject {
     property color warning: "#f5c26b"
     property color success: "#7ed99a"
     property color bgDanger: "#24ff7a85"
+    property color elevationShadowNear: "#38000000"
+    property color elevationShadowFar: "#2e000000"
 }

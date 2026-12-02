@@ -23,7 +23,7 @@ Item {
     property int cornerRadius: Constants.frameRadius
     // That curve's cubic handle (Constants.frameKappa: 0.552285 for Hyprland's circle).
     property real cornerKappa: Constants.frameKappa
-    property int contentPadding: Constants.sizeLg
+    property int contentPadding: Constants.padPanel
     property int flareHeight: Constants.frameFlare
     property int flareWidth: Constants.frameFlare
     property bool alignTop: false
@@ -72,6 +72,10 @@ Item {
         else
             root.isOpen = false;
     }
+
+    // The panel's outline at the morph's size, built once per change: the background (which
+    // fills the morph) and the edge both use it.
+    readonly property string _shapePath: root._path(morph.width, morph.height)
 
     // The panel's outline at a size: open on the band's side (its root), along which the shape
     // closes; the background fills it, SurfaceEdge strokes it.
@@ -159,7 +163,7 @@ Item {
         width: morph.width
         height: morph.height
         visible: morph.shown
-        path: visible ? root._path(morph.width, morph.height) : ""
+        path: visible ? root._shapePath : ""
     }
 
     // Born from the band at its anchor point, folded back into it.
@@ -209,7 +213,7 @@ Item {
                 fillColor: root.backgroundColor
 
                 PathSvg {
-                    path: root._path(bg.width, bg.height)
+                    path: root._shapePath
                 }
 
             }
