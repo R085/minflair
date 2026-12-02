@@ -401,6 +401,17 @@ test("namesInMask", () => {
     same(plain(P.namesInMask(null, 511)), ["", "", "", "", "", "", "", "", ""]);
 });
 
+test("cutName_and_nameRefusal", () => {
+    assert.equal(P.cutName("x".repeat(40)), "x".repeat(32));
+    assert.equal(P.cutName("😀".repeat(40)), "😀".repeat(32), "32 characters, never a split pair");
+    assert.equal(P.cutName("  a  "), "  a  ", "not cleaned");
+    assert.equal(P.cutName(null), "");
+    assert.equal(P.cutName("abcdef", 3), "abc");
+    assert.equal(P.nameRefusal("error: empty place", "fr"), "Espace vide : rien à nommer");
+    assert.equal(P.nameRefusal("error: bad name", "en"), "Name refused");
+    assert.equal(P.nameRefusal(null, "fr"), "Renommage impossible");
+});
+
 test("placeLabel", () => {
     assert.equal(P.placeLabel(3, "Mails", "fr"), "3 · Mails");
     assert.equal(P.placeLabel(3, "", "fr"), "Espace 3");

@@ -308,10 +308,21 @@ Item {
     // Name workspace n (toile's `name <n> <text>`, feature `names`; an empty text clears it):
     // false at once when refused before sending (a bad number, a text over 32 characters, toile
     // absent or older: the capsule then says once that it is not up to date). On ok the name shows
-    // at once; the scene toile posts confirms it (asked here when nothing watches).
+    // at once; the scene toile posts confirms it (asked here when nothing watches). A refusal from
+    // toile (an empty place, a bad name) or no answer: the capsule says so, briefly.
     function renamePlace(n, text, cb) {
         const cmd = Proto.cmdName(n, text);
-        return toileService._command(cmd, function(ok) {
+        const answer = function(ok) {
+            if (typeof cb === "function")
+                cb(ok);
+
+        };
+        if (cmd === null || !toileService.available || !toileService.need("names")) {
+            answer(false);
+            return false;
+        }
+        return ipc.request(cmd, function(reply) {
+            const ok = reply === "ok";
             if (ok) {
                 let names = toileService.placeNames.slice();
                 names[n - 1] = Proto.nameText(text);
@@ -319,10 +330,10 @@ Item {
                 if (toileService._watchers === 0)
                     toileService.refreshScene();
 
+            } else if (toileService.available) {
+                toileService._deliver("info", Proto.nameRefusal(reply, toileService.lang), Proto.NAME_REFUSAL_MS);
             }
-            if (typeof cb === "function")
-                cb(ok);
-
+            answer(ok);
         });
     }
 

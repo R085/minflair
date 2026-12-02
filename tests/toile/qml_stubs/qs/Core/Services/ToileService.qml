@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "../../../../../../config/quickshell/Core/Utils/toile_proto.js" as Proto
 
 // Test stand-in for Minflair's ToileService: the state a test sets, and every command and watch
 // it is asked for (`calls`), answered `ok` by `answer` (true by default) at once.
@@ -119,7 +120,7 @@ QtObject {
         return _call({ verb: "name", n: n, text: text }, function(ok) {
             if (ok) {
                 let names = placeNames.slice();
-                names[n - 1] = String(text).trim();
+                names[n - 1] = Proto.nameText(text);
                 placeNames = names;
             }
             if (typeof cb === "function")

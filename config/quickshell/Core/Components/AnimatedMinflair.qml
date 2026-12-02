@@ -196,7 +196,7 @@ Item {
                     property: "rotation"
                     from: 0
                     to: 90
-                    duration: Constants.animUltraSlow * 3
+                    duration: Constants.paceMs * 3
                     easing.type: Easing.InOutBack
                     easing.overshoot: 1.2
                 }
@@ -206,7 +206,7 @@ Item {
                     property: "rotation"
                     from: 45
                     to: -45
-                    duration: Constants.animUltraSlow * 3
+                    duration: Constants.paceMs * 3
                     easing.type: Easing.InOutBack
                     easing.overshoot: 1.2
                 }

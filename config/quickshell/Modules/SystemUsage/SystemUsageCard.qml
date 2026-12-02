@@ -116,7 +116,7 @@ Card {
             readonly property real startAngle: -225
             readonly property real sweepAngle: 270
             // Delay between consecutive segments so they light up one after another
-            readonly property int segmentStagger: Math.round(Constants.animUltraFast / 8)
+            readonly property int segmentStagger: Math.round(Constants.paceShortMs / 8)
             // 0 = cool (accent), 1 = hot (complementary accent) as usage grows
             readonly property real heat: {
                 let u = Math.max(0, Math.min(100, root.usage));

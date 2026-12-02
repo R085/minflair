@@ -90,7 +90,7 @@ ColumnLayout {
                 enabled: !seekMouseArea.pressed && MprisService.isPlaying && progressRoot.isVisibleOnScreen && !progressArea.isDiscontinuous
 
                 NumberAnimation {
-                    duration: Constants.animExpressive * 2
+                    duration: Constants.paceMs * 2
                     easing.type: Easing.Linear
                 }
 
@@ -132,7 +132,7 @@ ColumnLayout {
                 enabled: !seekMouseArea.pressed && MprisService.isPlaying && progressRoot.isVisibleOnScreen && !progressArea.isDiscontinuous
 
                 NumberAnimation {
-                    duration: Constants.animExpressive * 2
+                    duration: Constants.paceMs * 2
                     easing.type: Easing.Linear
                 }
 

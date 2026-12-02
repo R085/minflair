@@ -56,7 +56,7 @@ Item {
                     property: "x"
                     from: 0
                     to: -14
-                    duration: Constants.animFast / 3
+                    duration: Constants.paceShortMs / 3
                 }
 
                 NumberAnimation {
@@ -64,7 +64,7 @@ Item {
                     property: "x"
                     from: -14
                     to: 14
-                    duration: Constants.animFast / 3
+                    duration: Constants.paceShortMs / 3
                 }
 
                 NumberAnimation {
@@ -72,7 +72,7 @@ Item {
                     property: "x"
                     from: 14
                     to: -10
-                    duration: Constants.animFast / 3
+                    duration: Constants.paceShortMs / 3
                 }
 
                 NumberAnimation {
@@ -80,7 +80,7 @@ Item {
                     property: "x"
                     from: -10
                     to: 10
-                    duration: Constants.animFast / 3
+                    duration: Constants.paceShortMs / 3
                 }
 
                 NumberAnimation {
@@ -88,7 +88,7 @@ Item {
                     property: "x"
                     from: 10
                     to: 0
-                    duration: Constants.animFast / 3
+                    duration: Constants.paceShortMs / 3
                 }
 
             }
@@ -442,7 +442,7 @@ Item {
                         RotationAnimation on rotation {
                             from: 0
                             to: 360
-                            duration: Constants.animExpressive * 2
+                            duration: Constants.paceMs * 2
                             loops: Animation.Infinite
                             running: rootBox.authenticating && Constants.durationFactor > 0
                         }

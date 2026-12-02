@@ -44,6 +44,8 @@ QtObject {
     property int motionShort: Math.round(motionMs * durationFactor)
     property int motionMedium: Math.round(motionMs * durationFactor)
     property int motionLong: Math.round(motionMs * durationFactor)
+    readonly property int paceMs: Math.round(400 * durationFactor)
+    readonly property int paceShortMs: Math.round(120 * durationFactor)
     readonly property int easeStandard: Easing.OutCubic
     readonly property int easeEnter: Easing.OutQuint
     property int animUltraFast: motionShort

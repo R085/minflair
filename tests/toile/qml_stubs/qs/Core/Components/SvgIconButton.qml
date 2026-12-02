@@ -7,6 +7,7 @@ Item {
     property bool flat: false
     property color iconColor: "white"
     property bool hovered: false
+    property int padding: 12
 
     signal clicked(var mouse)
 

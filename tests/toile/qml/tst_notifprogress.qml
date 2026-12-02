@@ -68,9 +68,12 @@ Item {
             o.bar.shownChanged.disconnect(spy);
             const w = fill(o.bar).width;
             const moved = 300 - w;
-            // 300 px in 5 s: about 30 px in 500 ms, one change per pixel crossed (never more).
-            verify(moved >= 20 && moved <= 40, "moved " + moved + " px");
-            verify(changes >= 15, "it follows the time: " + changes + " changes");
+            // 300 px in 5 s: it follows the time really spent (a loaded machine waits longer),
+            // one change per pixel crossed, never more.
+            const expected = 300 * (1 - o.nd.timeLeft());
+            verify(moved >= 10, "it moved: " + moved + " px");
+            verify(Math.abs(moved - expected) <= 3, "moved " + moved + " px, the time says " + expected);
+            verify(changes >= moved / 2, "it follows the time: " + changes + " changes for " + moved + " px");
             verify(changes <= moved + 2, changes + " changes for " + moved + " px: one per pixel at most");
             fuzzyCompare(w, Math.round(w), 1e-6, "a whole pixel");
             fuzzyCompare(o.bar.shown, o.nd.timeLeft(), 0.02);

@@ -882,6 +882,24 @@ Item {
             compare(bench.renames, []);
         }
 
+        // The field counts characters as toile does (code points), not UTF-16 units.
+        function test_rename_limit_in_characters() {
+            mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_rename"), 10, 10);
+            const input = findChild(map, "minimapMenuInput");
+            for (let i = 0; i < 40; i++)
+                keyClick(Qt.Key_Z);
+            compare(input.text.length, 32, "32 characters typed at most");
+            keyClick(Qt.Key_Escape);
+            const emoji = "😀".repeat(32);
+            map.placeNames = ["", "", "", "", emoji, "", "", "", ""];
+            mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_rename"), 10, 10);
+            compare(input.text, emoji, "a name of 32 characters outside the BMP opens whole");
+            keyClick(Qt.Key_Return);
+            compare(bench.renames, [{ n: 5, text: emoji }]);
+        }
+
         function test_rename_needs_a_newer_toile() {
             map.canRename = false;
             mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);

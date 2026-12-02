@@ -439,6 +439,42 @@ function nameText(v) {
     return out.trim();
 }
 
+// A field's text cut to `max` characters (NAME_MAX by default; code points, as toile counts them;
+// a pair is never split), not cleaned: what a name field holds as it is typed.
+function cutName(v, max) {
+    if (typeof v !== "string")
+        return "";
+    var limit = (typeof max === "number" && max >= 0) ? max : NAME_MAX;
+    var out = "";
+    var n = 0;
+    for (var i = 0; i < v.length && n < limit; i++) {
+        var c = v.charCodeAt(i);
+        out += v.charAt(i);
+        if (c >= 0xd800 && c <= 0xdbff && i + 1 < v.length) {
+            var d = v.charCodeAt(i + 1);
+            if (d >= 0xdc00 && d <= 0xdfff) {
+                out += v.charAt(i + 1);
+                i++;
+            }
+        }
+        n++;
+    }
+    return out;
+}
+
+// What the capsule says when toile refuses a name (its reply; null: no answer), short, in the
+// OS's language.
+var NAME_REFUSAL_MS = 3000;
+
+function nameRefusal(reply, lang) {
+    var fr = lang !== "en";
+    if (reply === "error: empty place")
+        return fr ? "Espace vide : rien à nommer" : "Empty workspace: nothing to name";
+    if (reply === "error: bad name")
+        return fr ? "Nom refusé" : "Name refused";
+    return fr ? "Renommage impossible" : "Could not rename";
+}
+
 // Name workspace n (toile's `name <n> <text>`); a text empty once cleaned clears the name. null for
 // a bad number, or a text longer than NAME_MAX once cleaned.
 function cmdName(n, text) {

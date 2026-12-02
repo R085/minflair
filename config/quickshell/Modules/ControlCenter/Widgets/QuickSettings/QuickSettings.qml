@@ -233,7 +233,7 @@ Item {
                     RotationAnimation on rotation {
                         from: 0
                         to: 360
-                        duration: Constants.animExpressive * 2
+                        duration: Constants.paceMs * 2
                         loops: Animation.Infinite
                         running: wifiControl.isScanning && Constants.durationFactor > 0
                     }
@@ -306,7 +306,7 @@ Item {
                     RotationAnimation on rotation {
                         from: 0
                         to: 360
-                        duration: Constants.animExpressive * 2
+                        duration: Constants.paceMs * 2
                         loops: Animation.Infinite
                         running: btControl.isScanning && Constants.durationFactor > 0
                     }

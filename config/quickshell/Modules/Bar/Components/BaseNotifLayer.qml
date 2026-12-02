@@ -399,7 +399,7 @@ Item {
 
         SequentialAnimation {
             PauseAnimation {
-                duration: Constants.animFast / 5
+                duration: Constants.paceShortMs / 5
             }
 
             ParallelAnimation {

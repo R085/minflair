@@ -45,7 +45,10 @@ Item {
     property int numberOfWorkspaces: 10
     // How a notification's time left shows under it (Settings > Notifications): "bar", the
     // continuous bar (the default), or "dashes", a dash per second going out one by one (fewer
-    // redraws). Anything else reads as "bar".
+    // redraws). Anything else reads as "bar". Kept in settings_prefs.json with the other
+    // preferences: an older installed Minflair that rewrites the file from its own keys drops it,
+    // and the bubbles fall back to the bar, the default (harmless; the start menu's lists, which
+    // would be lost, have their own file for that reason).
     property string notifProgressStyle: "bar"
     // The start menu's applications ({name, exec, icon, terminal}, start_menu.js): pinned in the
     // user's order, recent newest first (launches from the start menu and the launcher). Kept in a

@@ -66,7 +66,7 @@ ColumnLayout {
                         RotationAnimation on rotation {
                             from: 0
                             to: 360
-                            duration: Constants.animExpressive * 2
+                            duration: Constants.paceMs * 2
                             loops: Animation.Infinite
                             running: managerRoot.isSearching && Constants.durationFactor > 0
                         }

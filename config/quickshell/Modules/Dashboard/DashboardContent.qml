@@ -32,7 +32,8 @@ import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 // a letter typed anywhere goes to the search field; Escape clears the text, or closes when there is
 // none; Enter on an empty field opens the launcher. A right click pins or unpins too.
 // A workspace is renamed in its tile (retours-7): its pencil (on hover), a right click, or F2 on
-// the cursor open a short field there; Enter saves (an empty name clears it), Escape cancels.
+// the cursor open a short field there (StartPlaceTile); Enter saves (an empty name clears it),
+// Escape cancels.
 // The keyboard's way is start_menu.js. Texts in the OS's language (lang.js).
 FocusScope {
     id: root
@@ -247,9 +248,10 @@ FocusScope {
         root.renaming = n;
     }
 
-    // The field's end: `text` sent (save: an empty one clears the name), or nothing (cancel). The
-    // keyboard back on the sections, the cursor where it was.
-    function endRename(save, text) {
+    // The field's end: `text` sent (save: an empty one clears the name), or nothing (cancel).
+    // refocus (Enter, Escape): the keyboard back on the sections, the cursor where it was; else
+    // (the keyboard went elsewhere: the search field, another tile's field) it stays there.
+    function endRename(save, text, refocus) {
         const n = root.renaming;
         if (n === 0)
             return ;
@@ -258,7 +260,7 @@ FocusScope {
         if (save)
             ToileService.renamePlace(n, text);
 
-        if (root.menuOpen)
+        if (refocus === true && root.menuOpen)
             keyArea.forceActiveFocus();
 
     }
@@ -859,121 +861,32 @@ FocusScope {
                 rowSpacing: Constants.size2Xs
                 columnSpacing: Constants.size2Xs
 
+                // A count, not the array: a new name or a new current workspace changes the tiles'
+                // `place`, it does not rebuild them (an edited tile keeps its field and the keyboard).
                 Repeater {
-                    model: root.places
+                    model: root.places.length
 
-                    StartTile {
+                    StartPlaceTile {
                         id: placeTile
 
-                        required property var modelData
                         required property int index
-                        readonly property bool editing: root.renaming === placeTile.modelData.n
 
-                        objectName: "startPlace" + placeTile.modelData.n
+                        menu: root
+                        place: root.places[placeTile.index] || null
+                        lang: root.lang
+                        canRename: ToileService.has("names")
                         width: (placeGrid.width - placeGrid.columnSpacing * (root.placeCols - 1)) / root.placeCols
-                        height: 36
-                        selected: placeTile.modelData.current
                         current: root.isCurrent(root.secPlaces, placeTile.index)
-                        // Editing: the focus stroke, as the keyboard's cursor has.
-                        border.width: (placeTile.current || placeTile.editing) ? Constants.strokeFocus : 0
-                        border.color: (placeTile.current || placeTile.editing) ? Theme.focus : "transparent"
                         onCurrentChanged: {
                             if (placeTile.current)
                                 root.ensureVisible(placeTile);
 
                         }
                         onActivated: {
-                            if (!placeTile.editing)
-                                root.goPlace(placeTile.modelData.n);
+                            if (!placeTile.editing && placeTile.place)
+                                root.goPlace(placeTile.place.n);
 
                         }
-                        onSecondary: root.startRename(placeTile.modelData.n)
-                        onEditingChanged: {
-                            if (placeTile.editing) {
-                                nameField.text = placeTile.modelData.name;
-                                nameField.selectAll();
-                                nameField.forceActiveFocus();
-                            }
-                        }
-
-                        // Its number, and its name after it ("3 · Mails"), else « Espace 3 ».
-                        ThemedText {
-                            objectName: "startPlaceLabel"
-                            visible: !placeTile.editing
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Constants.sizeSm
-                            // The pencil's room kept: the text does not move when it shows.
-                            width: parent.width - 2 * Constants.sizeSm - pencil.width
-                            text: Proto.placeLabel(placeTile.modelData.n, placeTile.modelData.name, root.lang)
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.bold: placeTile.selected
-                            color: placeTile.selected ? Theme.accent : Theme.fg
-                        }
-
-                        SvgIconButton {
-                            id: pencil
-
-                            objectName: "startPlaceRename"
-                            visible: !placeTile.editing && (placeTile.hovered || placeTile.current) && ToileService.has("names")
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.right: parent.right
-                            anchors.rightMargin: Constants.size2Xs
-                            icon: "pencil"
-                            iconSize: Constants.sizeSm
-                            padding: Constants.size2Xs
-                            flat: true
-                            iconColor: Theme.muted
-                            Accessible.name: root.tr("Renommer", "Rename")
-                            onClicked: root.startRename(placeTile.modelData.n)
-
-                            ThemedTooltip {
-                                text: root.tr("Renommer", "Rename")
-                                visible: pencil.hovered
-                            }
-
-                        }
-
-                        // The name's field: Enter saves, Escape cancels (and never closes the
-                        // menu), a click elsewhere cancels.
-                        TextInput {
-                            id: nameField
-
-                            objectName: "startPlaceField"
-                            visible: placeTile.editing
-                            enabled: placeTile.editing
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Constants.sizeSm
-                            width: parent.width - 2 * Constants.sizeSm
-                            clip: true
-                            maximumLength: Proto.NAME_MAX
-                            color: Theme.fg
-                            selectionColor: Theme.accent
-                            selectedTextColor: Theme.opaqueBg
-                            selectByMouse: true
-                            font.family: Constants.fontFamily
-                            font.pixelSize: Math.round(Math.max(Constants.typeCaption, Constants.sizeSm) * SettingsService.fontScale)
-                            onAccepted: root.endRename(true, nameField.text)
-                            onActiveFocusChanged: {
-                                if (!nameField.activeFocus && placeTile.editing)
-                                    root.endRename(false, "");
-
-                            }
-                            Keys.onEscapePressed: (event) => {
-                                root.endRename(false, "");
-                                event.accepted = true;
-                            }
-
-                            ThemedText {
-                                visible: nameField.text === "" && !nameField.preeditText
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Proto.placeTitle(placeTile.modelData.n, root.lang)
-                                textFormat: Text.PlainText
-                                color: Theme.muted
-                            }
-
-                        }
-
                     }
 
                 }

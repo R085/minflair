@@ -102,7 +102,7 @@ Card {
                     RotationAnimation on rotation {
                         from: 0
                         to: 360
-                        duration: Constants.animExpressive * 2
+                        duration: Constants.paceMs * 2
                         loops: Animation.Infinite
                         running: (root.isUpdating || root.isChecking) && Constants.durationFactor > 0
                         onRunningChanged: {
@@ -176,13 +176,13 @@ Card {
 
                     PropertyAnimation {
                         to: 1.04
-                        duration: Constants.animUltraSlow * 2
+                        duration: Constants.paceMs * 2
                         easing.type: Easing.InOutQuad
                     }
 
                     PropertyAnimation {
                         to: 1
-                        duration: Constants.animUltraSlow * 2
+                        duration: Constants.paceMs * 2
                         easing.type: Easing.InOutQuad
                     }
 

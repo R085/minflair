@@ -89,6 +89,11 @@ QtObject {
     readonly property int motionShort: Math.round(motionMs * durationFactor)
     readonly property int motionMedium: Math.round(motionMs * durationFactor)
     readonly property int motionLong: Math.round(motionMs * durationFactor)
+    // Paces, not transitions (retours-7 review): spinners, pulses, a float, a shake, a smoothing
+    // keep their own rhythm, the motion values they had before (a long and a short one), and a use
+    // scales them (Constants.paceMs * 2: a spinner's turn).
+    readonly property int paceMs: Math.round(400 * durationFactor)
+    readonly property int paceShortMs: Math.round(120 * durationFactor)
     // Everything that moves or resizes, in and out (= bezier 0.33, 1, 0.68, 1: toile's glide).
     readonly property int easeStandard: Easing.OutCubic
     // Openings of the morphs only (= bezier 0.22, 1, 0.36, 1): fast start, long settle.

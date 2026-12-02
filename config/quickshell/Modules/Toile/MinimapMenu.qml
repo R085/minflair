@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "../../Core/Utils/toile_proto.js" as Proto
 
 // The minimap's context menu (Minimap.qml): a short list of actions drawn in the map's own panel,
 // inside it (the map's input mask is its surface: a menu out of it would take no click). An entry
@@ -7,7 +8,7 @@ import QtQuick
 //
 // Mouse: a row lights under the pointer, a click runs it. Keyboard (when the map has the
 // keyboard): Up / Down move the light, Return, Enter or Space run the lit row, Escape closes.
-// Every text is PlainText. Imports QtQuick only: tested off screen (tests/toile/qml).
+// Every text is PlainText. Imports QtQuick only (and the pure toile_proto.js): tested off screen (tests/toile/qml).
 //
 // `editing` (retours-7, renaming a workspace): the rows give way to one short text field under the
 // title, with the keyboard; Return or Enter sends `edited(text)`, Escape closes (dismissed), as a
@@ -31,7 +32,7 @@ FocusScope {
     property bool editing: false
     property string placeholder: ""         // the field's muted text when empty
     property string editHint: ""            // a muted line under the field
-    property int maxLength: 32
+    property int maxLength: 32              // characters (code points, as toile counts them)
     property color accentColor: "#5c9cf5"
     readonly property alias editText: field.text
 
@@ -52,7 +53,7 @@ FocusScope {
 
     // The field, holding `text`, all selected, with the keyboard.
     function startEditing(text) {
-        field.text = String(text || "");
+        field.text = Proto.cutName(String(text || ""), root.maxLength);
         field.selectAll();
         field.forceActiveFocus();
     }
@@ -192,13 +193,20 @@ FocusScope {
             width: parent.width - 12
             clip: true
             enabled: root.editing
-            maximumLength: root.maxLength
+            // UTF-16 units: room for maxLength characters outside the BMP; the characters are
+            // counted (code points) as they are typed.
+            maximumLength: 2 * root.maxLength
             color: root.fgColor
             selectionColor: root.accentColor
             selectedTextColor: root.bgColor
             selectByMouse: true
             font.family: root.fontFamily
             font.pixelSize: 13
+            onTextEdited: {
+                const cut = Proto.cutName(field.text, root.maxLength);
+                if (cut !== field.text)
+                    field.text = cut;
+            }
             onAccepted: {
                 if (root.editing)
                     root.edited(field.text);
