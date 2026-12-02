@@ -21,6 +21,9 @@ Item {
     property var screen: null
     property real contentOpacity: 1
     property bool shadowOn: false
+    // Hyprland's shadows may show (its setting): the margins hold them whatever the power profile or
+    // game mode says now, so that a change while a panel shows never resizes its layer (review M4).
+    property bool shadowPossible: shadowOn
     property color shadowColor: "black"
     property real shadowBlurMax: 0
     // toile's minimap (MinimapHost): may it show on this screen.
@@ -56,6 +59,8 @@ Item {
     readonly property var dashboardMask: sidebarDashboard.maskRect
     readonly property var rightMask: rightHost.maskRect
     readonly property var drawerMask: bottomDrawer.maskRect
+    // The popups open in the panels' and the map's layers, on the screen (their union), or null.
+    readonly property var panelPopups: Hud.envelope([leftLayer.popupRect, rightLayer.popupRect, bottomDrawerLayer.popupRect, minimapLayer.popupRect], 0)
     // The panels' layers (the split HUD, perf audit n° 3): the start menu's, the right sidebar's,
     // the drawer's, for the focus grab; the one that holds a keyboard owner's panel (HudFocus).
     readonly property var panelLayers: [leftLayer, rightLayer, bottomDrawerLayer, minimapLayer]
@@ -63,7 +68,7 @@ Item {
     readonly property var mapLayer: minimapLayer
     readonly property var drawerLayer: bottomDrawerLayer
     // Around a panel: SurfaceEdge's light shadow (3 px, 4), and Hyprland's shadow's blur.
-    readonly property real _margin: 4 + (root.shadowOn ? root.shadowBlurMax : 0)
+    readonly property real _margin: 4 + (root.shadowPossible ? root.shadowBlurMax : 0)
 
     anchors.fill: parent
 

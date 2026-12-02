@@ -182,6 +182,25 @@ Item {
             verify(!catcher.hasKeyboard, "the empty owner is nobody");
         }
 
+        // Review M3: the menu gets the keyboard back (the launcher opened over it, then closed): its
+        // search field has its focus again; review M1: a folded layer is not ready for a grab.
+        function test_the_keyboard_back_gives_the_field_its_focus_back() {
+            HudFocus.claim("menu");
+            field.forceActiveFocus();
+            HudFocus.claim("drawer");
+            verify(!field.activeFocus);
+            HudFocus.claim("menu");
+            verify(field.activeFocus, "the field has its focus back");
+            verify(!left.ready, "folded: never ready for a grab");
+            left.atRest = false;
+            left.envelope = { "x": 0, "y": 0, "w": 570, "h": 900 };
+            left.width = 1;
+            left.height = 1080;
+            verify(!left.ready, "its window not at its size yet");
+            left.width = 576;
+            verify(left.ready);
+        }
+
         function test_losing_the_keyboard_drops_the_focused_field() {
             HudFocus.claim("menu");
             field.forceActiveFocus();

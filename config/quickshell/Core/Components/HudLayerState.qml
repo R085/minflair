@@ -55,6 +55,13 @@ QtObject {
     readonly property bool drawn: state.live ? (state.width >= 1 && state.height >= 1) : state.sized
     readonly property var region: Hud.localRegion(state.drawn ? state.inputRect : null, state.origin, state.size)
     readonly property bool hasKeyboard: state.focusKey !== "" && HudFocus.owner === state.focusKey
+    // It holds what it was asked to (an envelope, at a size that holds it, the window at that size):
+    // a grab may start on it. A folded layer (1 px, `sized` too) is not; nor one whose envelope came
+    // in the same pass of the bindings before its size followed (review M1).
+    readonly property bool ready: state.envelope !== null && state.sized && state.asked.w >= state.wanted.w && state.asked.h >= state.wanted.h
+    // The field it unfocused with the keyboard, focused again when the keyboard comes back (review M3:
+    // the start menu's search after the launcher opened over it and closed).
+    property Item _dropped: null
 
     function _resize() {
         const next = Hud.nextSize(state.asked, state.wanted, state.atRest);
@@ -63,16 +70,32 @@ QtObject {
 
     }
 
-    // The focused item under focusRoot, if any, loses its focus.
+    function _under(item) {
+        for (let p = item; p; p = p.parent) {
+            if (p === state.focusRoot)
+                return true;
+
+        }
+        return false;
+    }
+
+    // The focused item under focusRoot, if any, loses its focus (and is remembered).
     function dropFocus() {
         const root = state.focusRoot;
         const item = root && root.Window.window ? root.Window.window.activeFocusItem : null;
-        for (let p = item; p; p = p.parent) {
-            if (p === root) {
-                item.focus = false;
-                return ;
-            }
+        if (item && state._under(item)) {
+            state._dropped = item;
+            item.focus = false;
         }
+    }
+
+    // The field dropped with the keyboard gets its focus back, if it is still there and shown.
+    function restoreFocus() {
+        const item = state._dropped;
+        state._dropped = null;
+        if (item && item.visible && state._under(item))
+            item.forceActiveFocus();
+
     }
 
     onWantedChanged: _resize()
@@ -80,6 +103,7 @@ QtObject {
     onHasKeyboardChanged: {
         if (!state.hasKeyboard)
             state.dropFocus();
-
+        else
+            state.restoreFocus();
     }
 }

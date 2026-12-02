@@ -99,8 +99,32 @@ PanelWindow {
     // then, and if the order is never right (Hyprland without toile's session and out of order),
     // this layer covers the screen while a panel is open, as before.
     readonly property bool outsideLayered: orderCheck.ordered
-    // The room a shadow takes past what casts it (Hyprland's: its blur, and the light edge's 4).
-    readonly property real shadowRoom: root.hudShadow ? HyprlandService.hyprShadowRange + 4 : 0
+    // The focus grab (below), from settled states only (review M1): its inputs (the widgets open,
+    // the keyboard's owner, its layer's size) change one after the other within one pass of the
+    // bindings; read after it (Qt.callLater), never on a folded 1 px layer nor before the owner is
+    // known. Wide (the bar, the catcher, the frame's and the panels' layers) once the keyboard's layer
+    // has the keyboard, or once the grab has started (review M2: another client's Exclusive layer
+    // may keep the keyboard; the catcher must still be in the grab), narrow again if the keyboard is
+    // lost (the layer gets it back at the grab's refocus).
+    readonly property bool _grabWanted: (root.needsFocus && root.keyboardOwner !== "" && (root.keyboardLayer === root || root.keyboardLayer.ready)) || root.minimapGrab
+    property bool _grabOn: false
+    property bool _grabWide: false
+
+    function _syncGrab() {
+        root._grabOn = root._grabWanted;
+        if (!root._grabOn)
+            root._grabWide = false;
+        else if (!root._grabWide)
+            Qt.callLater(() => {
+            if (root._grabOn)
+                root._grabWide = true;
+
+        });
+    }
+    // The room a shadow takes past what casts it (Hyprland's: its blur, and the light edge's 4), as
+    // soon as Hyprland's shadows may show (its setting; not the power profile nor game mode, which
+    // would resize the frame's layers while they show: review M4).
+    readonly property real shadowRoom: HyprlandService.hyprShadow ? HyprlandService.hyprShadowRange + 4 : 0
     // Where the frame's four layers meet (HudLayer.js frameCuts): this band down to `top`, the side
     // bands `side` wide between it and the bottom band, `bottom` high.
     readonly property var frameCuts: Hud.frameCuts({
@@ -164,6 +188,12 @@ PanelWindow {
     focusable: keyboardOwner === "capsule"
     color: "transparent"
     onKeyboardOwnerChanged: HudFocus.claim(root.keyboardOwner)
+    on_GrabWantedChanged: Qt.callLater(root._syncGrab)
+    onKeyboardInChanged: {
+        if (!root.keyboardIn)
+            root._grabWide = false;
+
+    }
     Component.onCompleted: {
         HudFocus.claim(root.keyboardOwner);
         activeBarStyle = SettingsService.barStyle;
@@ -222,8 +252,8 @@ PanelWindow {
         // Once the keyboard's layer has its size: a grab that starts on a layer still 1 px across
         // enters the pointer there at a point outside it, and its panel never gets the hover of a
         // row born under a still pointer.
-        active: (root.needsFocus && (root.keyboardLayer === root || root.keyboardLayer.sized)) || root.minimapGrab
-        windows: root.keyboardIn ? [root.keyboardLayer, root, outsideLayer, frameLeft, frameRight, frameBottom].concat(convexPanels.panelLayers.filter((w) => w !== root.keyboardLayer)) : [root.keyboardLayer]
+        active: root._grabOn
+        windows: (root.keyboardIn || root._grabWide) ? [root.keyboardLayer, root, outsideLayer, frameLeft, frameRight, frameBottom].concat(convexPanels.panelLayers.filter((w) => w !== root.keyboardLayer)) : [root.keyboardLayer]
         onCleared: {
             if (root.minimapGrab)
                 convexPanels.minimapDismiss();
@@ -441,6 +471,7 @@ PanelWindow {
             cornerParent: frameBottom.screenItem
             contentOpacity: unifiedShadowGroup.opacity
             shadowOn: unifiedShadowGroup.layer.enabled
+            shadowPossible: HyprlandService.hyprShadow
             shadowColor: root.hudShadowColor
             shadowBlurMax: HyprlandService.hyprShadowRange
             barHeight: root.barHeight
@@ -643,6 +674,27 @@ PanelWindow {
 
             Region {
                 readonly property var r: Hud.localRegion(overlayRegion.isActive ? convexPanels.drawerMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+                intersection: Intersection.Subtract
+                x: r.x
+                y: r.y
+                width: r.w
+                height: r.h
+            }
+
+            // The minimap and the popups past a panel, in their own layers too (review M5).
+            Region {
+                readonly property var r: Hud.localRegion(overlayRegion.isActive ? convexPanels.minimapMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+                intersection: Intersection.Subtract
+                x: r.x
+                y: r.y
+                width: r.w
+                height: r.h
+            }
+
+            Region {
+                readonly property var r: Hud.localRegion(overlayRegion.isActive ? convexPanels.panelPopups : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
 
                 intersection: Intersection.Subtract
                 x: r.x

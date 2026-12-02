@@ -38,6 +38,19 @@ PanelWindow {
     // It draws: at every size in toile's session (ToileService.hudResize), only at the size asked
     // for otherwise.
     readonly property alias drawn: layerState.drawn
+    // It holds what it was asked to (HudLayerState.ready): a grab may start on it.
+    readonly property alias ready: layerState.ready
+    // Its open popups' rect on the screen ({x, y, w, h}), or null: the single layer's fallback region
+    // leaves it to this layer (review M5).
+    readonly property var popupRect: {
+        const r = layerState.drawn ? HudPopups.unionIn(screenItem.Window.window) : null;
+        return r ? {
+            "x": r.x + layerState.origin.x,
+            "y": r.y + layerState.origin.y,
+            "w": r.w,
+            "h": r.h
+        } : null;
+    }
     // The compositor gave it the keyboard (its window is active).
     readonly property bool windowActive: screenItem.Window.active
     // Its top-left corner on the screen.
