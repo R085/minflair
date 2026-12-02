@@ -37,8 +37,24 @@ QtObject {
     property color bgAccent: Qt.rgba(accent.r, accent.g, accent.b, isDark ? 0.15 : 0.3)
     property color bgAccentComplementary: Qt.rgba(accentComplementary.r, accentComplementary.g, accentComplementary.b, isDark ? 0.15 : 0.3)
     property color fg: themes[0].dark.fg
-    property color muted: Qt.rgba(fg.r, fg.g, fg.b, 0.4)
+    // Secondary text: at least 4.5:1 on bg (WCAG AA for small text). Over the Default scheme: 5.1:1
+    // dark (60 %), 4.7:1 light (65 %); fg at 40 % was 2.8:1 and 2.4:1.
+    property color muted: Qt.rgba(fg.r, fg.g, fg.b, isDark ? 0.6 : 0.65)
+    // Decoration only (inactive icons, separators, idle tracks): never for text.
+    property color faint: Qt.rgba(fg.r, fg.g, fg.b, 0.4)
     property color border: isDark ? Qt.rgba(fg.r, fg.g, fg.b, 0.1) : Qt.rgba(fg.r, fg.g, fg.b, 0.2)
+    // The edge of a surface over the windows (Constants.strokeHair): a panel of bg on a black
+    // terminal (1.01:1) keeps its shape, with or without Hyprland's shadows.
+    property color outline: isDark ? Qt.rgba(fg.r, fg.g, fg.b, 0.16) : Qt.rgba(fg.r, fg.g, fg.b, 0.24)
+    // The current item, the canvas' focus, the current place: the accent (Hyprland's
+    // col.active_border is its copy). The selection's fill is bgAccent, its stroke `focus`.
+    readonly property color focus: accent
+    // States, from fixed hues at the scheme's lightness: readable on bg, distinct from the accent.
+    // Critical notifications, toile's warnings and errors, a success.
+    readonly property color danger: isDark ? "#ff7a85" : "#b01f37"
+    readonly property color warning: isDark ? "#f5c26b" : "#7f5000"
+    readonly property color success: isDark ? "#7ed99a" : "#166638"
+    readonly property color bgDanger: Qt.rgba(danger.r, danger.g, danger.b, isDark ? 0.14 : 0.16)
     property color accent: themes[0].dark.accent
     property color accentComplementary: themes[0].dark.accentComplementary
     property color shadow: isDark ? Qt.rgba(0, 0, 0, 0.75) : Qt.rgba(0, 0, 0, 0.45)

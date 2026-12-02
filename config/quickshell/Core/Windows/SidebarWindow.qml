@@ -44,8 +44,8 @@ Item {
     property real smoothWidth: targetWidth
     property real smoothY: root.alignTop ? root.topOffset : (root._screenHeight - root.targetHeight) / 2
     readonly property bool animationsOn: Constants.durationFactor > 0
-    property int animationDuration: Constants.animExpressive
-    readonly property int closeDuration: Constants.animNormal
+    property int animationDuration: Constants.motionLong
+    readonly property int closeDuration: Constants.motionMedium
     property color backgroundColor: Theme.bg
     property bool animateHeight: false
     property bool _visible: false
@@ -71,6 +71,44 @@ Item {
             AppState.closeWidget(widgetId);
         else
             root.isOpen = false;
+    }
+
+    // The panel's outline at a size: open on the band's side (its root), along which the shape
+    // closes; the background fills it, SurfaceEdge strokes it.
+    function _path(w, h) {
+        let tb = root.bandDepth;
+        if (w <= tb || h <= 0)
+            return "";
+
+        let maxFw = Math.min(root.flareWidth, Math.max(0, (w - tb) * 0.35));
+        let maxFh = Math.min(root.flareHeight, Math.max(0, h * 0.25));
+        let maxR = Math.min(root.cornerRadius, Math.max(0, (w - tb - maxFw) * 0.5));
+        let k = maxR * root.cornerKappa;
+        let kf = maxFw * 0.552285;
+        let kh = maxFh * 0.552285;
+        if (root.positionAtLeft) {
+            let p = `M ${tb} 0 `;
+            p += `C ${tb} ${kh}, ${tb + kf} ${maxFh}, ${tb + maxFw} ${maxFh} `;
+            p += `L ${w - maxR} ${maxFh} `;
+            p += `C ${w - maxR + k} ${maxFh}, ${w} ${maxFh + maxR - k}, ${w} ${maxFh + maxR} `;
+            p += `L ${w} ${h - maxFh - maxR} `;
+            p += `C ${w} ${h - maxFh - maxR + k}, ${w - maxR + k} ${h - maxFh}, ${w - maxR} ${h - maxFh} `;
+            p += `L ${tb + maxFw} ${h - maxFh} `;
+            p += `C ${tb + kf} ${h - maxFh}, ${tb} ${h - kh}, ${tb} ${h} `;
+            p += `Z`;
+            return p;
+        } else {
+            let p = `M ${w - tb} 0 `;
+            p += `C ${w - tb} ${kh}, ${w - tb - kf} ${maxFh}, ${w - tb - maxFw} ${maxFh} `;
+            p += `L ${maxR} ${maxFh} `;
+            p += `C ${maxR - k} ${maxFh}, 0 ${maxFh + maxR - k}, 0 ${maxFh + maxR} `;
+            p += `L 0 ${h - maxFh - maxR} `;
+            p += `C 0 ${h - maxFh - maxR + k}, ${maxR - k} ${h - maxFh}, ${maxR} ${h - maxFh} `;
+            p += `L ${w - tb - maxFw} ${h - maxFh} `;
+            p += `C ${w - tb - kf} ${h - maxFh}, ${w - tb} ${h - kh}, ${w - tb} ${h} `;
+            p += `Z`;
+            return p;
+        }
     }
 
     function _syncOpen() {
@@ -112,6 +150,16 @@ Item {
         acceptedButtons: Qt.AllButtons
         enabled: root.isOpen
         onClicked: root.close()
+    }
+
+    // Its edge over the windows (outline; a light shadow without Hyprland's), under it.
+    SurfaceEdge {
+        x: morph.x
+        y: morph.y
+        width: morph.width
+        height: morph.height
+        visible: morph.shown
+        path: visible ? root._path(morph.width, morph.height) : ""
     }
 
     // Born from the band at its anchor point, folded back into it.
@@ -161,43 +209,7 @@ Item {
                 fillColor: root.backgroundColor
 
                 PathSvg {
-                    path: {
-                        let w = bg.width;
-                        let h = bg.height;
-                        let tb = root.bandDepth;
-                        if (w <= tb || h <= 0)
-                            return "";
-
-                        let maxFw = Math.min(root.flareWidth, Math.max(0, (w - tb) * 0.35));
-                        let maxFh = Math.min(root.flareHeight, Math.max(0, h * 0.25));
-                        let maxR = Math.min(root.cornerRadius, Math.max(0, (w - tb - maxFw) * 0.5));
-                        let k = maxR * root.cornerKappa;
-                        let kf = maxFw * 0.552285;
-                        let kh = maxFh * 0.552285;
-                        if (root.positionAtLeft) {
-                            let p = `M ${tb} 0 `;
-                            p += `C ${tb} ${kh}, ${tb + kf} ${maxFh}, ${tb + maxFw} ${maxFh} `;
-                            p += `L ${w - maxR} ${maxFh} `;
-                            p += `C ${w - maxR + k} ${maxFh}, ${w} ${maxFh + maxR - k}, ${w} ${maxFh + maxR} `;
-                            p += `L ${w} ${h - maxFh - maxR} `;
-                            p += `C ${w} ${h - maxFh - maxR + k}, ${w - maxR + k} ${h - maxFh}, ${w - maxR} ${h - maxFh} `;
-                            p += `L ${tb + maxFw} ${h - maxFh} `;
-                            p += `C ${tb + kf} ${h - maxFh}, ${tb} ${h - kh}, ${tb} ${h} `;
-                            p += `Z`;
-                            return p;
-                        } else {
-                            let p = `M ${w - tb} 0 `;
-                            p += `C ${w - tb} ${kh}, ${w - tb - kf} ${maxFh}, ${w - tb - maxFw} ${maxFh} `;
-                            p += `L ${maxR} ${maxFh} `;
-                            p += `C ${maxR - k} ${maxFh}, 0 ${maxFh + maxR - k}, 0 ${maxFh + maxR} `;
-                            p += `L 0 ${h - maxFh - maxR} `;
-                            p += `C 0 ${h - maxFh - maxR + k}, ${maxR - k} ${h - maxFh}, ${maxR} ${h - maxFh} `;
-                            p += `L ${w - tb - maxFw} ${h - maxFh} `;
-                            p += `C ${w - tb - kf} ${h - maxFh}, ${w - tb} ${h - kh}, ${w - tb} ${h} `;
-                            p += `Z`;
-                            return p;
-                        }
-                    }
+                    path: root._path(bg.width, bg.height)
                 }
 
             }
@@ -219,8 +231,8 @@ Item {
         enabled: root._glide
 
         NumberAnimation {
-            duration: Constants.animSlow
-            easing.type: Easing.OutQuint
+            duration: Constants.motionMedium
+            easing.type: Constants.easeStandard
         }
 
     }
@@ -229,8 +241,8 @@ Item {
         enabled: root._glide
 
         NumberAnimation {
-            duration: Constants.animSlow
-            easing.type: Easing.OutQuint
+            duration: Constants.motionMedium
+            easing.type: Constants.easeStandard
         }
 
     }
@@ -239,8 +251,8 @@ Item {
         enabled: root._glide
 
         NumberAnimation {
-            duration: Constants.animSlow
-            easing.type: Easing.OutQuint
+            duration: Constants.motionMedium
+            easing.type: Constants.easeStandard
         }
 
     }

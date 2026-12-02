@@ -165,9 +165,28 @@ Item {
             return;
         root._sizeFrom = { w: root._mapW, h: root._mapH };
         const animate = root._drawn && Mini.morphAnimates(Constants.durationFactor, root._present);
-        root._sizeMs = animate ? (on ? Constants.animExpressive : Constants.animNormal) : 0;
-        root._sizeEasing = on ? Easing.OutQuint : Easing.OutCubic;
+        root._sizeMs = animate ? (on ? Constants.motionLong : Constants.motionMedium) : 0;
+        root._sizeEasing = on ? Constants.easeEnter : Constants.easeStandard;
         root.large = on;
+    }
+
+    // The map's free edge (root coordinates, before the ride): from the right band down the top
+    // flare, along the top edge, round the inner corner, down the left edge, along the bottom
+    // flare to the bottom band. SurfaceEdge strokes it; the bands cover its ends.
+    function _edgePath(sx, sy, sw, sh, r, f) {
+        if (sw <= 0 || sh <= 0)
+            return "";
+        const k = 0.552285;
+        const rr = Math.max(0, Math.min(r, sw / 2, sh / 2));
+        let p = `M ${sx + sw} ${sy - f} `;
+        if (f > 0)
+            p += `C ${sx + sw} ${sy - f + f * 0.55}, ${sx + sw - f + f * 0.55} ${sy}, ${sx + sw - f} ${sy} `;
+        p += `L ${sx + rr} ${sy} `;
+        p += `C ${sx + rr - rr * k} ${sy}, ${sx} ${sy + rr - rr * k}, ${sx} ${sy + rr} `;
+        p += `L ${sx} ${sy + sh - f} `;
+        if (f > 0)
+            p += `C ${sx} ${sy + sh - f + f * 0.55}, ${sx - f + f * 0.55} ${sy + sh}, ${sx - f} ${sy + sh}`;
+        return p;
     }
 
     function _used() {
@@ -367,8 +386,10 @@ Item {
         })
         anchorCorner: Qt.BottomRightCorner
         openRadius: root._radius
-        openDuration: Constants.animExpressive
-        closeDuration: Constants.animNormal
+        // A flash (a change of place: the camera glides) opens with the camera, for as long
+        // (Constants.motionMedium: toile's glide); any other opening is a panel's (motionLong).
+        openDuration: root.mode === "flash" ? Constants.motionMedium : Constants.motionLong
+        closeDuration: Constants.motionMedium
         // Denied (convex mode left, toile gone, the frame gone for a fullscreen window): folded at
         // once, no morph over what now owns the screen.
         animationsOn: Mini.morphAnimates(Constants.durationFactor, root._present)
@@ -391,6 +412,18 @@ Item {
             visible: root._drawn
             color: Theme.bg
             topLeftRadius: surface.radius
+        }
+    }
+
+    // Its edge over the windows (outline; a light shadow without Hyprland's), under it.
+    SurfaceEdge {
+        z: -1
+        anchors.fill: parent
+        visible: root._drawn
+        path: visible ? root._edgePath(surface.x, surface.y, surface.width, surface.height, surface.radius, root._flare > 0 ? root._flareSize * root._flare : 0) : ""
+        transform: Translate {
+            x: root._rideX
+            y: root._rideY
         }
     }
 

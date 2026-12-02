@@ -23,3 +23,17 @@ function fromLocale(lcAll, lcMessages, lang) {
 function pick(lang, fr, en) {
     return lang === "fr" ? fr : en;
 }
+
+// The Qt locale name for a language: the dates of the HUD are written in it
+// (Qt.locale(localeName(lang)).toString(date, dateFormat(lang, kind))).
+function localeName(lang) {
+    return lang === "fr" ? "fr_FR" : "en_US";
+}
+
+// The date formats of the HUD: "short" for the bar (« mer. 2 déc. », "Wed, 2 Dec"), "long" for the
+// start menu (« mercredi 2 décembre », "Wednesday, December 2").
+function dateFormat(lang, kind) {
+    if (kind === "long")
+        return lang === "fr" ? "dddd d MMMM" : "dddd, MMMM d";
+    return lang === "fr" ? "ddd d MMM" : "ddd, d MMM";
+}

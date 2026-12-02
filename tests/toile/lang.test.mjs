@@ -29,3 +29,13 @@ test("lang_follows_the_locale", () => {
     assert.equal(L.pick("fr", "oui", "yes"), "oui");
     assert.equal(L.pick("en", "oui", "yes"), "yes");
 });
+
+test("dates_follow_the_language", () => {
+    assert.equal(L.localeName("fr"), "fr_FR");
+    assert.equal(L.localeName("en"), "en_US");
+    assert.equal(L.dateFormat("fr", "short"), "ddd d MMM", "the bar: « mer. 2 déc. »");
+    assert.equal(L.dateFormat("en", "short"), "ddd, d MMM", "the bar: Wed, 2 Dec");
+    assert.equal(L.dateFormat("fr", "long"), "dddd d MMMM");
+    assert.equal(L.dateFormat("en", "long"), "dddd, MMMM d");
+    assert.equal(L.dateFormat("en"), "ddd, d MMM", "short by default");
+});

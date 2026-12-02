@@ -15,4 +15,11 @@ QtObject {
     property color accentComplementary: "#f5b55c"
     property color shadow: "#80000000"
     property bool isDark: true
+    property color faint: "#66e0e0e0"
+    property color outline: "#29e0e0e0"
+    property color focus: accent
+    property color danger: "#ff7a85"
+    property color warning: "#f5c26b"
+    property color success: "#7ed99a"
+    property color bgDanger: "#24ff7a85"
 }

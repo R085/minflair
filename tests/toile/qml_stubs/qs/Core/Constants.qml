@@ -21,9 +21,32 @@ QtObject {
     property real framePower: 2
     property real frameKappa: 0.552285
     property int frameFlare: sizeLg
-    property int animFast: Math.round(150 * durationFactor)
-    property int animNormal: Math.round(250 * durationFactor)
-    property int animSlow: Math.round(350 * durationFactor)
-    property int animUltraSlow: Math.round(400 * durationFactor)
-    property int animExpressive: Math.round(500 * durationFactor)
+    property int size5Xl: 48
+    readonly property int radiusWindow: frameRadius
+    readonly property int radiusCard: sizeLg
+    readonly property int radiusControl: sizeXs
+    readonly property int radiusSmall: size2Xs
+    readonly property int padPanel: sizeLg
+    readonly property int gapSection: size2Xl
+    readonly property int gapItem: sizeXs
+    readonly property real strokeHair: 1
+    readonly property real strokeFocus: 1.5
+    readonly property real strokeIndicator: 2
+    readonly property int typeCaption: 11
+    readonly property int typeBody: 13
+    readonly property int typeTitle: 16
+    readonly property int typeHeading: 20
+    readonly property int typeDisplay: 32
+    // As Minflair's motion language: toile's snap, toile's glide, Hyprland's window moves.
+    property int motionShort: Math.round(120 * durationFactor)
+    property int motionMedium: Math.round(220 * durationFactor)
+    property int motionLong: Math.round(400 * durationFactor)
+    readonly property int easeStandard: Easing.OutCubic
+    readonly property int easeEnter: Easing.OutQuint
+    property int animUltraFast: motionShort
+    property int animFast: motionShort
+    property int animNormal: motionMedium
+    property int animSlow: motionLong
+    property int animUltraSlow: motionLong
+    property int animExpressive: motionLong
 }

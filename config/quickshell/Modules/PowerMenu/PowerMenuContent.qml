@@ -122,7 +122,7 @@ Item {
         Behavior on scale {
             NumberAnimation {
                 duration: Constants.animNormal
-                easing.type: Easing.OutBack
+                easing.type: Constants.easeStandard
             }
 
         }
@@ -183,7 +183,7 @@ Item {
         Behavior on scale {
             NumberAnimation {
                 duration: Constants.animNormal
-                easing.type: Easing.OutBack
+                easing.type: Constants.easeStandard
             }
 
         }
