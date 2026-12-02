@@ -47,6 +47,10 @@ Item {
     property int seedSize: 36
     property int counterHeight: 28
     property bool suspended: false          // a panel of the island is open: the stack hides
+    // Only the critical ones show (one of the HUD's own windows has the keyboard): the normal
+    // bubbles fold back into the capsule, keeping their place in the queue, and come back after;
+    // the counter shows only when it holds a critical one. A critical one is never hidden here.
+    property bool suspendNormal: false
     property bool externalHover: false      // the capsule is hovered
     property bool animationsOn: true
     property int openDuration: 500
@@ -328,6 +332,15 @@ Item {
 
     // The places at rest: each bubble on screen (not leaving) under the previous one, then the
     // counter; the band they cover.
+    function _isCritical(nd) {
+        return !!nd && nd.urgency === 2;
+    }
+
+    // A bubble on screen at rest: not leaving, and not a normal one while only criticals show.
+    function _showsRow(row) {
+        return !row.leaving && (!suspendNormal || _isCritical(row.notifData));
+    }
+
     function _relayout() {
         const slots = {};
         let y = 0;
@@ -335,7 +348,7 @@ Item {
         let any = false;
         for (let i = 0; i < rendered.count; i++) {
             const row = rendered.get(i);
-            if (row.leaving)
+            if (!_showsRow(row))
                 continue;
             any = true;
             slots[row.uid] = y;
@@ -344,7 +357,7 @@ Item {
         }
         _slots = slots;
         _counterY = y;
-        if (_view.hidden > 0) {
+        if (_view.hidden > 0 && (!suspendNormal || _view.hiddenCritical)) {
             any = true;
             widest = Math.max(widest, counter ? counter.naturalW : 0);
             y += counterHeight + gap;
@@ -422,6 +435,8 @@ Item {
         }
     }
 
+    onSuspendNormalChanged: _relayout()
+
     opacity: suspended ? 0 : 1
     visible: opacity > 0.001 && (rendered.count > 0 || counter.shown)
     enabled: !suspended
@@ -490,7 +505,7 @@ Item {
             readonly property bool hoveredNow: hover.hovered
 
             objectName: "bubble_" + key
-            open: !leaving
+            open: !leaving && (!stack.suspendNormal || stack._isCritical(notifData))
             seedRect: stack.seedRect
             openRect: ({
                 x: stack.centerX - bubbleW / 2,
@@ -511,6 +526,14 @@ Item {
             onNaturalHChanged: stack._setSize(uid, naturalW, naturalH)
             onFoldDone: {
                 if (!leaving)
+                    return;
+                stack._folded = stack._folded.concat([uid]);
+                Qt.callLater(stack._reapFolded);
+            }
+            // Its time came while it was folded already (only criticals showing): no fold will
+            // tell it, it goes now.
+            onLeavingChanged: {
+                if (!leaving || shown)
                     return;
                 stack._folded = stack._folded.concat([uid]);
                 Qt.callLater(stack._reapFolded);
@@ -632,7 +655,8 @@ Item {
                 property: "dragX"
                 to: 0
                 duration: stack.closeDuration
-                easing.type: Easing.OutBack
+                // No overshoot for what moves in space (the HUD's motion language).
+                easing.type: Easing.OutCubic
             }
 
             transform: Translate {
@@ -651,7 +675,7 @@ Item {
 
         objectName: "bubbleCounter"
         z: -2
-        open: stack.hiddenCount > 0
+        open: stack.hiddenCount > 0 && (!stack.suspendNormal || stack.hiddenCritical)
         seedRect: stack.seedRect
         openRect: ({
             x: stack.centerX - naturalW / 2,

@@ -88,9 +88,11 @@ Item {
         // bubbles line up under it, edge to edge, with its radius.
         minBubbleWidth: maxBubbleWidth
         bubbleRadius: Constants.radiusCard
-        // They stand back while a panel of the capsule is open, during toile's overview (its
-        // places' numbers) and while one of the HUD's own windows has the keyboard (its title).
-        suspended: convexCenter.isOverlayActive || ToileService.overview || AppState.activeHudWindow !== ""
+        // They stand back while a panel of the capsule is open and during toile's overview (its
+        // places' numbers); while one of the HUD's own windows has the keyboard (its title), only
+        // the normal ones do: a critical one stays.
+        suspended: convexCenter.isOverlayActive || ToileService.overview
+        suspendNormal: AppState.activeHudWindow !== ""
         externalHover: convexCenter.isNotifHovered
     }
 

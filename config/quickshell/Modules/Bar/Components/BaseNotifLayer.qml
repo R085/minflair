@@ -310,8 +310,9 @@ Item {
         target: root
         property: "dragOffset"
         to: 0
-        duration: Constants.animFast
-        easing.type: Easing.OutBack
+        duration: Constants.motionShort
+        // No overshoot for what moves in space (the HUD's motion language).
+        easing.type: Constants.easeStandard
     }
 
     Item {

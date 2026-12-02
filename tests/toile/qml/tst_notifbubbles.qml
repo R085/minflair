@@ -123,6 +123,7 @@ Item {
         function init() {
             stack.animationsOn = true;
             stack.suspended = false;
+            stack.suspendNormal = false;
             stack.externalHover = false;
             stack.departures = [];
             stack.dismissedIds = [];
@@ -164,6 +165,34 @@ Item {
             verify(m !== null);
             compare(m.y, r.y);
             compare(m.h, r.h);
+        }
+
+        function test_only_criticals_show_under_a_hud_window() {
+            const a = nd("a");
+            const b = nd("b");
+            stack.push(a);
+            stack.push(nd("c", { urgency: 2 }));
+            stack.push(b);
+            settle();
+            const top = scene.capsule.y + scene.capsule.h + stack.gap;
+            stack.suspendNormal = true;
+            settle();
+            verify(!bubble("a").shown && !bubble("b").shown, "the normal ones fold into the capsule");
+            const c = bubble("c");
+            verify(c.settledOpen, "the critical one stays");
+            compare(c.currentRect.y, top, "and moves up to the top of the band");
+            compare(stack.maskRect.y, top);
+            compare(stack.maskRect.h, c.currentRect.h, "the band is the critical one alone");
+            compare(stack.count, 3, "nothing left the queue");
+            // A folded one's time ends: it goes, though no fold tells it.
+            a.popup = false;
+            tryCompare(stack, "departures", ["a"], 1000);
+            tryVerify(() => bubbleCount() === 2, 2000, "its bubble went");
+            stack.suspendNormal = false;
+            settle();
+            verify(bubble("b").settledOpen, "the normal ones come back");
+            verify(c.settledOpen);
+            compare(stack.maskRect.y, top);
         }
 
         function test_bubbles_stack_downward_in_order() {
