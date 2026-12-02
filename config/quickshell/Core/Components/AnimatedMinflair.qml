@@ -12,12 +12,20 @@ Item {
     property string plusStarPath: "M 11.6 2.5 Q 12 1.2 12.4 2.5 L 14 10 L 21.5 11.6 Q 22.8 12 21.5 12.4 L 14 14 L 12.4 21.5 Q 12 22.8 11.6 21.5 L 10 14 L 2.5 12.4 Q 1.2 12 2.5 11.6 L 10 10 Z"
     readonly property int scaledIconSize: Math.round(iconSize * SettingsService.fontScale)
     property bool enableIntroAnim: true
-    property bool enableIntervalAnim: true
+    // A turn of the stars when the pointer comes over the logo (perf audit 1: never on its own,
+    // so nothing redraws at rest). A host whose MouseArea takes the hover passes its own.
+    property bool spinOnHover: true
+    property bool hovered: hover.hovered
 
     width: scaledIconSize
     height: scaledIconSize
     implicitWidth: scaledIconSize
     implicitHeight: scaledIconSize
+    onHoveredChanged: {
+        if (root.hovered && root.spinOnHover && HyprlandService.enableAnimations && Constants.durationFactor > 0 && !introAnim.running && !spinAnim.running)
+            spinAnim.start();
+
+    }
     layer.enabled: HyprlandService.hyprShadow && !DisplayProfileService.gameModeActive && (SystemInfoService.powerProfile !== "power-saver")
 
     Item {
@@ -177,14 +185,7 @@ Item {
         }
 
         SequentialAnimation {
-            id: intervalAnim
-
-            running: HyprlandService.enableAnimations && Constants.durationFactor > 0 && root.enableIntervalAnim && !introAnim.running
-            loops: Animation.Infinite
-
-            PauseAnimation {
-                duration: Constants.animExpressive * 10
-            }
+            id: spinAnim
 
             ParallelAnimation {
                 NumberAnimation {
@@ -223,6 +224,10 @@ Item {
 
         }
 
+    }
+
+    HoverHandler {
+        id: hover
     }
 
     layer.effect: MultiEffect {

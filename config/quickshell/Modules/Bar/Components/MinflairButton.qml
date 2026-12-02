@@ -8,7 +8,7 @@ BarButton {
     id: root
 
     property int iconSize: Constants.size2Xl + 4
-    property bool enableIntervalAnim: true
+    property bool spinOnHover: true
 
     widgetId: "dashboard"
     implicitWidth: minflair.implicitWidth
@@ -20,7 +20,8 @@ BarButton {
 
         anchors.centerIn: parent
         iconSize: root.iconSize
-        enableIntervalAnim: root.enableIntervalAnim
+        spinOnHover: root.spinOnHover
+        hovered: root.hovered
 
         Behavior on scale {
             NumberAnimation {
