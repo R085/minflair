@@ -215,8 +215,9 @@ function _left(bind, set) {
 
 // parse_keybinds.py's sections without the entries toile replaces; a subheader left with no entry
 // and a section left empty go too. An entry toile binds in part stays with only the combinations
-// still its own (`left`, normalized: SUPER + SHIFT + 0 of "Send Window to Workspace 1..0", toile
-// taking 1 to 9), so that no combination shows twice. A new list; the input is left alone.
+// still its own (`left`, normalized: say SUPER + SHIFT + 0 of "Send Window to Workspace 1..0" with a
+// toile that takes only 1 to 9; toile's own list names SUPER + SHIFT + 0 too, Hyprland's workspace 10
+// off the canvas), so that no combination shows twice. A new list; the input is left alone.
 function dropCovered(sections, binds) {
     if (!Array.isArray(sections))
         return [];

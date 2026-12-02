@@ -79,6 +79,7 @@ const DOC = [
     ["Hors toile", "MOD + W", "Basculer flottante", ""],
     ["Hors toile", "MOD + P", "Mettre en tuile", ""],
     ["Hors toile", "MOD + J", "Inverser le partage", ""],
+    ["Hors toile", "MOD + SHIFT + 0", "Envoyer à l'espace Hyprland 10", ""],
 ];
 const DOC_EN = [
     ["View", "MOD + wheel", "Zoom at cursor", "2 fingers ↕ / pinch"],
@@ -104,6 +105,7 @@ const DOC_EN = [
     ["Off canvas", "MOD + W", "Toggle floating", ""],
     ["Off canvas", "MOD + P", "Tile window", ""],
     ["Off canvas", "MOD + J", "Toggle split", ""],
+    ["Off canvas", "MOD + SHIFT + 0", "Send to Hyprland workspace 10", ""],
 ];
 const asBinds = (doc) => doc.map(([group, keys, action, gesture]) => ({ group, keys: keys.replace(/MOD/g, "SUPER"), action, gesture }));
 const TOILE_EN = asBinds(DOC_EN);
@@ -162,10 +164,8 @@ test("entries_toile_replaces_are_left_out", () => {
     same(K.dropCovered(sections, TOILE), [
         { section: "Windows", binds: [{ is_subheader: true, name: "Window Management" },
                                       { keys: ["Super", "Q"], desc: "Close Active Window" }] },
-        // SUPER + SHIFT + 0 is not toile's: kept, with that combination only.
-        { section: "Workspaces", binds: [{ is_subheader: true, name: "Workspaces" },
-                                         { keys: ["Super", "Shift", "digitCode(1)"], desc: "Send Window to Workspace 1..0",
-                                           left: ["shift+super+0"] }] },
+        // toile binds SUPER + SHIFT + 1…9 and SUPER + SHIFT + 0 (nothing on the canvas, Hyprland's
+        // workspace 10 off it, its « Hors toile » row): Minflair's « Send Window to Workspace » is gone.
     ]);
     assert.equal(JSON.stringify(sections), before, "the input is left alone");
     same(K.dropCovered(sections, []).length, 3, "no toile: nothing left out");
@@ -184,14 +184,16 @@ test("real_table_against_minflair_keybinds", () => {
     const all = sections.flatMap((s) => s.binds.filter((b) => !b.is_subheader).map((b) => b.desc));
     const kept = K.dropCovered(sections, TOILE).flatMap((s) => s.binds.filter((b) => !b.is_subheader).map((b) => b.desc));
     same(all.filter((d) => kept.indexOf(d) === -1).sort(),
-         ["Move Focus ←→↑↓", "Previous / Next Workspace", "Scroll Through Workspaces", "Switch to Workspace 1..0",
-          "Tile Window", "Toggle Floating Mode", "Toggle Maximize Window", "Toggle Split Direction"]);
+         ["Move Focus ←→↑↓", "Previous / Next Workspace", "Scroll Through Workspaces", "Send Window to Workspace 1..0",
+          "Switch to Workspace 1..0", "Tile Window", "Toggle Floating Mode", "Toggle Maximize Window",
+          "Toggle Split Direction"]);
     // The same in English: toile's English words are understood as well.
     const keptEn = K.dropCovered(sections, TOILE_EN).flatMap((s) => s.binds.filter((b) => !b.is_subheader).map((b) => b.desc));
     same(keptEn, plain(kept));
-    // Partly toile's: only what is left to Minflair.
+    // Nothing partly toile's (audit M1: Hyprland's « send to workspace » never shows next to toile's
+    // workspaces).
     const partial = K.dropCovered(sections, TOILE).flatMap((s) => s.binds).filter((b) => b.left);
-    same(partial.map((b) => [b.desc, b.left]), [["Send Window to Workspace 1..0", ["shift+super+0"]]]);
+    same(partial, []);
 });
 
 const caps = (b) => b.uiElements.map((e) => (e.isKey ? "[" + (e.icon ? "<" + e.icon + ">" : "") + e.label + "]" : e.label)).join(" ");
@@ -262,8 +264,10 @@ test("minflair_sections_in_both_languages", () => {
     const fr = K.processSections(raw, "fr");
     const en = K.processSections(raw, "en");
     same(fr.map((s) => s.section), plain(en.map((s) => s.section)), "kept by their source name");
-    same(fr.map((s) => s.title), ["Applications", "Gestion des fenêtres", "Système", "Quickshell", "Espaces de travail"]);
-    same(en.map((s) => s.title), ["Applications", "Window management", "System", "Quickshell", "Workspaces"]);
+    // Minflair's own workspaces (Hyprland's) are all toile's keys: no section of that name beside
+    // toile's « Espaces de travail » (audit M1).
+    same(fr.map((s) => s.title), ["Applications", "Gestion des fenêtres", "Système", "Quickshell"]);
+    same(en.map((s) => s.title), ["Applications", "Window management", "System", "Quickshell"]);
     // No name twice: toile's groups (its "Fenêtres" / "Windows") against Minflair's categories.
     for (const [secs, toile, lang] of [[fr, TOILE, "fr"], [en, TOILE_EN, "en"]]) {
         const groups = K.toileSection(toile, lang).binds.filter((b) => b.is_subheader).map((b) => b.name);
@@ -283,8 +287,8 @@ test("minflair_sections_in_both_languages", () => {
     assert.equal(row(fr, "Monter le son").uiElements[0].text, "volume +");
     assert.equal(caps(row(fr, "Ouvrir un terminal")), "[Super] + [Entrée]");
     assert.equal(caps(row(en, "Open terminal")), "[Super] + [Enter]");
-    // Partly toile's: SUPER + SHIFT + 0 only.
-    assert.equal(caps(row(fr, "Envoyer à l'espace")), "[Super] + [Shift] + [0]");
+    // SUPER + SHIFT + 0 is toile's « Hors toile » row only.
+    assert.equal(row(fr, "Envoyer à l'espace"), undefined);
     // Both binds of "Toggle Touchpad" (keybinds.lua puts four under one comment).
     same(all(fr).filter((b) => b.desc === "Activer / couper le pavé").map(caps), ["[<touchpad>]", "[Super] + [Ctrl] + [T]"]);
     // The subheaders too.
@@ -292,15 +296,14 @@ test("minflair_sections_in_both_languages", () => {
     assert.equal(K.label("Something Unknown", "fr"), "Something Unknown", "unknown: as it is");
     assert.equal(K.ui("count", "fr", 3), "3 raccourcis");
     assert.equal(K.ui("count", "en", 3), "3 shortcuts");
-    // One: the singular (the Workspaces category has a single row with toile).
+    // One: the singular.
     assert.equal(K.ui("count", "fr", 1), "1 raccourci");
     assert.equal(K.ui("count", "en", 1), "1 shortcut");
     assert.equal(K.ui("found", "fr", 1), "1 trouvé");
     assert.equal(K.ui("found", "en", 1), "1 found");
     assert.equal(K.ui("count", "fr", 0), "0 raccourcis");
     assert.equal(K.ui("search", "fr", 1), "Rechercher (/)", "no singular: the word as it is");
-    const ws = fr.find((s) => s.section === "Workspaces");
-    assert.equal(K.ui("count", "fr", ws.bindCount), "1 raccourci");
+    assert.equal(fr.find((s) => s.section === "Workspaces"), undefined, "no Workspaces category with toile");
 });
 
 test("minflair_keybinds_have_no_duplicate_combination", () => {
