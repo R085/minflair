@@ -153,6 +153,8 @@ ShellRoot {
     readonly property bool barOverlayNeeded: SettingsService.settingsLoaded && !root.isConvex
     readonly property bool gamingOverlayNeeded: SettingsService.settingsLoaded && root.isGaming
     property bool _barOverlayKept: false
+    // The metrics surface, by a name BarOverlayWindow's own `barSurface` does not shadow.
+    readonly property PanelWindow barMetricsSurface: barSurface
     property bool _gamingOverlayKept: false
 
     onBarOverlayNeededChanged: {
@@ -171,7 +173,7 @@ ShellRoot {
 
         BarOverlayWindow {
             notificationService: globalNotificationService
-            barSurface: barSurface
+            barSurface: root.barMetricsSurface
             visible: SettingsService.settingsLoaded
         }
 
