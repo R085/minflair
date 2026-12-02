@@ -252,7 +252,7 @@ Item {
             GhostEmptyState {
                 anchors.centerIn: parent
                 visible: filteredModel.count === 0 && !loadWallpapersProc.running
-                text: searchField.text === "" ? "No wallpapers in ~/Pictures/Wallpapers" : "No wallpapers found"
+                text: searchField.text === "" ? Constants.pick("Aucun fond dans ~/Pictures/Wallpapers", "No wallpapers in ~/Pictures/Wallpapers") : Constants.pick("Aucun fond trouvé", "No wallpapers found")
                 isAnimating: visible
             }
 
@@ -321,7 +321,7 @@ Item {
         parent: SettingsService.barConvexMode ? bottomSearchContainer : topSearchContainer
         anchors.fill: parent
         preferredHeight: 38
-        placeholderText: "Search wallpapers..."
+        placeholderText: Constants.pick("Chercher un fond…", "Search wallpapers…")
         customSize: Constants.sizeMd
         onSearchRequested: (text) => {
             return root.filterWallpapers(text);

@@ -14,31 +14,31 @@ Item {
     property var widget: null
     property var menuModel: [{
         "id": "lock",
-        "label": "Lock",
+        "label": Constants.pick("Verrouiller", "Lock"),
         "icon": "lock",
         "command": ["sh", "-c", "sleep 0.3; socat - \"UNIX-CONNECT:$1\"", "sh", RuntimeDir.socket(Quickshell.env("MINFLAIR_RUNTIME_DIR"), "lockScreen")],
         "confirm": false
     }, {
         "id": "suspend",
-        "label": "Suspend",
+        "label": Constants.pick("Mettre en veille", "Suspend"),
         "icon": "moon",
         "command": ["sh", "-c", "mpc -q pause; amixer set Master mute; systemctl suspend"],
         "confirm": true
     }, {
         "id": "logout",
-        "label": "Logout",
+        "label": Constants.pick("Se déconnecter", "Log out"),
         "icon": "logout",
         "command": ["sh", "-c", "if command -v uwsm >/dev/null 2>&1 && uwsm check is-active 2>/dev/null; then uwsm stop; else hyprctl dispatch 'hl.dsp.exit()' || loginctl terminate-user \"\"; fi"],
         "confirm": true
     }, {
         "id": "reboot",
-        "label": "Reboot",
+        "label": Constants.pick("Redémarrer", "Restart"),
         "icon": "reload",
         "command": ["systemctl", "reboot"],
         "confirm": true
     }, {
         "id": "shutdown",
-        "label": "Shutdown",
+        "label": Constants.pick("Éteindre", "Shut down"),
         "icon": "power",
         "command": ["systemctl", "poweroff"],
         "confirm": true
@@ -144,7 +144,8 @@ Item {
         }
 
         ThemedText {
-            text: "Confirm " + (root.pendingActionIndex !== -1 ? root.menuModel[root.pendingActionIndex].label : "") + "?"
+            // « Redémarrer ? » (no-break space before « ? »), "Restart?".
+            text: (root.pendingActionIndex !== -1 ? root.menuModel[root.pendingActionIndex].label : "") + Constants.pick("\u00a0?", "?")
             font.bold: true
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignLeft
@@ -154,10 +155,10 @@ Item {
             id: confirmMenu
 
             actionModel: [{
-                "label": "Cancel",
+                "label": Constants.pick("Annuler", "Cancel"),
                 "icon": "x"
             }, {
-                "label": "Confirm",
+                "label": Constants.pick("Confirmer", "Confirm"),
                 "icon": "check"
             }]
             onActionTriggered: (index) => {

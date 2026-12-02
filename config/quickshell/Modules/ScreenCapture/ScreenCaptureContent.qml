@@ -15,52 +15,52 @@ Item {
     property var widget: null
     property var shotModel: {
         let items = [{
-            "label": "Full Screen",
+            "label": Constants.pick("Plein écran", "Full screen"),
             "icon": "monitor",
             "shotMode": "full",
             "actionType": "shot"
         }, {
-            "label": "Full (3s)",
+            "label": Constants.pick("Écran (3\u00a0s)", "Screen (3 s)"),
             "icon": "clock",
             "shotMode": "full_3s",
             "actionType": "shot"
         }, {
-            "label": "Select Area",
+            "label": Constants.pick("Zone", "Area"),
             "icon": "screenshot-area",
             "shotMode": "area",
             "actionType": "shot"
         }, {
-            "label": "Area (3s)",
+            "label": Constants.pick("Zone (3\u00a0s)", "Area (3 s)"),
             "icon": "3s",
             "shotMode": "area_3s",
             "actionType": "shot"
         }, {
-            "label": "Current Window",
+            "label": Constants.pick("Fenêtre active", "Active window"),
             "icon": "window",
             "shotMode": "window",
             "actionType": "shot"
         }, {
-            "label": "Extract Text",
+            "label": Constants.pick("Extraire le texte", "Extract text"),
             "icon": "ocr",
             "shotMode": "ocr",
             "actionType": "shot"
         }];
         if (RecorderService.running) {
             items.push({
-                "label": "Stop Record",
+                "label": Constants.pick("Arrêter la vidéo", "Stop recording"),
                 "icon": "player-stop",
                 "shotMode": "stop_record",
                 "actionType": "record"
             });
         } else {
             items.push({
-                "label": "Record Area",
+                "label": Constants.pick("Filmer une zone", "Record area"),
                 "icon": "record-area",
                 "shotMode": "record_area",
                 "actionType": "record"
             });
             items.push({
-                "label": "Record Full",
+                "label": Constants.pick("Filmer l'écran", "Record screen"),
                 "icon": "record-icon",
                 "shotMode": "record_full",
                 "actionType": "record"

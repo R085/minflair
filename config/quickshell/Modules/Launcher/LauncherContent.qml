@@ -25,9 +25,9 @@ Item {
     readonly property string emptyStateText: {
         let engine = engineForQuery(searchField.text);
         if (engine)
-            return "Type what to search on " + engine.name;
+            return Constants.pick("Rechercher sur " + engine.name + "…", "Search " + engine.name + "…");
 
-        return "No results found";
+        return Constants.pick("Aucun résultat", "No results");
     }
     readonly property int currentResultsCount: root.results ? root.results.length : 0
     readonly property var searchEngines: [{
@@ -41,7 +41,7 @@ Item {
     }, {
         "prefix": "w",
         "name": "Wikipedia",
-        "url": "https://en.wikipedia.org/w/index.php?search="
+        "url": "https://" + Constants.lang + ".wikipedia.org/w/index.php?search="
     }, {
         "prefix": "gh",
         "name": "GitHub",
@@ -194,7 +194,7 @@ Item {
                 out.push({
                 "type": "run",
                 "name": term,
-                "subtitle": "Run in kitty",
+                "subtitle": Constants.pick("Lancer dans kitty", "Run in kitty"),
                 "command": term
             });
 
@@ -206,7 +206,7 @@ Item {
                     out.push({
                     "type": "calculator",
                     "name": text + " = " + formatted,
-                    "subtitle": "Copy result",
+                    "subtitle": Constants.pick("Copier le résultat", "Copy result"),
                     "value": formatted
                 });
 
@@ -573,7 +573,7 @@ Item {
         parent: SettingsService.barConvexMode ? bottomSearchContainer : topSearchContainer
         anchors.fill: parent
         preferredHeight: Constants.size4Xl
-        placeholderText: "Search apps, > commands or math..."
+        placeholderText: Constants.pick("Chercher applis, > commandes, calculs…", "Search apps, > commands, math…")
         onSearchRequested: (text) => {
             return root.buildResults(text);
         }

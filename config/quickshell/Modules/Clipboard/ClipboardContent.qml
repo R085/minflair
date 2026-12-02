@@ -89,7 +89,7 @@ Item {
                 anchors.centerIn: parent
                 visible: opacity > 0.001
                 opacity: (ClipboardService.filteredModel.count === 0 && !ClipboardService.isDeleting && !root.isClearingAll) ? 1 : 0
-                text: searchField.text === "" ? "Clipboard is empty" : "No results found"
+                text: searchField.text === "" ? Constants.pick("Presse-papiers vide", "Clipboard is empty") : Constants.pick("Aucun résultat", "No results")
                 isAnimating: visible
 
                 Behavior on opacity {
@@ -304,7 +304,7 @@ Item {
 
             Layout.fillWidth: true
             preferredHeight: Constants.size4Xl
-            placeholderText: "Search clipboard history..."
+            placeholderText: Constants.pick("Chercher dans l'historique…", "Search clipboard history…")
             onSearchRequested: (text) => {
                 return ClipboardService.filterClipboard(text);
             }
