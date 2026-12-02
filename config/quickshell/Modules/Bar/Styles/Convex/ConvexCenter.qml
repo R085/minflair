@@ -7,7 +7,6 @@ import qs.Core.Services
 import qs.Modules.Bar
 import qs.Modules.Bar.Components
 import "../../../../Core/Utils/capsule_launcher.js" as Capsule
-import "../../../../Core/Utils/lang.js" as Lang
 import "../../../../Core/Utils/Morph.js" as Morph
 
 Item {
@@ -55,7 +54,7 @@ Item {
     //   hovering it unfolds the row again.
     // Not an overlay: the notifications in the capsule and their bubbles go on as before (the
     // bubbles come out under the row).
-    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
+    readonly property string lang: Constants.lang
     readonly property bool launcherPinned: SettingsService.barConvexMode && AppState.isWidgetOpen(Capsule.WIDGET_ID)
     property bool launcherHover: false
     property bool launcherArmed: true

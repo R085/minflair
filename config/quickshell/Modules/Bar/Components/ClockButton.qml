@@ -10,7 +10,7 @@ Rectangle {
     id: root
 
     // The OS's language (lang.js): the date is written in it.
-    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
+    readonly property string lang: Constants.lang
 
     property bool isHovered: mouseArea.containsMouse
     property bool isPressed: mouseArea.pressed
@@ -141,7 +141,7 @@ Rectangle {
         ThemedText {
             id: dateText
 
-            text: Qt.locale(Lang.localeName(root.lang)).toString(SystemInfoService.currentTime, Lang.dateFormat(root.lang, "short"))
+            text: Constants.locale.toString(SystemInfoService.currentTime, Lang.dateFormat(root.lang, "short"))
             color: Theme.muted
             opacity: SettingsService.clockShowDate ? 1 : 0
             Layout.preferredWidth: SettingsService.clockShowDate ? implicitWidth : 0

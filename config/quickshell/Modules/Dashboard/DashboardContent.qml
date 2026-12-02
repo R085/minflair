@@ -44,8 +44,8 @@ FocusScope {
     // Kept for the hosts that set it: the menu is one column whatever the host.
     property bool isVertical: true
     readonly property int menuWidth: 440
-    // The OS's language (lang.js), as FileSearchService reads it.
-    readonly property string lang: FileSearchService.lang
+    // The OS's language (Constants.lang, lang.js's rule).
+    readonly property string lang: Constants.lang
     readonly property string query: searchBar.text
     readonly property bool searching: searchModel.active
     // Open now (whatever the host): the files are let go when it closes.
@@ -599,7 +599,7 @@ FocusScope {
 
                 ThemedText {
                     Layout.fillWidth: true
-                    text: StartMenu.capitalize(Qt.locale(Lang.localeName(root.lang)).toString(root.now, Lang.dateFormat(root.lang, "long")))
+                    text: StartMenu.capitalize(Constants.locale.toString(root.now, Lang.dateFormat(root.lang, "long")))
                     color: Theme.muted
                     elide: Text.ElideRight
                 }

@@ -8,14 +8,13 @@ import qs.Core.Components
 import qs.Core.Services
 import qs.Core.Windows
 import qs.Modules.KeybindsCheatSheet.Components
-import "../../Core/Utils/lang.js" as Lang
 import "keybinds.js" as KB
 
 AppWindow {
     id: root
 
     // The OS's language ("fr" or "en"), by toile's rule: toile's rows come in it, the rest follows.
-    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
+    readonly property string lang: Constants.lang
     // Minflair's rows wait for toile's (when toile is there) rather than show first and then lose
     // the ones toile replaces: the sheet is laid out once. Only while a request is out ("loading",
     // which always ends: ToileIpc's timeout), never on a toile that came back while the sheet was
