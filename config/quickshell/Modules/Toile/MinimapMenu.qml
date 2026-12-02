@@ -112,7 +112,7 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        radius: 10
+        radius: 8      // Constants.radiusControl (QtQuick only here)
         color: root.bgColor
         border.width: 1
         border.color: root.borderColor
@@ -152,7 +152,7 @@ FocusScope {
             height: root.rowHeight
             // The text (and its hint) alone: the menu's width.
             implicitWidth: label.implicitWidth + (hint.text !== "" ? hint.implicitWidth + 8 : 0)
-            radius: 6
+            radius: 4  // Constants.radiusSmall
             color: row.index === root.current && !row.off ? root.hoverColor : "transparent"
             onImplicitWidthChanged: Qt.callLater(root._measure)
 

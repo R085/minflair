@@ -6,8 +6,11 @@ import "minimap.js" as Mini
 // retours-4 L2: during toile's overview (`overview,1`), each saved place drawn on the canvas where
 // it is: the outline of the view it shows and its number, light, the current place in the accent.
 // Placed through toile's camera (`view`, live while it moves) from the scene's places
-// (minimap.js placeOnScreen). Under the windows (OverviewPlaces.qml, the Bottom layer) and never
-// taking a click: toile handles the overview's clicks.
+// (minimap.js placeOnScreen). Never taking a click: toile handles the overview's clicks.
+// OverviewPlaces.qml draws it twice (retours-6 MD): the outlines under the windows (`badges`
+// false, the Bottom layer), the numbers above them (`outlines` false, the Top layer), so that a
+// window never hides which place is where. The numbers are the minimap's pins (one style for one
+// object): a disc, the accent for the current place, Theme.muted for the others, the number in bg.
 //
 // It morphs in when `shown` turns on: each outline grows from its centre and fades in, one after
 // the other in their order (`appear`, instant with the animations off), and back out when it
@@ -18,6 +21,9 @@ Item {
     property var scene: null
     property var view: null
     property bool shown: false
+    // What this copy draws: the places' outlines, their numbers.
+    property bool outlines: true
+    property bool badges: true
     // 0 -> 1 as the places appear.
     property real appear: 0
     readonly property var places: (root.scene && root.scene.places) ? root.scene.places : []
@@ -52,31 +58,32 @@ Item {
             scale: 0.92 + 0.08 * place.t
 
             Rectangle {
+                visible: root.outlines
                 anchors.fill: parent
-                radius: Math.max(0, Math.min(Constants.frameRadius * place.scaleOfView, Math.min(width, height) / 2))
+                radius: Math.max(0, Math.min(Constants.radiusWindow * place.scaleOfView, Math.min(width, height) / 2))
                 color: place.isCurrent ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.06) : "transparent"
-                border.width: place.isCurrent ? 2 : 1.5
-                border.color: place.isCurrent ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.35)
+                border.width: place.isCurrent ? Constants.strokeIndicator : Constants.strokeFocus
+                border.color: place.isCurrent ? Theme.focus : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.35)
             }
 
             Rectangle {
                 id: badge
 
+                objectName: "overviewBadge" + place.modelData.n
+                visible: root.badges
                 x: Constants.sizeMd
                 y: Constants.sizeMd
                 width: Math.max(height, number.implicitWidth + Constants.sizeMd)
                 height: Constants.size2Xl + Constants.sizeXs
                 radius: height / 2
-                color: place.isCurrent ? Theme.accent : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.8)
-                border.width: place.isCurrent ? 0 : 1
-                border.color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.25)
+                color: place.isCurrent ? Theme.focus : Qt.tint(Theme.opaqueBg, Theme.muted)
 
                 Text {
                     id: number
 
                     anchors.centerIn: parent
                     text: String(place.modelData.n)
-                    color: place.isCurrent ? Theme.bg : Theme.fg
+                    color: Theme.opaqueBg
                     font.family: Constants.fontFamily
                     font.pixelSize: Constants.sizeLg
                     font.weight: Font.DemiBold
@@ -88,10 +95,11 @@ Item {
 
     }
 
+    // With toile's camera (it zooms out as they appear): its duration, its curve.
     Behavior on appear {
         NumberAnimation {
-            duration: Constants.animSlow
-            easing.type: Easing.OutQuint
+            duration: Constants.motionMedium
+            easing.type: Constants.easeStandard
         }
 
     }
