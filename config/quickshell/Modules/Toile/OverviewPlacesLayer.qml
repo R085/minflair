@@ -41,7 +41,7 @@ PanelWindow {
     } : null]
 
     readonly property bool editing: placesView.editing !== 0
-    readonly property var rects: placesView.badgeRects
+    readonly property var rects: placesView.inputRects
 
     color: "transparent"
     focusable: surface.editing
@@ -83,87 +83,268 @@ PanelWindow {
         onCleared: placesView.endEditing(false, "")
     }
 
-    // The pills, at most nine (one per workspace); nothing for the outlines.
+    // The pills, at most nine (one per workspace), each its capsule (a rectangle between two
+    // discs, whole pixels); nothing for the outlines.
     mask: Region {
         Region {
+            id: pill0
+
             readonly property var r: surface.rects[0]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill0.r ? pill0.r.x : 0
+                y: pill0.r ? pill0.r.y : 0
+                width: pill0.d
+                height: pill0.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill0.r ? pill0.r.x + pill0.r.w - pill0.d : 0
+                y: pill0.r ? pill0.r.y : 0
+                width: pill0.d
+                height: pill0.d
+            }
+
         }
 
         Region {
+            id: pill1
+
             readonly property var r: surface.rects[1]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill1.r ? pill1.r.x : 0
+                y: pill1.r ? pill1.r.y : 0
+                width: pill1.d
+                height: pill1.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill1.r ? pill1.r.x + pill1.r.w - pill1.d : 0
+                y: pill1.r ? pill1.r.y : 0
+                width: pill1.d
+                height: pill1.d
+            }
+
         }
 
         Region {
+            id: pill2
+
             readonly property var r: surface.rects[2]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill2.r ? pill2.r.x : 0
+                y: pill2.r ? pill2.r.y : 0
+                width: pill2.d
+                height: pill2.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill2.r ? pill2.r.x + pill2.r.w - pill2.d : 0
+                y: pill2.r ? pill2.r.y : 0
+                width: pill2.d
+                height: pill2.d
+            }
+
         }
 
         Region {
+            id: pill3
+
             readonly property var r: surface.rects[3]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill3.r ? pill3.r.x : 0
+                y: pill3.r ? pill3.r.y : 0
+                width: pill3.d
+                height: pill3.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill3.r ? pill3.r.x + pill3.r.w - pill3.d : 0
+                y: pill3.r ? pill3.r.y : 0
+                width: pill3.d
+                height: pill3.d
+            }
+
         }
 
         Region {
+            id: pill4
+
             readonly property var r: surface.rects[4]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill4.r ? pill4.r.x : 0
+                y: pill4.r ? pill4.r.y : 0
+                width: pill4.d
+                height: pill4.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill4.r ? pill4.r.x + pill4.r.w - pill4.d : 0
+                y: pill4.r ? pill4.r.y : 0
+                width: pill4.d
+                height: pill4.d
+            }
+
         }
 
         Region {
+            id: pill5
+
             readonly property var r: surface.rects[5]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill5.r ? pill5.r.x : 0
+                y: pill5.r ? pill5.r.y : 0
+                width: pill5.d
+                height: pill5.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill5.r ? pill5.r.x + pill5.r.w - pill5.d : 0
+                y: pill5.r ? pill5.r.y : 0
+                width: pill5.d
+                height: pill5.d
+            }
+
         }
 
         Region {
+            id: pill6
+
             readonly property var r: surface.rects[6]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill6.r ? pill6.r.x : 0
+                y: pill6.r ? pill6.r.y : 0
+                width: pill6.d
+                height: pill6.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill6.r ? pill6.r.x + pill6.r.w - pill6.d : 0
+                y: pill6.r ? pill6.r.y : 0
+                width: pill6.d
+                height: pill6.d
+            }
+
         }
 
         Region {
+            id: pill7
+
             readonly property var r: surface.rects[7]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
 
-            x: r ? r.x : 0
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill7.r ? pill7.r.x : 0
+                y: pill7.r ? pill7.r.y : 0
+                width: pill7.d
+                height: pill7.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill7.r ? pill7.r.x + pill7.r.w - pill7.d : 0
+                y: pill7.r ? pill7.r.y : 0
+                width: pill7.d
+                height: pill7.d
+            }
+
         }
 
         Region {
-            readonly property var r: surface.rects[8]
+            id: pill8
 
-            x: r ? r.x : 0
+            readonly property var r: surface.rects[8]
+            readonly property int d: r ? Math.min(r.h, r.w) : 0
+
+            x: r ? r.x + d / 2 : 0
             y: r ? r.y : 0
-            width: r ? r.w : 0
+            width: r ? r.w - d : 0
             height: r ? r.h : 0
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill8.r ? pill8.r.x : 0
+                y: pill8.r ? pill8.r.y : 0
+                width: pill8.d
+                height: pill8.d
+            }
+
+            Region {
+                shape: RegionShape.Ellipse
+                x: pill8.r ? pill8.r.x + pill8.r.w - pill8.d : 0
+                y: pill8.r ? pill8.r.y : 0
+                width: pill8.d
+                height: pill8.d
+            }
+
         }
 
     }

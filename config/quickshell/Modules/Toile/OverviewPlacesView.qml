@@ -16,11 +16,17 @@ import "overview_badge.js" as Badge
 // A named workspace (retours-7) has its name after its number in the same pill, cut short
 // (`nameMax` pixels, elided).
 // The numbers' copy (`interactive`, retours-7 parked) takes a click on a pill (the layer's input is
-// the pills only: `badgeRects`; toile takes every other click): once goes to that workspace
+// the pills only: `inputRects`; toile takes every other click): once goes to that workspace
 // (`gotoRequested`, as toile's own click there would), twice renames it in the pill (`canRename`:
 // toile has `names`): a short field with the keyboard, Enter saves (`renameRequested`; an empty
-// name clears it), Escape cancels, the overview ending cancels too. The single click waits for the
-// double-click interval (without `canRename` it goes at once): a double-click never goes there first.
+// name clears it), Escape cancels, and so does a click beside it, on another pill included (that
+// click does nothing else); the overview ending cancels too. The single click waits for the
+// double-click interval (without `canRename` it goes at once, and a double-click adds nothing): a
+// double-click never goes there first. A pill is exactly its capsule, on whole pixels: what takes
+// the click is what is drawn.
+// The pills take input once they stay put (`inputRects`, `settleMs` after the camera's last move;
+// none while it moves: a click there is toile's, on that workspace's view): their boxes change at
+// most once per event-loop turn (`badgeRects`), the layer's input region twice per movement.
 //
 // It morphs in when `shown` turns on: each outline grows from its centre and fades in, one after
 // the other in their order (`appear`, instant with the animations off), and back out when it
@@ -51,8 +57,14 @@ Item {
     // are rebuilt under it: a new scene).
     property int editing: 0
     property string editText: ""
-    // Each pill's box on the screen while it takes clicks, by number (index n - 1; null: none).
+    // Each pill's box on the screen while it takes clicks, by number (index n - 1; null: none),
+    // whole pixels: at most one change per event-loop turn.
     property var badgeRects: [null, null, null, null, null, null, null, null, null]
+    // What the layer takes as input: the boxes once they stay put, none while they move; while a
+    // name is edited, the boxes as they are.
+    property var inputRects: [null, null, null, null, null, null, null, null, null]
+    readonly property int settleMs: 120
+    property var _pending: null
     // 0 -> 1 as the places appear.
     property real appear: 0
     readonly property var places: (root.scene && root.scene.places) ? root.scene.places : []
@@ -62,24 +74,55 @@ Item {
     signal gotoRequested(int n)
     signal renameRequested(int n, string text)
 
+    function _sameRect(a, b) {
+        return a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h);
+    }
+
+    // Pill n's box: kept until the turn ends (one change for all the pills a frame moves).
     function _setBadgeRect(n, r) {
         if (n < 1 || n > 9)
             return ;
 
-        const old = root.badgeRects[n - 1];
-        if (old === r || (old && r && old.x === r.x && old.y === r.y && old.w === r.w && old.h === r.h))
+        const base = root._pending || root.badgeRects;
+        if (root._sameRect(base[n - 1], r))
             return ;
 
-        let rects = root.badgeRects.slice();
-        rects[n - 1] = r;
-        root.badgeRects = rects;
+        if (!root._pending)
+            root._pending = root.badgeRects.slice();
+
+        root._pending[n - 1] = r;
+        Qt.callLater(root._flushRects);
     }
 
-    // A click on pill n: at once without renaming, else after the double-click interval.
-    function pillClicked(n) {
-        if (!root.interactive || root.editing !== 0)
+    function _flushRects() {
+        const next = root._pending;
+        root._pending = null;
+        if (!next || next.every((r, i) => root._sameRect(r, root.badgeRects[i])))
             return ;
 
+        root.badgeRects = next;
+        if (root.editing !== 0) {
+            root.inputRects = next;
+            return ;
+        }
+        if (root.inputRects.some((r) => r !== null))
+            root.inputRects = [null, null, null, null, null, null, null, null, null];
+
+        settleTimer.restart();
+    }
+
+    // A click on pill n: at once without renaming, else after the double-click interval. While a
+    // name is edited, a click on another pill is a click beside the field: it cancels, and that
+    // click (or double-click) does nothing else.
+    function pillClicked(n) {
+        if (!root.interactive || swallowTimer.running)
+            return ;
+
+        if (root.editing !== 0) {
+            root.endEditing(false, "");
+            swallowTimer.restart();
+            return ;
+        }
         if (!root.canRename) {
             root.gotoRequested(n);
             return ;
@@ -88,13 +131,15 @@ Item {
         clickTimer.restart();
     }
 
+    // Its first click went already (pillClicked): only the rename is left to a double-click.
     function pillDoubleClicked(n) {
         clickTimer.stop();
-        if (!root.interactive)
+        if (!root.interactive || !root.canRename || swallowTimer.running)
             return ;
 
-        if (!root.canRename) {
-            root.gotoRequested(n);
+        if (root.editing !== 0) {
+            root.endEditing(false, "");
+            swallowTimer.restart();
             return ;
         }
         root.startEditing(n);
@@ -158,6 +203,21 @@ Item {
     }
     Component.onCompleted: root.appear = root.shown ? 1 : 0
 
+    // The pills stayed put: they take input.
+    Timer {
+        id: settleTimer
+
+        interval: root.settleMs
+        onTriggered: root.inputRects = root.badgeRects
+    }
+
+    // The rest of a click that closed a field (its second click): nothing.
+    Timer {
+        id: swallowTimer
+
+        interval: Qt.styleHints.mouseDoubleClickInterval
+    }
+
     Timer {
         id: clickTimer
 
@@ -213,11 +273,16 @@ Item {
             readonly property real badgeW: (place.name !== "" || place.editing) ? number.implicitWidth + Constants.sizeXs + place.nameW + Constants.sizeMd + Constants.sizeXs : Math.max(place.badgeH, number.implicitWidth + Constants.sizeMd)
             readonly property var badgeAt: (root.badges && place.r) ? Badge.place(place.r, place.badgeW, place.badgeH, Constants.sizeMd, root.safeRect, root.avoidRects) : null
             // The pill's box while it takes clicks (the layer's input).
+            // The pill on whole pixels (its capsule is the region the layer takes).
+            readonly property int pillX: place.badgeAt ? Math.round(place.badgeAt.x) : 0
+            readonly property int pillY: place.badgeAt ? Math.round(place.badgeAt.y) : 0
+            readonly property int pillW: Math.ceil(place.badgeW)
+            readonly property int pillH: Math.ceil(place.badgeH)
             readonly property var inputBox: (root.interactive && root.shown && place.visible && place.badgeAt) ? {
-                "x": Math.floor(place.badgeAt.x),
-                "y": Math.floor(place.badgeAt.y),
-                "w": Math.ceil(place.badgeW) + 1,
-                "h": Math.ceil(place.badgeH) + 1
+                "x": place.pillX,
+                "y": place.pillY,
+                "w": place.pillW,
+                "h": place.pillH
             } : null
 
             function beginEditing() {
@@ -245,10 +310,10 @@ Item {
 
                 objectName: "overviewBadge" + place.modelData.n
                 visible: place.badgeAt !== null
-                x: place.badgeAt ? place.badgeAt.x - place.x : 0
-                y: place.badgeAt ? place.badgeAt.y - place.y : 0
-                width: place.badgeW
-                height: place.badgeH
+                x: place.pillX - place.x
+                y: place.pillY - place.y
+                width: place.pillW
+                height: place.pillH
                 radius: height / 2
                 color: place.isCurrent ? Theme.focus : Qt.tint(Theme.opaqueBg, Theme.muted)
 
@@ -296,6 +361,14 @@ Item {
                     acceptedButtons: Qt.LeftButton
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.pillClicked(place.modelData.n)
+                    // The capsule only, as the layer's region (its corners are the canvas).
+                    containmentMask: QtObject {
+                        function contains(point: point): bool {
+                            const r = badge.height / 2;
+                            const cx = Math.min(Math.max(point.x, r), badge.width - r);
+                            return point.y >= 0 && point.y <= badge.height && (point.x - cx) * (point.x - cx) + (point.y - r) * (point.y - r) <= r * r;
+                        }
+                    }
                     onDoubleClicked: root.pillDoubleClicked(place.modelData.n)
                 }
 

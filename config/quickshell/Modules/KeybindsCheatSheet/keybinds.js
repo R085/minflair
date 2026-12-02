@@ -269,6 +269,8 @@ var CAPS = {
     "middle click": { icon: "mouse-middle", label: "", fr: "clic milieu", en: "middle click" },
     "clic": { icon: "mouse-left", label: "", fr: "clic", en: "click" },
     "click": { icon: "mouse-left", label: "", fr: "clic", en: "click" },
+    "double-clic": { icon: "mouse-left", label: "×2", fr: "double-clic", en: "double-click" },
+    "double-click": { icon: "mouse-left", label: "×2", fr: "double-clic", en: "double-click" },
     "lclick": { icon: "mouse-left", label: "", fr: "clic gauche", en: "left click" },
     "rclick": { icon: "mouse-right", label: "", fr: "clic droit", en: "right click" },
     "flèches": { label: "↕ ↔", fr: "flèches", en: "arrows" },

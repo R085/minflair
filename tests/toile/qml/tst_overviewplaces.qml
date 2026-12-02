@@ -47,6 +47,12 @@ Item {
             compare(view.appear, 0);
         }
 
+        // The pills' input once they stay put (settleMs after their last move).
+        function settledRect(n) {
+            tryVerify(() => interactiveView.inputRects[n - 1] !== null, 1000, "pill " + n + " takes input");
+            return interactiveView.inputRects[n - 1];
+        }
+
         function cleanupTestCase() {
             Constants.durationFactor = 1;
         }
@@ -134,9 +140,9 @@ Item {
             interactiveView.shown = true;
             gotoSpy.clear();
             renameSpy.clear();
-            const r = interactiveView.badgeRects[0];
-            verify(r && r.w > 0 && r.h > 0, "place 1's pill takes input: " + JSON.stringify(r));
-            compare(interactiveView.badgeRects[1], null, "place 2 has no pill shown (out of the safe rect)");
+            const r = settledRect(1);
+            verify(r.w > 0 && r.h > 0, "place 1's pill takes input: " + JSON.stringify(r));
+            compare(interactiveView.inputRects[1], null, "place 2 has no pill shown (out of the safe rect)");
             mouseClick(interactiveScene, r.x + r.w / 2, r.y + r.h / 2);
             compare(gotoSpy.count, 0, "not at once: a double-click may follow");
             gotoSpy.wait(Qt.styleHints.mouseDoubleClickInterval + 500);
@@ -149,7 +155,7 @@ Item {
             interactiveView.names = ["Mails", "", "", "", "", "", "", "", ""];
             gotoSpy.clear();
             renameSpy.clear();
-            const r = interactiveView.badgeRects[0];
+            const r = settledRect(1);
             mouseDoubleClickSequence(interactiveScene, r.x + r.w / 2, r.y + r.h / 2);
             compare(interactiveView.editing, 1);
             const field = findChild(interactiveView, "overviewBadgeField1");
@@ -157,7 +163,7 @@ Item {
             compare(field.text, "Mails");
             compare(field.selectedText, "Mails", "all selected: typing replaces it");
             verify(!findChild(interactiveView, "overviewBadgeName1").visible);
-            verify(interactiveView.badgeRects[0].w >= interactiveView.nameMax, "the pill makes room for the field");
+            tryVerify(() => interactiveView.inputRects[0].w >= interactiveView.nameMax, 1000, "the pill makes room for the field, at once");
             keyClick(Qt.Key_T);
             keyClick(Qt.Key_O);
             keyClick(Qt.Key_I);
@@ -210,7 +216,7 @@ Item {
             interactiveView.startEditing(7);
             interactiveView.scene = { current: 2, places: [{ n: 1, x: 0, y: 0, zoom: 1 }] };
             compare(interactiveView.editing, 0);
-            compare(interactiveView.badgeRects[6], null, "its pill no longer takes input");
+            tryCompare(interactiveView.badgeRects, "6", null, 1000, "its pill no longer takes input");
             interactiveView.scene = scene0;
             interactiveView.startEditing(1);
             interactiveView.badges = false;
@@ -219,13 +225,78 @@ Item {
             compare(renameSpy.count, 0);
         }
 
+        // Review r9-parked: what takes the click is the drawn capsule, on whole pixels.
+        function test_the_pill_is_its_capsule_on_whole_pixels() {
+            interactiveView.shown = true;
+            gotoSpy.clear();
+            const r = settledRect(1);
+            const badge = findChild(interactiveView, "overviewBadge1");
+            const at = badge.mapToItem(interactiveScene, 0, 0);
+            compare(at.x, r.x);
+            compare(at.y, r.y);
+            compare(badge.width, r.w);
+            compare(badge.height, r.h);
+            verify(Number.isInteger(r.x) && Number.isInteger(r.y) && Number.isInteger(r.w) && Number.isInteger(r.h), JSON.stringify(r));
+            mouseClick(interactiveScene, r.x + 1, r.y + 1);            // a corner, outside the capsule
+            mouseClick(interactiveScene, r.x + r.w + 1, r.y + r.h / 2); // right of it
+            wait(Qt.styleHints.mouseDoubleClickInterval + 200);
+            compare(gotoSpy.count, 0, "the corners and beyond are the canvas");
+            mouseClick(interactiveScene, r.x + r.w - 2, r.y + r.h / 2); // its right end, inside
+            gotoSpy.wait(Qt.styleHints.mouseDoubleClickInterval + 500);
+        }
+
+        // While a name is edited, a click or a double-click on another pill is a click beside
+        // the field: cancelled, nothing else (no navigation, no other field).
+        function test_another_pill_while_editing_cancels_only() {
+            interactiveView.shown = true;
+            gotoSpy.clear();
+            renameSpy.clear();
+            const r7 = settledRect(7);
+            interactiveView.startEditing(1);
+            keyClick(Qt.Key_A);
+            mouseDoubleClickSequence(interactiveScene, r7.x + r7.w / 2, r7.y + r7.h / 2);
+            compare(interactiveView.editing, 0, "no field");
+            wait(Qt.styleHints.mouseDoubleClickInterval + 200);
+            compare(gotoSpy.count, 0, "no navigation");
+            compare(renameSpy.count, 0, "nothing saved");
+            interactiveView.startEditing(1);
+            mouseClick(interactiveScene, r7.x + r7.w / 2, r7.y + r7.h / 2);
+            compare(interactiveView.editing, 0);
+            wait(Qt.styleHints.mouseDoubleClickInterval + 200);
+            compare(gotoSpy.count, 0);
+            mouseClick(interactiveScene, r7.x + r7.w / 2, r7.y + r7.h / 2);
+            gotoSpy.wait(Qt.styleHints.mouseDoubleClickInterval + 500);
+            compare(gotoSpy.signalArguments[0][0], 7, "afterwards, a click goes there again");
+        }
+
+        // Review r9-parked M2: while the camera moves, the pills' boxes change once per frame at
+        // most, and the layer's input twice per movement (none while it moves, the boxes once
+        // they stay put). Before: 87 box changes over these 30 frames (each pill on its own).
+        function test_input_region_changes_twice_per_movement() {
+            interactiveView.shown = true;
+            settledRect(1);
+            rectsSpy.clear();
+            inputSpy.clear();
+            for (let i = 1; i <= 30; i++) {
+                interactiveView.view = { x: -1000 + i * 4, y: -500, zoom: 0.25, w: 1920, h: 1080 };
+                wait(16);
+            }
+            verify(rectsSpy.count <= 30, "boxes: " + rectsSpy.count);
+            compare(inputSpy.count, 1, "none while it moves");
+            for (let i = 0; i < 9; i++)
+                compare(interactiveView.inputRects[i], null);
+            tryCompare(inputSpy, "count", 2, 1000);
+            verify(interactiveView.inputRects[0] !== null, "the pills once they stay put");
+            interactiveView.view = { x: -1000, y: -500, zoom: 0.25, w: 1920, h: 1080 };
+        }
+
         function test_without_names_a_click_goes_at_once() {
             interactiveView.shown = true;
             interactiveView.canRename = false;
             gotoSpy.clear();
-            const r = interactiveView.badgeRects[0];
+            const r = settledRect(1);
             mouseDoubleClickSequence(interactiveScene, r.x + r.w / 2, r.y + r.h / 2);
-            verify(gotoSpy.count >= 1, "goes there at once");
+            compare(gotoSpy.count, 1, "goes there at once, once");
             compare(interactiveView.editing, 0, "no field");
             interactiveView.canRename = true;
         }
@@ -261,6 +332,20 @@ Item {
 
             target: interactiveView
             signalName: "gotoRequested"
+        }
+
+        SignalSpy {
+            id: rectsSpy
+
+            target: interactiveView
+            signalName: "badgeRectsChanged"
+        }
+
+        SignalSpy {
+            id: inputSpy
+
+            target: interactiveView
+            signalName: "inputRectsChanged"
         }
 
         SignalSpy {

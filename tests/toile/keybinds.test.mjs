@@ -64,6 +64,7 @@ const DOC = [
     ["Vue globale", "MOD + Z, MOD + CTRL + ↑", "Basculer la vue globale", "4 doigts ↑"],
     ["Vue globale", "MOD + CTRL + ↓, Échap", "Quitter la vue globale", "4 doigts ↓"],
     ["Vue globale", "Clic", "Rejoindre fenêtre ou lieu", "Toucher"],
+    ["Vue globale", "Double-clic", "Renommer l'espace (numéro)", "Toucher deux fois"],
     ["Lieux", "MOD + 1…9", "Aller au lieu N", ""],
     ["Lieux", "MOD + CTRL + ← / →", "Lieu précédent / suivant", "4 doigts ← / →"],
     ["Lieux", "MOD + CTRL + 1…9", "Enregistrer le lieu N", ""],
@@ -90,6 +91,7 @@ const DOC_EN = [
     ["Overview", "MOD + Z, MOD + CTRL + ↑", "Toggle overview", "4 fingers ↑"],
     ["Overview", "MOD + CTRL + ↓, Esc", "Leave overview", "4 fingers ↓"],
     ["Overview", "Click", "Go to window or place", "Tap"],
+    ["Overview", "Double-click", "Rename workspace (number)", "Double tap"],
     ["Places", "MOD + 1…9", "Go to place N", ""],
     ["Places", "MOD + CTRL + ← / →", "Previous / next place", "4 fingers ← / →"],
     ["Places", "MOD + CTRL + 1…9", "Save place N", ""],
@@ -210,6 +212,9 @@ test("toile_section_in_the_cheat_sheet_shape", () => {
     assert.equal(caps(row("Glisser la vue")), "[Super] + [<mouse-middle>] , [<mouse-middle>]");
     assert.equal(caps(row("Zoomer au curseur")), "[Super] + [<mouse-middle>↕]");
     assert.equal(caps(row("Rejoindre fenêtre ou lieu")), "[<mouse-left>]");
+    // Minflair's rename in the overview (toile lists it): the left button, twice.
+    assert.equal(caps(row("Renommer l'espace (numéro)")), "[<mouse-left>×2]");
+    assert.equal(row("Renommer l'espace (numéro)").uiElements[0].text, "double-clic");
     assert.equal(caps(row("Décaler d'une demi-vue")), "[Super] + [Ctrl] + [Alt] + [↕ ↔]");
     assert.equal(caps(row("Lieu précédent / suivant")), "[Super] + [Ctrl] + [←] / [→]");
     assert.equal(caps(row("Zoomer / dézoomer")), "[Super] + [=] / [Super] + [)]");
@@ -228,6 +233,8 @@ test("toile_section_in_the_cheat_sheet_shape", () => {
     const en = K.toileSection(TOILE_EN, "en");
     const rowEn = (action) => en.binds.find((b) => b.desc === action);
     assert.equal(caps(rowEn("Leave overview")), "[Super] + [Ctrl] + [↓] , [Esc]");
+    assert.equal(caps(rowEn("Rename workspace (number)")), "[<mouse-left>×2]");
+    assert.equal(rowEn("Rename workspace (number)").uiElements[0].text, "double-click");
     assert.equal(caps(rowEn("Zoom at cursor")), "[Super] + [<mouse-middle>↕]");
     same(rowEn("Drag the view").uiElements.filter((e) => e.icon).map((e) => e.text), ["middle click", "middle click"]);
     assert.equal(rowEn("Zoom at cursor").gestureLabel, "2 ↕ / pinch");
