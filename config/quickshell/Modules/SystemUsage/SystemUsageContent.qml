@@ -9,10 +9,27 @@ Item {
     property var widget: null
     readonly property real defaultWidth: 650
 
+    // The live figures run only while this shows (SystemStats' daemon, counted by its views).
+    property bool _holdsStats: false
+
+    function _holdStats(on) {
+        if (on === root._holdsStats)
+            return ;
+
+        root._holdsStats = on;
+        if (on)
+            SystemStats.acquire();
+        else
+            SystemStats.release();
+    }
+
     implicitWidth: defaultWidth
     implicitHeight: mainLayout.implicitHeight
     width: implicitWidth
     height: implicitHeight
+    onVisibleChanged: root._holdStats(root.visible)
+    Component.onCompleted: root._holdStats(root.visible)
+    Component.onDestruction: root._holdStats(false)
 
     ColumnLayout {
         id: mainLayout

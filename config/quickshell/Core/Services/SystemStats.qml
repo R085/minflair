@@ -34,7 +34,32 @@ Item {
     property string gpuVram: "GPU Active"
     property var disks: []
 
+    // The live figures (CPU, memory, GPU, disks) come from a daemon that runs only while someone
+    // shows them (perf audit 7): each view calls acquire() when it shows and release() when it
+    // hides; the first starts the daemon, the last stops it. The static facts are read once.
+    property int _users: 0
+
+    function acquire() {
+        root._users++;
+        if (root._users === 1)
+            root.updateDaemon();
+
+    }
+
+    function release() {
+        if (root._users === 0)
+            return ;
+
+        root._users--;
+        if (root._users === 0)
+            statsProc.running = false;
+
+    }
+
     function updateDaemon() {
+        if (root._users === 0)
+            return ;
+
         statsProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/get_processes.py", String(SystemInfoService.performanceInterval), "cpu", "--daemon", "--no-processes"];
         statsProc.running = false;
         statsProc.running = true;
@@ -44,12 +69,11 @@ Item {
         if (!staticInfoProc.running)
             staticInfoProc.running = true;
 
-        updateDaemon();
     }
 
     Connections {
         function onPerformanceIntervalChanged() {
-            updateDaemon();
+            root.updateDaemon();
         }
 
         target: SystemInfoService

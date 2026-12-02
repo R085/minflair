@@ -1,4 +1,5 @@
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import qs.Core
@@ -66,25 +67,16 @@ Item {
 
     }
 
-    Process {
-        id: checkLockProc
+    // pacman's lock (/var/lib/pacman/db.lck) while it runs: the folder is watched (inotify), never
+    // polled (perf audit 7).
+    FolderListModel {
+        id: pacmanLock
 
-        command: ["test", "-f", "/var/lib/pacman/db.lck"]
-        onExited: (code) => {
-            updateService.isSystemUpdating = (code === 0);
-        }
-    }
-
-    Timer {
-        id: lockCheckTimer
-
-        interval: updateService.isSystemUpdating || AppState.activeWidget === "packageManager" ? 1500 : 10000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            checkLockProc.running = true;
-        }
+        folder: "file:///var/lib/pacman"
+        nameFilters: ["db.lck"]
+        showDirs: false
+        showHidden: true
+        onCountChanged: updateService.isSystemUpdating = pacmanLock.count > 0
     }
 
     Timer {
