@@ -148,6 +148,31 @@ function _centred(r, sw) {
     return (sw - w) % 2 === 0 ? w : w + 1;
 }
 
+// The convex frame in four Top layers (split T6), its one path (ConvexFrameBezel) drawn in each and
+// cut by each one's box, edge to edge (an overlap would draw the frame's alpha, or its shadow,
+// twice): the top band (Minflair's `quickshell` layer, with the bar and its capsule: from the top
+// edge down to `top`, more while the capsule or the bubbles need it), the side bands
+// (`minflair-frame-left` / `-right`: `side` wide, from `top` down to `bottom` above the screen's
+// bottom edge) and the bottom band (`minflair-frame-bottom`: `bottom` high, the whole width).
+// o: {bezel, bar (the frame's top edge at rest: the bar's height), radius (the inner corners'),
+// overlap (FrameCurve.OVERLAP), shadow (the room a shadow takes past what casts it: 0 without
+// Hyprland's)}. The inner corners lie whole in the top and the bottom bands, as do the shadows they
+// cast; the side bands hold their band and its shadow. Each cut is a multiple of CUT (whole
+// physical pixels at the usual scales); the top one a multiple of STEP too, the top band's height
+// at rest (the size it asks for is rounded up to STEP: it then meets the side bands exactly).
+// Returns {top, bottom, side}.
+function frameCuts(o) {
+    var b = Math.max(0, _num(o && o.bezel)), bar = Math.max(0, _num(o && o.bar));
+    var corner = Math.max(0, _num(o && o.radius)) + Math.max(0, _num(o && o.overlap));
+    var shadow = Math.max(0, _num(o && o.shadow));
+    var down = Math.max(corner, shadow);
+    return {
+        top: ceilTo(ceilTo(bar + down, CUT), STEP),
+        bottom: ceilTo(b + down, CUT),
+        side: ceilTo(b + shadow, CUT)
+    };
+}
+
 // The layer's top-left corner on the screen, for its size and its anchors.
 function origin(edge, size, screen) {
     var e = EDGES[edge] || EDGES["top-left"];

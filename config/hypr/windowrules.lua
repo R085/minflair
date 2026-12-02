@@ -48,12 +48,16 @@ hl.window_rule({ match = { title = "^Minflair Keybinds Cheat Sheet$" }, float = 
 hl.window_rule({ match = { title = "^Minflair Package Manager" }, float = true, size = "1300 800", center = true })
 hl.window_rule({ match = { title = "^Minflair Pomodoro" }, float = true, size = "1100 700", center = true })
 
+-- Minflair's own layers. The convex HUD's top band (`quickshell`, split T6) resizes with its capsule:
+-- `no_anim` as the split's layers below (`animation = "off"` alone still animates a resize, the
+-- buffer stretched).
 hl.layer_rule({
 	match = { namespace = "quickshell" },
 	blur = true,
 	xray = false,
 	ignore_alpha = 0.45,
 	animation = "off",
+	no_anim = true,
 })
 
 -- The convex HUD in several Top layers (its split, perf audit n° 3): their stacking is fixed here, by

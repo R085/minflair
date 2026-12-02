@@ -19,6 +19,12 @@ Item {
     readonly property real rightWidth: rightSection.width
     readonly property real centerWidth: convexCenter.currentWidth
     readonly property real centerHeight: convexCenter.currentHeight
+    // The most the capsule takes down from the top while it moves (with its row's tooltip), and
+    // whether it is still (ConvexDesktop: the top band's layer).
+    readonly property real centerReach: convexCenter.reachHeight + convexCenter.tooltipRoom
+    readonly property bool centerSettled: convexCenter.settled
+    // Bubbles are on screen (shown, or still leaving).
+    readonly property bool bubblesPresent: bubbles.present
     readonly property real centerX: Math.round((root.width - centerWidth) / 2)
     readonly property bool isOccupied: convexCenter.isOccupied
     readonly property bool isExpanded: true

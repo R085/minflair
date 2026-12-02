@@ -179,3 +179,27 @@ test("keyboard_owner_is_the_last_panel_opened", () => {
     assert.equal(own(["dashboard"], { minimap: true }), "menu", "a panel before the minimap");
     assert.equal(H.keyboardOwner(null, null), "");
 });
+
+// Split T6: the frame's four layers, edge to edge on cut lines.
+test("frame_cuts_hold_the_corners_and_the_shadows", () => {
+    // Minflair's defaults: an 8 px band, a 40 px bar, the windows' 32 px corner, 1 px overlap.
+    const plain_ = H.frameCuts({ bezel: 8, bar: 40, radius: 32, overlap: 1, shadow: 0 });
+    same(plain_, { top: 80, bottom: 44, side: 8 });
+    // Hyprland's shadows (range 8, and the light edge's 4): the side bands hold the shadow they cast.
+    same(H.frameCuts({ bezel: 8, bar: 40, radius: 32, overlap: 1, shadow: 12 }), { top: 80, bottom: 44, side: 20 });
+    // A wide shadow passes the corners: the cuts hold it.
+    same(H.frameCuts({ bezel: 8, bar: 40, radius: 8, overlap: 1, shadow: 30 }), { top: 80, bottom: 40, side: 40 });
+    for (const o of [{ bezel: 8, bar: 40, radius: 13, overlap: 1, shadow: 0 }, { bezel: 6, bar: 33, radius: 21, overlap: 1, shadow: 9 },
+                     { bezel: 0, bar: 0, radius: 0, overlap: 0, shadow: 0 }]) {
+        const c = H.frameCuts(o);
+        for (const v of [c.top, c.bottom, c.side])
+            assert.equal(v % H.CUT, 0, JSON.stringify([o, c]));
+        assert.equal(c.top % H.STEP, 0, "the top band's height at rest");
+        assert.ok(c.top >= o.bar + o.radius + o.overlap && c.top >= o.bar + o.shadow, "the top corners and their shadow");
+        assert.ok(c.bottom >= o.bezel + o.radius + o.overlap && c.bottom >= o.bezel + o.shadow, "the bottom corners");
+        assert.ok(c.side >= o.bezel + o.shadow, "a side band and its shadow");
+        // The top band at rest asks for exactly its cut: it meets the side bands.
+        assert.equal(H.sizeFor("top", { x: 0, y: 0, w: 1920, h: c.top }, screen).h, Math.max(1, c.top));
+    }
+    same(H.frameCuts(null), { top: 0, bottom: 0, side: 0 });
+});

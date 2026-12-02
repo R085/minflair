@@ -117,6 +117,18 @@ Item {
     readonly property real stackH: baseH + launcherH * launcherProgress
     readonly property real currentWidth: Math.round(stackW + (smoothExpandedW - stackW) * openProgress)
     readonly property real currentHeight: Math.round(stackH + (smoothExpandedH - stackH) * openProgress)
+    // The height it goes to (currentHeight at the ends of its motions), the most it takes while it
+    // moves, and whether it is still: the top band's layer (ConvexDesktop) grows at once to hold
+    // where the capsule goes, and shrinks once it is still.
+    readonly property real targetHeight: {
+        const notifT = (hasActiveNotifications && !notifLayer.isRemovingNotif) ? 1 : 0;
+        const stack = idleH + (notifH - idleH) * notifT + (launcherWanted ? launcherH : 0);
+        return Math.round(isOpen ? expandedH : stack);
+    }
+    readonly property real reachHeight: Math.max(currentHeight, targetHeight)
+    readonly property bool settled: Math.abs(currentHeight - targetHeight) < 0.5
+    // The room under it a tooltip of its mini launcher's row takes (CapsuleLauncher: under the icon).
+    readonly property real tooltipRoom: (launcherWanted || launcherProgress > 0.001) ? Constants.size4Xl + Constants.sizeXs : 0
     // The notch's bottom corners: the bar's (sizeLg) at rest and with a notification, the frame's
     // (Constants.frameRadius, the windows' one, as the sidebars' and the drawer's) once its panel or
     // its row is open.

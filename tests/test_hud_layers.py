@@ -99,6 +99,19 @@ class HudLayerTests(unittest.TestCase):
             if name in order:
                 self.assertIn(name, rules)
 
+    def test_the_top_band_never_animates_a_resize(self):
+        # Split T6: the `quickshell` layer is the top band, sized to its capsule; `animation = "off"`
+        # alone still animates a resize (its buffer stretched), as for the split's layers.
+        text = RULES.read_text(encoding="utf-8")
+        rule = re.search(r'hl\.layer_rule\(\{\s*match = \{ namespace = "quickshell" \},(.*?)\}\)', text, re.S)
+        self.assertIsNotNone(rule, "the quickshell layer rule")
+        self.assertRegex(rule.group(1), r"\bno_anim = true\b")
+        # The frame's bands: one layer each, named in HUD_LAYERS (and HudLayer.js ORDER).
+        names = qml_names()
+        for name in ("minflair-frame-left", "minflair-frame-right", "minflair-frame-bottom"):
+            self.assertIn(name, names, f"{name}: no layer of that name")
+            self.assertIn(name, lua_layers(text))
+
     def test_toile_session_declares_the_same(self):
         session = TOILE / "lua" / "toile" / "session.lua"
         if not session.is_file():
@@ -138,8 +151,9 @@ class HudLayerTests(unittest.TestCase):
         catcher = desktop[desktop.index("HudLayer {"):desktop.index("ConvexExclusions {")]
         self.assertIn("layerName: Hud.OUTSIDE", catcher)
         self.assertEqual(re.findall(r"acceptedButtons:\s*([^\n]+)", catcher), ["Qt.LeftButton | Qt.RightButton"])
-        self.assertIn("windows: root.keyboardIn ? [root.keyboardLayer, root, outsideLayer].concat(convexPanels.panelLayers", desktop,
-                      "the catcher and the panels' layers are in the panel's focus grab, the keyboard's layer first")
+        self.assertIn("windows: root.keyboardIn ? [root.keyboardLayer, root, outsideLayer, frameLeft, frameRight, frameBottom]"
+                      ".concat(convexPanels.panelLayers", desktop,
+                      "the catcher, the frame's and the panels' layers are in the panel's focus grab, the keyboard's layer first")
         sidebar = _code((CONFIG / "Core" / "Windows" / "SidebarWindow.qml").read_text(encoding="utf-8"))
         beside = re.search(r"MouseArea \{\s*anchors\.fill: parent\s*acceptedButtons: ([^\n]+)\n\s*enabled: root\.isOpen\s*onClicked: root\.close\(\)", sidebar)
         self.assertIsNotNone(beside, "SidebarWindow's click beside the panel")

@@ -9,10 +9,20 @@ import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar
 import qs.Modules.Bar.Components
+import "../../../../Core/Utils/FrameCurve.js" as FrameCurve
 import "../../../../Core/Utils/FrameMotion.js" as FrameMotion
 import "../../../../Core/Utils/HudLayer.js" as Hud
 import "../../../../Core/Utils/toile_proto.js" as Proto
 
+// The convex HUD's top band (split T6, perf audit n° 3): Minflair's `quickshell` Top layer, anchored
+// to the top edge, as tall as what it holds (the frame's top with its inner corners, the bar, the
+// capsule and its bubbles); the frame's other bands, the panels, the minimap and the outside catcher
+// are Top layers of their own (ConvexFrameBand, ConvexPanels, HudLayer), stacked by toile's
+// session's `order` rules (Minflair's windowrules HUD_LAYERS). In toile's session (its hello names
+// `hud_resize`: it draws a layer resized while it shows unstretched) the band follows what it holds:
+// it grows at once to where the capsule goes and shrinks once the capsule is still and the bubbles
+// gone. Otherwise (Hyprland alone, an older toile), and until the layers are seen in order, it
+// covers the screen as the single layer did (a resized layer would show a stretched frame).
 PanelWindow {
     id: root
 
@@ -89,6 +99,59 @@ PanelWindow {
     // then, and if the order is never right (Hyprland without toile's session and out of order),
     // this layer covers the screen while a panel is open, as before.
     readonly property bool outsideLayered: orderCheck.ordered
+    // The room a shadow takes past what casts it (Hyprland's: its blur, and the light edge's 4).
+    readonly property real shadowRoom: root.hudShadow ? HyprlandService.hyprShadowRange + 4 : 0
+    // Where the frame's four layers meet (HudLayer.js frameCuts): this band down to `top`, the side
+    // bands `side` wide between it and the bottom band, `bottom` high.
+    readonly property var frameCuts: Hud.frameCuts({
+        "bezel": root.bezelSize,
+        "bar": root.barHeight,
+        "radius": root.frameRadius,
+        "overlap": FrameCurve.OVERLAP,
+        "shadow": root.shadowRoom
+    })
+    readonly property real screenW: root.screen ? root.screen.width : 0
+    readonly property real screenH: root.screen ? root.screen.height : 0
+    // The band follows what it holds: toile draws it unstretched while it resizes, and the outside
+    // catcher takes the clicks beside a panel (otherwise this layer covers the screen then).
+    readonly property bool bandFollows: ToileService.hudResize && root.outsideLayered
+    // What the band holds ({x, y, w, h} of the screen), null when the convex style is gone.
+    readonly property var bandEnvelope: {
+        const full = {
+            "x": 0,
+            "y": 0,
+            "w": root.screenW,
+            "h": root.screenH
+        };
+        if (!root.isConvexMode && unifiedShadowGroup.opacity <= 0.001)
+            return null;
+
+        if (!root.bandFollows)
+            return full;
+
+        const room = 4 + root.shadowRoom;
+        let h = root.frameCuts.top;
+        const bar = barContainer.activeItem;
+        if (bar) {
+            h = Math.max(h, (bar.centerReach || 0) + room);
+            const b = bar.bubblesPresent ? bar.bubbleMask : null;
+            if (b)
+                h = Math.max(h, b.y + b.h + room);
+
+        }
+        const pop = HudPopups.unionIn(barContainer.Window.window);
+        if (pop)
+            h = Math.max(h, pop.y + pop.h);
+
+        return {
+            "x": 0,
+            "y": 0,
+            "w": root.screenW,
+            "h": h
+        };
+    }
+    // The band may shrink: the capsule is still and no bubble is on screen.
+    readonly property bool bandAtRest: !barContainer.activeItem || (barContainer.activeItem.centerSettled !== false && !barContainer.activeItem.bubblesPresent)
 
     function triggerStyleSwitch() {
         root.activeBarStyle = SettingsService.barStyle;
@@ -96,6 +159,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
+    implicitHeight: bandState.asked.h
     WlrLayershell.keyboardFocus: keyboardOwner === "capsule" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     focusable: keyboardOwner === "capsule"
     color: "transparent"
@@ -159,7 +223,7 @@ PanelWindow {
         // enters the pointer there at a point outside it, and its panel never gets the hover of a
         // row born under a still pointer.
         active: (root.needsFocus && (root.keyboardLayer === root || root.keyboardLayer.sized)) || root.minimapGrab
-        windows: root.keyboardIn ? [root.keyboardLayer, root, outsideLayer].concat(convexPanels.panelLayers.filter((w) => w !== root.keyboardLayer)) : [root.keyboardLayer]
+        windows: root.keyboardIn ? [root.keyboardLayer, root, outsideLayer, frameLeft, frameRight, frameBottom].concat(convexPanels.panelLayers.filter((w) => w !== root.keyboardLayer)) : [root.keyboardLayer]
         onCleared: {
             if (root.minimapGrab)
                 convexPanels.minimapDismiss();
@@ -170,9 +234,25 @@ PanelWindow {
 
     anchors {
         top: true
-        bottom: true
         left: true
         right: true
+    }
+
+    // The band's size: HudLayerState's rule (rounded up to 16, grown at once, shrunk at rest), at
+    // its cut at rest, the screen while it does not follow.
+    HudLayerState {
+        id: bandState
+
+        edge: "top"
+        screenSize: ({
+            "w": root.screenW,
+            "h": root.screenH
+        })
+        envelope: root.bandEnvelope
+        atRest: root.bandAtRest
+        width: root.width
+        height: root.height
+        live: root.bandFollows
     }
 
     ConvexFullscreenMotion {
@@ -206,8 +286,8 @@ PanelWindow {
         readonly property var screenRect: ({
             "x": 0,
             "y": 0,
-            "w": root.width,
-            "h": root.height
+            "w": root.screenW,
+            "h": root.screenH
         })
 
         layerName: Hud.OUTSIDE
@@ -231,10 +311,123 @@ PanelWindow {
         isExiting: root.isExiting
     }
 
+    // The frame's side and bottom bands, each in its own layer (under this band, over the panels):
+    // the frame's one path cut on frameCuts' lines, its shadow from a widened source.
+    ConvexFrameBand {
+        id: frameLeft
+
+        side: "left"
+        screen: root.screen
+        cuts: root.frameCuts
+        isShellReady: root.isShellReady
+        barHeight: Math.round(root.animatedBarHeight)
+        activeBarStyle: root.activeBarStyle
+        bezelSize: root.bezelSize
+        fsTransitionProg: root.fsTransitionProg
+        frameTop: root.frameTop
+        bandInset: root.isConvexMode ? root.bandInset : 0
+        inputOn: root.isConvexMode && !root.outsideUp
+        contentOpacity: unifiedShadowGroup.opacity
+        shadowOn: root.hudShadow
+        shadowColor: root.hudShadowColor
+        shadowBlurMax: HyprlandService.hyprShadowRange
+        shadowRoom: root.shadowRoom
+    }
+
+    ConvexFrameBand {
+        id: frameRight
+
+        side: "right"
+        screen: root.screen
+        cuts: root.frameCuts
+        isShellReady: root.isShellReady
+        barHeight: Math.round(root.animatedBarHeight)
+        activeBarStyle: root.activeBarStyle
+        bezelSize: root.bezelSize
+        fsTransitionProg: root.fsTransitionProg
+        frameTop: root.frameTop
+        bandInset: root.isConvexMode ? root.bandInset : 0
+        inputOn: root.isConvexMode && !root.outsideUp
+        contentOpacity: unifiedShadowGroup.opacity
+        shadowOn: root.hudShadow
+        shadowColor: root.hudShadowColor
+        shadowBlurMax: HyprlandService.hyprShadowRange
+        shadowRoom: root.shadowRoom
+    }
+
+    // The bottom band, with the minimap's active corner (its zone lives here, over the map's layer).
+    ConvexFrameBand {
+        id: frameBottom
+
+        side: "bottom"
+        screen: root.screen
+        cuts: root.frameCuts
+        isShellReady: root.isShellReady
+        barHeight: Math.round(root.animatedBarHeight)
+        activeBarStyle: root.activeBarStyle
+        bezelSize: root.bezelSize
+        fsTransitionProg: root.fsTransitionProg
+        frameTop: root.frameTop
+        bandInset: root.isConvexMode ? root.bandInset : 0
+        inputOn: root.isConvexMode && !root.outsideUp
+        extraInput: root.isConvexMode ? convexPanels.minimapCorner : null
+        contentOpacity: unifiedShadowGroup.opacity
+        shadowOn: root.hudShadow
+        shadowColor: root.hudShadowColor
+        shadowBlurMax: HyprlandService.hyprShadowRange
+        shadowRoom: root.shadowRoom
+    }
+
+    // The side bands' boxes are theirs: while this band is taller than its cut (the capsule, the
+    // bubbles; the screen when it does not follow) and casts Hyprland's shadow from the frame's whole
+    // path, what it draws there is cut away (a pixel drawn by two layers would show its alpha twice).
+    Item {
+        id: bandShare
+
+        visible: false
+        width: root.width
+        height: root.height
+        layer.enabled: bandCut.layer.enabled
+
+        Rectangle {
+            width: parent.width
+            height: Math.min(parent.height, root.frameCuts.top)
+            color: "white"
+        }
+
+        Rectangle {
+            x: root.frameCuts.side
+            y: root.frameCuts.top
+            width: Math.max(0, parent.width - 2 * root.frameCuts.side)
+            height: Math.max(0, Math.min(parent.height, root.screenH - root.frameCuts.bottom) - root.frameCuts.top)
+            color: "white"
+        }
+
+    }
+
+    // This band's share of the frame and its shadow (bandShare): cut only while it is taller than its
+    // cut with Hyprland's shadows on (without, the frame is cut at its line below: no shadow to keep).
+    Item {
+        id: bandCut
+
+        anchors.fill: parent
+        layer.enabled: root.hudShadow && root.height > root.frameCuts.top + 0.5
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: bandShare
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0
+        }
+
     Item {
         id: unifiedShadowGroup
 
-        anchors.fill: parent
+        // Widened past the band's bottom by a shadow's room (the frame goes on there: near the cut, its
+        // shadow is the whole frame's, as the side bands' is).
+        x: 0
+        y: 0
+        width: root.width
+        height: root.height + root.shadowRoom
         opacity: root.isConvexMode ? 1 : 0
         visible: root.isConvexMode || opacity > 0.001
         layer.enabled: root.hudShadow
@@ -245,6 +438,7 @@ PanelWindow {
             z: 1
             anchors.fill: parent
             screen: root.screen
+            cornerParent: frameBottom.screenItem
             contentOpacity: unifiedShadowGroup.opacity
             shadowOn: unifiedShadowGroup.layer.enabled
             shadowColor: root.hudShadowColor
@@ -258,17 +452,29 @@ PanelWindow {
             minimapPresence: root.fsTransitionProg
         }
 
-        ConvexFrameBezel {
-            id: shellFrameContainer
-
+        // The frame's top (its inner corners), laid out on the screen: cut at its line without
+        // Hyprland's shadows, whole with them (bandCut then cuts what the side bands draw).
+        Item {
             z: 10
-            hasFrame: true
-            isShellReady: root.isShellReady
-            barHeight: Math.round(root.animatedBarHeight)
-            activeBarStyle: root.activeBarStyle
-            bezelSize: root.bezelSize
-            fsTransitionProg: root.fsTransitionProg
-            frameTop: root.frameTop
+            width: parent.width
+            height: root.hudShadow ? parent.height : Math.min(parent.height, root.frameCuts.top)
+            clip: !root.hudShadow
+
+            ConvexFrameBezel {
+                id: shellFrameContainer
+
+                anchors.fill: undefined
+                width: root.screenW
+                height: root.screenH
+                hasFrame: true
+                isShellReady: root.isShellReady
+                barHeight: Math.round(root.animatedBarHeight)
+                activeBarStyle: root.activeBarStyle
+                bezelSize: root.bezelSize
+                fsTransitionProg: root.fsTransitionProg
+                frameTop: root.frameTop
+            }
+
         }
 
         Item {
@@ -344,6 +550,8 @@ PanelWindow {
 
     }
 
+    }
+
     // Resting the pointer at the top centre peeks the capsule's panel (AppState.peekCenter). A
     // direct child of the window (DwellZone's placement rule), above the bar so that a press on the
     // bar under it cancels the stay; passive, the bar keeps its clicks and its hover. Disabled over
@@ -372,6 +580,8 @@ PanelWindow {
             height: root.isConvexMode ? Math.max(0, Math.round(root.frameTop)) : 0
         }
 
+        // The side and bottom bands where this layer covers them (the frame's own layers take them
+        // below it: ConvexFrameBand), in screen coordinates; what lies past the band is cut.
         // Left border
         Region {
             x: 0
@@ -391,7 +601,7 @@ PanelWindow {
         // Bottom border
         Region {
             x: Math.round(root.bandInset)
-            y: root.height - Math.round(root.bandInset)
+            y: root.screenH - Math.round(root.bandInset)
             width: root.isConvexMode ? (root.width - 2 * Math.round(root.bandInset)) : 0
             height: root.isConvexMode ? Math.round(root.bandInset) : 0
         }
@@ -482,18 +692,6 @@ PanelWindow {
             y: r.y
             width: r.w
             height: r.h
-        }
-
-        // toile's minimap's active corner, while toile's canvas is on this screen: 8 x 8 (inside the
-        // bands already; its zone lives in this layer). The map itself is in its own layer
-        // (ConvexPanels).
-        Region {
-            readonly property var r: root.isConvexMode ? convexPanels.minimapCorner : null
-
-            x: r ? r.x : 0
-            y: r ? r.y : 0
-            width: r ? r.w : 0
-            height: r ? r.h : 0
         }
 
     }

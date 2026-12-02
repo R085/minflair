@@ -76,6 +76,9 @@ Item {
     // The bubbles' band at rest (parent coordinates), or null when the stack is empty or hidden:
     // the host puts it in its window's input mask.
     readonly property var maskRect: suspended ? null : _band
+    // Something of the stack is on screen (a bubble shown or leaving, the counter): a host that sizes
+    // its window to the bubbles keeps them whole until this is false.
+    readonly property bool present: rendered.count > 0 || _band !== null
     // The highest the band can be: maxShown bubbles, the counter and the gaps.
     readonly property real maxBandHeight: gap + maxShown * (maxBubbleHeight + gap) + counterHeight
 
