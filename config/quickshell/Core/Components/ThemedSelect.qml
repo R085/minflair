@@ -255,7 +255,7 @@ SettingRowTemplate {
                     leftPadding: Constants.sizeSm
                     rightPadding: Constants.sizeSm
                     visible: root.searchable
-                    placeholderText: "Search..."
+                    placeholderText: Constants.pick("Chercher…", "Search…")
                     font.pixelSize: Math.round(Constants.sizeSm * SettingsService.fontScale)
                     color: Theme.fg
                     selectionColor: Theme.accent

@@ -10,7 +10,8 @@ Item {
 
     property string label: ""
     property string icon: ""
-    property string suffix: "%"
+    // « 42 % » (no-break space) in French, "42%" in English.
+    property string suffix: Constants.pick("\u00a0%", "%")
     property int decimals: 0
     property color accentColor: Theme.accent
     property real from: 0

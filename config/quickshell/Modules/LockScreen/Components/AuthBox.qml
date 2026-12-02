@@ -260,7 +260,7 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
 
                 ThemedText {
-                    text: SystemStats.username || "User"
+                    text: SystemStats.username || Constants.pick("Utilisateur", "User")
                     customSize: Constants.sizeMd
                     font.bold: true
                     color: Theme.fg
@@ -343,7 +343,7 @@ Item {
                         ThemedText {
                             anchors.verticalCenter: parent.verticalCenter
                             verticalAlignment: Text.AlignVCenter
-                            text: "Type password to unlock..."
+                            text: Constants.pick("Mot de passe…", "Password…")
                             customSize: Constants.sizeSm
                             color: Theme.muted
                             opacity: passwordInput.activeFocus ? 0.9 : 0.6
@@ -354,7 +354,7 @@ Item {
                     ThemedText {
                         anchors.verticalCenter: parent.verticalCenter
                         verticalAlignment: Text.AlignVCenter
-                        text: "Verifying..."
+                        text: Constants.pick("Vérification…", "Verifying…")
                         customSize: Constants.sizeSm
                         color: Theme.accent
                         font.bold: true
@@ -513,7 +513,7 @@ Item {
         // Status text / hint
         ThemedText {
             Layout.alignment: Qt.AlignHCenter
-            text: rootBox.authFailed ? "Incorrect password. Please try again." : (rootBox.authenticating ? "Verifying credentials..." : "Press Enter to unlock • Esc to clear")
+            text: rootBox.authFailed ? Constants.pick("Mot de passe incorrect", "Wrong password") : (rootBox.authenticating ? Constants.pick("Vérification…", "Verifying…") : Constants.pick("Entrée\u00a0: déverrouiller • Échap\u00a0: effacer", "Enter: unlock • Esc: clear"))
             customSize: Constants.sizeXs + 3
             color: rootBox.authFailed ? Theme.accentComplementary : Theme.muted
             font.bold: rootBox.authFailed

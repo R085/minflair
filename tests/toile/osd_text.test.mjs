@@ -41,3 +41,21 @@ test("every_script_word_is_known", async () => {
     for (const w of sent)
         assert.notEqual(O.WORDS[w], undefined, w);
 });
+
+test("the_huds_french_notices_in_english", () => {
+    const P = loadQmlJs(join(root, "config/quickshell/Core/Utils/toile_proto.js"));
+    assert.equal(O.notice("en", P.OUTDATED_TEXT), "toile is out of date: restart the beta session for this.",
+                 "the very text toile_proto.js shows");
+    assert.equal(O.notice("fr", P.OUTDATED_TEXT), P.OUTDATED_TEXT);
+    assert.equal(O.notice("en", "Minflair bêta"), "Minflair beta");
+    assert.equal(O.notice("en", "Lieu 3 enregistré"), "Lieu 3 enregistré", "toile's own: as it comes");
+});
+
+test("the_notices_match_their_sources", async () => {
+    // The keys are the sources' texts: a source reworded would fall out of the table silently.
+    const { readFileSync } = await import("node:fs");
+    const toile = readFileSync(join(root, "config/quickshell/Core/Services/ToileService.qml"), "utf8");
+    const hypr = readFileSync(join(root, "config/quickshell/Core/Services/HyprlandService.qml"), "utf8");
+    assert.ok(toile.includes('"Minflair bêta"'));
+    assert.ok(hypr.includes('"Réglage non enregistré dans la bêta"'));
+});

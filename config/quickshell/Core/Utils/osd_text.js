@@ -40,3 +40,19 @@ function word(lang, text) {
         return s;
     return WORDS[s][lang === "fr" ? 0 : 1];
 }
+
+// The few one-line notices the HUD itself writes in French (toile_proto.js OUTDATED_TEXT, the beta's
+// greeting in ToileService, HyprlandService.hyprConfigLockedText), in English on an English
+// session. toile's own notices come already in the language and pass through.
+var NOTICES = {
+    "toile n'est pas à jour : relancez la session bêta pour cette fonction.": "toile is out of date: restart the beta session for this.",
+    "Minflair bêta": "Minflair beta",
+    "Réglage non enregistré dans la bêta": "Setting not saved in the beta"
+};
+
+function notice(lang, text) {
+    var s = String(text === undefined || text === null ? "" : text);
+    if (lang === "fr" || !Object.prototype.hasOwnProperty.call(NOTICES, s))
+        return s;
+    return NOTICES[s];
+}

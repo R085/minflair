@@ -6,7 +6,7 @@ import qs.Core.Components
 ColumnLayout {
     id: root
 
-    property string text: "Nothing here..."
+    property string text: Constants.pick("Rien ici", "Nothing here")
     property bool isAnimating: visible
     property string icon: "ghost"
     property string iconColor: Theme.muted

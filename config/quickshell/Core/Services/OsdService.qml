@@ -54,7 +54,7 @@ Item {
         if (!isFinite(duration))
             duration = 3000;
 
-        osdService.title = String(text);
+        osdService.title = OsdText.notice(Constants.lang, text);
         osdService.valueText = "";
         osdService.icon = "info";
         osdService.showProgress = false;

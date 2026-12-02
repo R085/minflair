@@ -9,7 +9,7 @@ FocusScope {
 
     property int customSize: Constants.sizeSm
     property alias text: searchInput.text
-    property string placeholderText: "Search..."
+    property string placeholderText: Constants.pick("Chercher…", "Search…")
     property int preferredHeight: Constants.size4Xl
     property bool showClearButton: true
     property bool autoFocus: true

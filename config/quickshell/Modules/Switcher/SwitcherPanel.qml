@@ -115,7 +115,7 @@ Item {
             objectName: "switcherPlaceholder"
             anchors.centerIn: parent
             visible: panel.windows.length === 0
-            text: panel.loading ? "Recherche des fenêtres…" : "Aucune fenêtre"
+            text: panel.loading ? (panel.lang === "en" ? "Finding windows…" : "Recherche des fenêtres…") : (panel.lang === "en" ? "No windows" : "Aucune fenêtre")
             color: Theme.muted
             font.family: Constants.fontFamily
             font.pixelSize: Constants.sizeMd
@@ -204,7 +204,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: row.modelData.title || row.modelData.cls || "Sans titre"
+                        text: row.modelData.title || row.modelData.cls || (panel.lang === "en" ? "Untitled" : "Sans titre")
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Theme.fg

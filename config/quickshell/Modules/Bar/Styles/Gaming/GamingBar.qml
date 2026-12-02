@@ -67,7 +67,7 @@ Item {
 
                 ThemedText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "GAMING"
+                    text: Constants.pick("JEU", "GAMING")
                     font.bold: true
                     customSize: Constants.sizeXs + 3
                     color: Theme.bg

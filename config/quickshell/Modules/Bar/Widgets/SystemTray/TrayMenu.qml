@@ -177,7 +177,7 @@ ColumnLayout {
         }
 
         ThemedText {
-            text: menuRoot.menuStack.length > 1 ? (menuRoot.menuStack[menuRoot.menuStack.length - 1].text || "Back") : menuRoot.title
+            text: menuRoot.menuStack.length > 1 ? (menuRoot.menuStack[menuRoot.menuStack.length - 1].text || Constants.pick("Retour", "Back")) : menuRoot.title
             customSize: Constants.sizeLg
             font.bold: true
             Layout.fillWidth: true
