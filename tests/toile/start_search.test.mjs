@@ -145,7 +145,7 @@ test("apps_by_name_then_command", () => {
     const apps = [
         { name: "Visual Studio Code", exec: "/usr/bin/code --unity", icon: "code" },
         { name: "Firefox", exec: "firefox %u", icon: "firefox" },
-        { name: "Fichiers", exec: "nautilus", icon: "nautilus" },
+        { name: "Fichiers", exec: "nautilus", icon: "nautilus", keywords: ["Files", "File Manager", "folder"] },
         { name: "Minflair Settings", exec: "sh open_minflair_settings.sh", icon: "x" },
         { name: "Calculatrice", exec: "gnome-calculator", icon: "c" },
         null,
@@ -156,6 +156,9 @@ test("apps_by_name_then_command", () => {
     same(S.searchApps(apps, "minflair").map((a) => a.name), [], "Minflair's own shortcuts are left out");
     same(S.searchApps(apps, "").map((a) => a.name), []);
     assert.equal(S.searchApps(apps, "i", 1).length, 1);
+    same(S.searchApps(apps, "files").map((a) => a.name), ["Fichiers"], "found by its English name");
+    same(S.searchApps(apps, "folder").map((a) => a.name), ["Fichiers"], "and by a keyword");
+    same(S.searchApps(apps, "fi").map((a) => a.name), ["Firefox", "Fichiers"], "a name match still comes first");
 });
 
 test("actions_in_the_os_language_both_found_launcher_last", () => {

@@ -20,6 +20,10 @@ DESKTOP = """[Desktop Entry]
 Name=Files
 Name[fr]=Fichiers
 Name[de_DE]=Dateien
+GenericName=File Manager
+GenericName[fr]=Gestionnaire de fichiers
+Keywords=folder;manager;explore;
+Keywords[fr]=dossier;gestionnaire;
 Exec=nautilus --new-window %U
 Icon=org.gnome.Nautilus
 Actions=new-window;
@@ -68,9 +72,22 @@ class GetAppsLocaleTests(unittest.TestCase):
             self.assertEqual(apps[0]["name"], "Fichiers")
             self.assertEqual(apps[0]["exec"], "nautilus --new-window")
             self.assertEqual(apps[0]["actions"][0]["name"], "Nouvelle fenêtre")
+            self.assertEqual(apps[0]["keywords"], ["Files", "Gestionnaire de fichiers", "File Manager", "dossier",
+                                                   "gestionnaire", "folder", "manager", "explore"],
+                             "the English name and the generic name and keywords, both languages")
             env["LANG"] = "en_US.UTF-8"
             with unittest.mock.patch.dict(os.environ, env, clear=True):
-                self.assertEqual(G.get_apps()[0]["name"], "Files")
+                english = G.get_apps()[0]
+            self.assertEqual(english["name"], "Files")
+            self.assertNotIn("Files", english["keywords"], "not the name shown again")
+            self.assertIn("File Manager", english["keywords"])
+
+    def test_search_terms_are_bounded(self):
+        cp = configparser.ConfigParser(interpolation=None)
+        cp.read_string("[Desktop Entry]\nName=A\nKeywords=" + ";".join(f"k{i}" for i in range(40)) + ";" + "x" * 200 + "\n")
+        terms = G.search_terms(cp["Desktop Entry"], [], "A")
+        self.assertEqual(len(terms), G.KEYWORDS_MAX)
+        self.assertTrue(all(len(t) <= G.KEYWORD_LEN_MAX for t in terms))
 
     def test_accented_names_sort_with_their_letter(self):
         names = ["Zathura", "Éditeur de texte", "Fichiers", "eog"]

@@ -49,6 +49,28 @@ def localized(section, key, keys):
     return section.get(key, "").strip()
 
 
+KEYWORDS_MAX = 16
+KEYWORD_LEN_MAX = 64
+
+
+def search_terms(section, keys, shown):
+    """What else finds the application: its plain Name ("Files" for « Fichiers »: a French session
+    still finds it in English), its GenericName and Keywords, localized and plain. Without the
+    name shown, no repeats (case ignored), at most KEYWORDS_MAX short terms."""
+    raw = [section.get("Name", "")]
+    for key in ("GenericName", "Keywords"):
+        raw.append(localized(section, key, keys))
+        raw.append(section.get(key, ""))
+    terms, seen = [], {shown.casefold()}
+    for value in raw:
+        for term in value.split(";"):
+            term = term.strip()
+            if term and len(term) <= KEYWORD_LEN_MAX and term.casefold() not in seen:
+                seen.add(term.casefold())
+                terms.append(term)
+    return terms[:KEYWORDS_MAX]
+
+
 def sort_key(name):
     """Alphabetical as a reader expects it: « Éditeur » with the E's, not after Z."""
     decomposed = unicodedata.normalize("NFKD", name)
@@ -131,6 +153,7 @@ def get_apps():
                                 "icon": icon,
                                 "terminal": terminal,
                                 "actions": actions,
+                                "keywords": search_terms(entry, keys, name),
                             }
                         )
                         seen_execs.add(executable)

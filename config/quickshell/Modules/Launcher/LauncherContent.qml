@@ -105,6 +105,25 @@ Item {
         };
     }
 
+    // The name shown, the command, or a search term (get_apps.py: the English name, so that "files"
+    // finds « Fichiers »; GenericName, Keywords).
+    function appMatches(app, needle) {
+        if (app.name.toLowerCase().indexOf(needle) !== -1)
+            return true;
+
+        let cmd = String(app.exec || "").trim().split(/\s+/)[0] || "";
+        if (cmd.slice(cmd.lastIndexOf("/") + 1).toLowerCase().indexOf(needle) !== -1)
+            return true;
+
+        let terms = Array.isArray(app.keywords) ? app.keywords : [];
+        for (let k = 0; k < terms.length; k++) {
+            if (String(terms[k]).toLowerCase().indexOf(needle) !== -1)
+                return true;
+
+        }
+        return false;
+    }
+
     function matchingApps(query) {
         let out = [];
         let needle = query.toLowerCase();
@@ -113,7 +132,7 @@ Item {
             if (isMinflairShortcut(app))
                 continue;
 
-            if (needle !== "" && app.name.toLowerCase().indexOf(needle) === -1)
+            if (needle !== "" && !root.appMatches(app, needle))
                 continue;
 
             out.push(appEntry(app));

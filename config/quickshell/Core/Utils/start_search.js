@@ -469,8 +469,9 @@ function _execBase(exec) {
     return first.slice(first.lastIndexOf("/") + 1);
 }
 
-// The best applications ({name, exec, icon, terminal}) for the query: by name, then by the command
-// ("code" finds Visual Studio Code). Minflair's own shortcuts are left to their keys.
+// The best applications ({name, exec, icon, terminal, keywords?}) for the query: by name, then by
+// the command ("code" finds Visual Studio Code) or a search term (get_apps.py: the English name,
+// "files" finds « Fichiers »; GenericName, Keywords). Minflair's own shortcuts are left to their keys.
 function searchApps(apps, query, limit) {
     var ws = words(query);
     var max = limit === undefined ? APPS_MAX : limit;
@@ -483,6 +484,10 @@ function searchApps(apps, query, limit) {
             continue;
         var key = fold(a.name);
         var s = Math.max(score(ws, key), score(ws, fold(_execBase(a.exec))) - 150);
+        if (_isList(a.keywords)) {
+            for (var k = 0; k < a.keywords.length && k < 16; k++)
+                s = Math.max(s, score(ws, fold(a.keywords[k])) - 100);
+        }
         if (s > 0)
             _keep(best, { score: s, len: key.length, tie: i, app: a }, max);
     }
