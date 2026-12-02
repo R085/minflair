@@ -495,10 +495,13 @@ Item {
                     height: 44
                     z: 1
 
+                    // The current item, the HUD's one style (bgAccent, a focus stroke).
                     Rectangle {
                         anchors.fill: parent
-                        radius: Constants.sizeLg
-                        color: Theme.bgSecondary
+                        radius: Constants.radiusCard
+                        color: Theme.bgAccent
+                        border.width: Constants.strokeFocus
+                        border.color: Theme.focus
                     }
 
                 }

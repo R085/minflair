@@ -103,9 +103,11 @@ Item {
                 width: root.buttonSize
                 height: root.buttonSize
                 radius: height / 2
-                color: cell.lit ? Theme.bgSecondary : "transparent"
-                border.width: cell.isCurrent ? 1 : 0
-                border.color: Theme.accent
+                // The HUD's one style of the current item (bgAccent, a focus stroke); a hover is
+                // bgSecondary alone.
+                color: cell.isCurrent ? Theme.bgAccent : (cell.hovered ? Theme.bgSecondary : "transparent")
+                border.width: cell.isCurrent ? Constants.strokeFocus : 0
+                border.color: Theme.focus
                 Accessible.role: Accessible.Button
                 Accessible.name: cell.modelData.label
                 Accessible.focused: cell.isCurrent

@@ -101,7 +101,7 @@ Item {
             row.keyboardActive = true;
             compare(row.currentIndex, 0);
             verify(scene.tooltip("dashboard").visible, "the current one says its words");
-            compare(scene.cells()[0].border.width, 1, "and is marked");
+            compare(scene.cells()[0].border.width, 1.5, "and is marked: Constants.strokeFocus");
             keyClick(Qt.Key_Right);
             compare(row.currentId, "calendar");
             verify(!scene.tooltip("dashboard").visible);

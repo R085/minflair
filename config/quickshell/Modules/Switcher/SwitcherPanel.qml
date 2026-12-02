@@ -143,10 +143,12 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: Math.max(0, Constants.frameRadius - panel.pad)
-                    color: row.selected ? Theme.bgAccent : (rowMouse.containsMouse ? Theme.bgSecondary : "transparent")
-                    border.width: row.selected ? 1 : 0
-                    border.color: Theme.accent
+                    // The HUD's one style of the current item. No hover tint: the switcher is the
+                    // keyboard's, one highlight only (the pointer still picks a row by a click).
+                    radius: Math.max(0, Constants.radiusWindow - panel.pad)
+                    color: row.selected ? Theme.bgAccent : "transparent"
+                    border.width: row.selected ? Constants.strokeFocus : 0
+                    border.color: Theme.focus
                 }
 
                 Item {

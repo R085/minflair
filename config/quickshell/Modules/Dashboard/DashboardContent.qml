@@ -547,7 +547,7 @@ FocusScope {
 
                 ThemedText {
                     Layout.fillWidth: true
-                    text: StartMenu.capitalize(Qt.locale(root.lang === "fr" ? "fr_FR" : "en_US").toString(root.now, root.lang === "fr" ? "dddd d MMMM" : "dddd, MMMM d"))
+                    text: StartMenu.capitalize(Qt.locale(Lang.localeName(root.lang)).toString(root.now, Lang.dateFormat(root.lang, "long")))
                     color: Theme.muted
                     elide: Text.ElideRight
                 }
@@ -663,7 +663,7 @@ FocusScope {
 
             StartSectionLabel {
                 text: root.suggesting ? root.tr("Suggestions", "Suggestions") : root.tr("Épinglées", "Pinned")
-                hint: root.suggesting ? root.tr("Clic droit ou Ctrl + P : épingler", "Right click or Ctrl + P: pin") : ""
+                hint: root.suggesting ? root.tr("Épingler : Ctrl + P", "Pin: Ctrl + P") : ""
             }
 
             Grid {
@@ -797,7 +797,7 @@ FocusScope {
 
             StartSectionLabel {
                 text: root.tr("Lieux", "Places")
-                hint: root.places.length > 0 ? "" : root.tr("Aucun lieu : Super + Ctrl + 1…9 garde la vue", "No place yet: Super + Ctrl + 1…9 keeps the view")
+                hint: root.places.length > 0 ? "" : root.tr("Aucun · Super + Ctrl + 1…9", "None · Super + Ctrl + 1…9")
             }
 
             Grid {
@@ -844,7 +844,12 @@ FocusScope {
 
         }
 
-        // Quick actions.
+        // Quick actions, under their own title (never read as places).
+        StartSectionLabel {
+            visible: !root.searching
+            text: root.tr("Actions", "Actions")
+        }
+
         Grid {
             id: actionGrid
 
