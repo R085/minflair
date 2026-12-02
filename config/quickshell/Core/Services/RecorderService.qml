@@ -8,6 +8,10 @@ Singleton {
 
     property bool running: false
     property int durationInSeconds: 0
+    // wf-recorder is looked for once at start, then only around a recording (perf audit 7): every
+    // second while one runs (to see it end), and for up to a minute after a start until it shows
+    // (a region is chosen first). Nothing at rest.
+    property real _watchUntil: 0
 
     function formattedTime() {
         let m = Math.floor(durationInSeconds / 60);
@@ -21,6 +25,7 @@ Singleton {
 
         let cmd = [Quickshell.shellDir + "/Modules/ScreenCapture/scripts/record.sh"].concat(args);
         Quickshell.execDetached(cmd);
+        root._watchUntil = root.running ? 0 : Date.now() + 60000;
         checkDelay.restart();
     }
 
@@ -45,14 +50,14 @@ Singleton {
     Timer {
         id: checkTimer
 
-        interval: root.running ? 1000 : 5000
-        running: true
+        interval: 1000
+        running: root.running || root._watchUntil > 0
         repeat: true
-        triggeredOnStart: true
         onTriggered: {
-            if (!checkProc.running)
+            if (!root.running && Date.now() > root._watchUntil)
+                root._watchUntil = 0;
+            else if (!checkProc.running)
                 checkProc.running = true;
-
         }
     }
 
@@ -72,8 +77,12 @@ Singleton {
         id: checkProc
 
         command: ["pidof", "wf-recorder"]
+        running: true
         onExited: (code) => {
             root.running = (code === 0);
+            if (root.running)
+                root._watchUntil = 0;
+
         }
     }
 

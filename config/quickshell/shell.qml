@@ -145,10 +145,38 @@ ShellRoot {
     // its backing window when it becomes invisible, and Quickshell/Qt can crash
     // while tearing that window down, so style switches must not hide them.
     // Each window deactivates itself through its mask/content instead.
-    BarOverlayWindow {
-        notificationService: globalNotificationService
-        barSurface: barSurface
-        visible: SettingsService.settingsLoaded
+    //
+    // Perf audit 9: the island's overlay and Game Mode's are full-screen
+    // surfaces Hyprland composites on every frame, though they draw nothing in
+    // the other modes. Each is created the first time its mode is on (never at
+    // all for the convex frame without Game Mode), then kept, as above.
+    readonly property bool barOverlayNeeded: SettingsService.settingsLoaded && !root.isConvex
+    readonly property bool gamingOverlayNeeded: SettingsService.settingsLoaded && root.isGaming
+    property bool _barOverlayKept: false
+    // The metrics surface, by a name BarOverlayWindow's own `barSurface` does not shadow.
+    readonly property PanelWindow barMetricsSurface: barSurface
+    property bool _gamingOverlayKept: false
+
+    onBarOverlayNeededChanged: {
+        if (root.barOverlayNeeded)
+            root._barOverlayKept = true;
+
+    }
+    onGamingOverlayNeededChanged: {
+        if (root.gamingOverlayNeeded)
+            root._gamingOverlayKept = true;
+
+    }
+
+    LazyLoader {
+        active: root._barOverlayKept || root.barOverlayNeeded
+
+        BarOverlayWindow {
+            notificationService: globalNotificationService
+            barSurface: root.barMetricsSurface
+            visible: SettingsService.settingsLoaded
+        }
+
     }
 
     ConvexDesktop {
@@ -158,10 +186,13 @@ ShellRoot {
         visible: SettingsService.settingsLoaded
     }
 
-    GamingOverlay {
-        id: gamingOverlaySurface
+    LazyLoader {
+        active: root._gamingOverlayKept || root.gamingOverlayNeeded
 
-        notificationService: globalNotificationService
+        GamingOverlay {
+            notificationService: globalNotificationService
+        }
+
     }
 
     ShellModules {

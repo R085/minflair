@@ -3,3 +3,4 @@ singleton IoLog 1.0 IoLog.qml
 Process 1.0 Process.qml
 FileView 1.0 FileView.qml
 StdioCollector 1.0 StdioCollector.qml
+SplitParser 1.0 SplitParser.qml
