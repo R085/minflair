@@ -199,4 +199,51 @@ ShellRoot {
         id: shellModules
     }
 
+    // A hot reload that raced a checkout (git rewrites files in place: a file can be empty or
+    // missing for a moment) can bring up a generation whose core singletons failed to load, and
+    // the write that completed them landed before Quickshell watched the files again: nothing
+    // reloads, and every binding that reads them fails for good (retours-6 incident). Once the
+    // shell is up, the core singletons are read once; if one is unusable, the shell reloads
+    // itself, the tree being whole by then. At most 3 times in a row (counted across reloads),
+    // then it stays as it is and says so. One one-shot timer at load; nothing at rest.
+    PersistentProperties {
+        id: reloadGuard
+
+        property int failedChecks: 0
+
+        reloadableId: "minflairSingletonGuard"
+    }
+
+    Timer {
+        id: singletonCheck
+
+        interval: 1500
+        running: true
+        onTriggered: root._checkSingletons()
+    }
+
+    // The core singletons the shell reads at load, each read once: a singleton that failed to
+    // load throws (ReferenceError, or "could not be loaded") or reads undefined.
+    function _singletonsUsable() {
+        try {
+            return typeof Constants.sizeLg === "number" && typeof Theme.isDark === "boolean" && typeof AppState.activeWidget === "string" && typeof SettingsService.settingsLoaded === "boolean" && typeof HyprlandService.enableAnimations === "boolean" && typeof DisplayProfileService.gameModeActive === "boolean" && typeof SystemInfoService.powerProfile === "string" && typeof ToileService.available === "boolean" && typeof OsdService.isOpen === "boolean";
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function _checkSingletons() {
+        if (root._singletonsUsable()) {
+            reloadGuard.failedChecks = 0;
+            return ;
+        }
+        if (reloadGuard.failedChecks >= 3) {
+            console.warn("Minflair: core singletons still unusable after 3 reloads; not reloading again");
+            return ;
+        }
+        reloadGuard.failedChecks++;
+        console.warn("Minflair: core singletons unusable after a reload (a file was being written?); reloading");
+        Quickshell.reload(true);
+    }
+
 }

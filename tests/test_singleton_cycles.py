@@ -11,7 +11,10 @@ files:
 - no chain of bindings between the Core singletons leads from Constants back to it, through any
   number of singletons. A binding is what a singleton declares outside its functions and signal
   handlers (those run later, once every singleton exists): property defaults, one-line or
-  multi-line, and child objects' properties.
+  multi-line, and child objects' properties;
+- no cycle at all between any two of the shell's singletons (Core, Core/Services, Core/Utils and
+  Modules), counting Component.onCompleted, which runs during the creation (retours-6 incident:
+  checked, it was not a cycle, but a cycle would break the same way).
 """
 
 import re
@@ -53,15 +56,36 @@ def _bindings(text):
     return "\n".join(out)
 
 
+def _on_completed(text):
+    """The bodies of Component.onCompleted: they run while the singleton is being created."""
+    out = []
+    lines = _code(text).splitlines()
+    i = 0
+    while i < len(lines):
+        if re.match(r"\s*Component\.onCompleted\s*:", lines[i]):
+            depth = lines[i].count("{") - lines[i].count("}")
+            out.append(lines[i])
+            i += 1
+            while depth > 0 and i < len(lines):
+                depth += lines[i].count("{") - lines[i].count("}")
+                out.append(lines[i])
+                i += 1
+            continue
+        i += 1
+    return "\n".join(out)
+
+
 def _singletons():
-    files = list(CORE.glob("*.qml")) + list((CORE / "Services").glob("*.qml"))
+    # Every singleton of the shell (Core, Core/Services, Core/Utils, and the few under Modules).
+    files = CORE.parent.rglob("*.qml")
     return {p.stem: p for p in files if "pragma Singleton" in p.read_text()}
 
 
 def _graph():
     files = _singletons()
     return {
-        name: {m for m in re.findall(r"\b([A-Z]\w+)\.", _bindings(path.read_text())) if m in files and m != name}
+        name: {m for m in re.findall(r"\b([A-Z]\w+)\.", _bindings(path.read_text()) + "\n" + _on_completed(path.read_text()))
+               if m in files and m != name}
         for name, path in files.items()
     }
 
@@ -93,6 +117,32 @@ class SingletonCycleTests(unittest.TestCase):
                 if nxt not in seen:
                     seen.add(nxt)
                     queue.append(path + [nxt])
+
+    def test_no_cycle_between_any_two_singletons(self):
+        # Any cycle, not only through Constants: whichever singleton a reload or a new entry point
+        # creates first, a cycle leaves one of them half-made. Component.onCompleted counts (it runs
+        # during the creation).
+        graph = _graph()
+        self.assertIn("ToileService", graph)
+        self.assertIn("BarStyleConfig", graph, "the singletons outside Core are seen too")
+
+        def walk(start, node, path):
+            for nxt in sorted(graph.get(node, ())):
+                self.assertNotEqual(nxt, start, "a cycle: " + " -> ".join(path + [nxt]))
+                if nxt not in path and len(path) < 8:
+                    walk(start, nxt, path + [nxt])
+
+        for start in sorted(graph):
+            walk(start, start, [start])
+
+    def test_on_completed_counts_as_creation(self):
+        text = """
+        Component.onCompleted: {
+            AppState.activeWidget;
+        }
+        onFooChanged: AppState.x
+        """
+        self.assertEqual(_on_completed(text).count("AppState."), 1)
 
     def test_the_graph_sees_multi_line_and_child_bindings(self):
         text = """
