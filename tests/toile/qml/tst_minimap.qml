@@ -59,6 +59,30 @@ Item {
         onMenuOpened: bench.menus++
     }
 
+    property var shownLog: []
+    property int camChanges: 0
+
+    Component {
+        id: freshMap
+
+        Item {
+            property alias map: inner
+
+            Minimap {
+                id: inner
+
+                implicitWidth: 300
+                implicitHeight: 200
+                frameInset: 4
+                animMs: 250
+                scene: bench.scene0
+                view: bench.view0
+                onShownChanged: bench.shownLog.push(inner.shown.s)
+                on_CamChanged: bench.camChanges++
+            }
+        }
+    }
+
     TestCase {
         name: "Minimap"
         when: windowShown
@@ -168,6 +192,56 @@ Item {
             tryVerify(() => findChild(map, "minimapWindow1") === null, 1000, "the second is gone");
             map.scene = JSON.parse(JSON.stringify(bench.scene0));
             verify(findChild(map, "minimapWindow1") !== null, "back");
+        }
+
+        // Review fix round 1, Important 1: a view or scene that leaves the fit and the camera as they
+        // are (a new object, the same numbers) starts no animation and redraws nothing.
+        function test_an_unchanged_view_animates_nothing() {
+            const o = createTemporaryObject(freshMap, bench);
+            const m = o.map;
+            wait(400);
+            bench.shownLog = [];
+            bench.camChanges = 0;
+            m.view = JSON.parse(JSON.stringify(bench.view0));
+            wait(400);
+            compare(bench.shownLog.length, 0, "an identical view at rest: the fit is not redrawn");
+            m.moving = true;
+            m.view = JSON.parse(JSON.stringify(bench.view0));
+            wait(400);      // the world of a moving camera, fitted once
+            bench.shownLog = [];
+            bench.camChanges = 0;
+            for (let i = 0; i < 10; i++) {
+                m.view = JSON.parse(JSON.stringify(bench.view0));
+                m.scene = JSON.parse(JSON.stringify(bench.scene0));
+                wait(33);
+            }
+            compare(bench.shownLog.length, 0, "identical views while moving: no identity animation");
+            compare(bench.camChanges, 0, "the camera is not redrawn either");
+            m.moving = false;
+            wait(400);
+            // A real change still glides.
+            const s0 = m.shown.s;
+            const far = JSON.parse(JSON.stringify(bench.scene0));
+            far.windows.push({ x: 20000, y: 8000, w: 500, h: 500, f: false, m: false });
+            m.scene = far;
+            tryVerify(() => bench.shownLog.length > 2, 1000, "a new world glides");
+            tryVerify(() => Math.abs(m.shown.s - m._fit.s) < 1e-9 && m.shown.s < s0, 1000, "to its fit");
+        }
+
+        // Review fix round 1, Important 2: a minimap is born at its fit, never gliding in from the
+        // default scale 1 (the host makes a new one at each opening).
+        function test_born_at_its_fit() {
+            const o = createTemporaryObject(freshMap, bench);
+            const m = o.map;
+            const fit = m._fit.s;
+            verify(fit < 0.5, "a world much larger than the map: " + fit);
+            fuzzyCompare(m.shown.s, fit, 1e-9);
+            bench.shownLog = [];
+            wait(400);
+            compare(bench.shownLog.length, 0, "nothing glides after creation: " + bench.shownLog.join(" "));
+            fuzzyCompare(m.shown.s, fit, 1e-9);
+            const cam = Mini.viewRect(bench.view0);
+            fuzzyCompare(m._camW, cam.w, 1e-9);
         }
 
         function test_tiny_window_and_camera_keep_a_minimum() {

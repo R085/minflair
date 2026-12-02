@@ -116,6 +116,7 @@ Item {
     readonly property real _ox: root._shown.ox
     readonly property real _oy: root._shown.oy
     property var _fitFrom: null
+    property bool _completed: false
     property var _fitTo: null
     property real _fitT: 1
     readonly property bool _animateFit: root.animMs > 0 && !root._frozen && !root.resizing
@@ -156,9 +157,9 @@ Item {
     property var _longAt: null              // a press that may become a long press: {kind, n, x, y}
     property int _pinSpent: 0               // a pin whose press opened or closed the menu: no goto, no drag
     // The grid: its level from the fit drawn now, its lines over the panel.
-    readonly property var _gridLevel: Mini.gridLevel(root._s, Mini.GRID_PX)
-    readonly property var _gridX: Mini.gridRange(root._ox, root._s, root._gridLevel.step, root.frameInset, root.width)
-    readonly property var _gridY: Mini.gridRange(root._oy, root._s, root._gridLevel.step, root.frameInset, root.height)
+    readonly property var _gridLevel: Mini.gridLevel(root._shown.s, Mini.GRID_PX)
+    readonly property var _gridX: Mini.gridRange(root._shown.ox, root._shown.s, root._gridLevel.step, root.frameInset, root.width)
+    readonly property var _gridY: Mini.gridRange(root._shown.oy, root._shown.s, root._gridLevel.step, root.frameInset, root.height)
     readonly property int _gridXCount: root._gridX.count
     readonly property int _gridYCount: root._gridY.count
     readonly property var _menuEntries: {
@@ -297,8 +298,14 @@ Item {
         if (r === null)
             return;
         const to = { x: r.x, y: r.y, w: r.w, h: r.h };
+        // The same camera: nothing to move, no frame to draw (review, Important 1).
+        if (camAnim.running && Mini.sameRect(root._camTo, to))
+            return;
         camAnim.stop();
-        if (root._camGlides) {
+        if (Mini.sameRect(root._cam, to))
+            return;
+        // Before completion every value lands at once, as with the Behaviors (review, Important 2).
+        if (root._camGlides && root._completed) {
             root._camFrom = root._cam;
             root._camTo = to;
             root._camT = 0;
@@ -353,10 +360,13 @@ Item {
     // at once when the fit is frozen or animations are off.
     function _toFit() {
         const to = { s: root._fit.s, ox: root._fit.ox, oy: root._fit.oy };
-        if (fitAnim.running && root._fitTo !== null && root._fitTo.s === to.s && root._fitTo.ox === to.ox && root._fitTo.oy === to.oy)
+        // An unchanged fit (_fit is a new object at every view and scene): no animation, no frame.
+        if (fitAnim.running && Mini.sameFit(root._fitTo, to))
             return;
         fitAnim.stop();
-        if (!root._animateFit) {
+        if (Mini.sameFit(root._shown, to))
+            return;
+        if (!root._animateFit || !root._completed) {
             root._shown = to;
             return;
         }
@@ -602,9 +612,13 @@ Item {
     Component.onCompleted: {
         root._syncModels();
         root._syncFitAnim();
+        root._updateWorld();
+        // Born at its fit and its camera: nothing glides in from the defaults.
+        fitAnim.stop();
+        camAnim.stop();
         root._shown = { s: root._fit.s, ox: root._fit.ox, oy: root._fit.oy };
         root._syncCam();
-        root._updateWorld();
+        root._completed = true;
     }
 
     ListModel {
@@ -819,7 +833,7 @@ Item {
                     objectName: "minimapGridV" + vline.index
                     readonly property real inset: Mini.gridInset(Math.min(vline.x - root.frameInset, root.width - vline.x - 1), root.panelRadius)
 
-                    x: Math.round(vline.m * root._gridLevel.step * root._s + root._ox)
+                    x: Math.round(vline.m * root._gridLevel.step * root._shown.s + root._shown.ox)
                     y: root.frameInset + vline.inset
                     width: 1
                     height: Math.max(0, root.height - root.frameInset - 2 * vline.inset)
@@ -841,7 +855,7 @@ Item {
                     readonly property real inset: Mini.gridInset(Math.min(hline.y - root.frameInset, root.height - hline.y - 1), root.panelRadius)
 
                     x: root.frameInset + hline.inset
-                    y: Math.round(hline.m * root._gridLevel.step * root._s + root._oy)
+                    y: Math.round(hline.m * root._gridLevel.step * root._shown.s + root._shown.oy)
                     width: Math.max(0, root.width - root.frameInset - 2 * hline.inset)
                     height: 1
                     color: root.gridColor
