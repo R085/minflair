@@ -19,10 +19,28 @@ Item {
     readonly property real playerWidth: 410
     readonly property bool isVisibleOnScreen: widget !== null && widget.isOpen !== undefined ? widget.isOpen : true
 
+    // cava runs only while a visualizer shows (CavaService, counted by its views).
+    property bool _holdsCava: false
+
+    function _holdCava(on) {
+        if (on === root._holdsCava)
+            return ;
+
+        root._holdsCava = on;
+        if (on)
+            CavaService.acquire();
+        else
+            CavaService.release();
+    }
+
     implicitWidth: playerWidth
     implicitHeight: mainRow.implicitHeight
     width: implicitWidth
     height: implicitHeight
+    onVisibleChanged: root._holdCava(root.visible && root.isVisibleOnScreen)
+    onIsVisibleOnScreenChanged: root._holdCava(root.visible && root.isVisibleOnScreen)
+    Component.onCompleted: root._holdCava(root.visible && root.isVisibleOnScreen)
+    Component.onDestruction: root._holdCava(false)
 
     ColumnLayout {
         id: mainRow
