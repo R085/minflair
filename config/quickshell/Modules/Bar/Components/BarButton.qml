@@ -16,6 +16,7 @@ Rectangle {
     property bool hasBackground: false
     property color backgroundColor: Theme.bgSecondary
     property color hoverBackgroundColor: Theme.bgTertiary
+    readonly property bool hovered: mouseArea.containsMouse
 
     implicitHeight: hasBackground ? SettingsService.barWidgetHeight : (svgIcon.implicitHeight > 0 ? svgIcon.implicitHeight : iconSize)
     implicitWidth: hasBackground ? height : (svgIcon.implicitWidth > 0 ? svgIcon.implicitWidth : iconSize)
