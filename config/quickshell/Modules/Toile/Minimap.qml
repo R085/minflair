@@ -11,7 +11,8 @@ import "minimap.js" as Mini
 // Imports QtQuick only (and its own pure minimap.js): tested off screen by qmltestrunner
 // (tests/toile/qml/tst_minimap.qml).
 //
-// Drawing: a Repeater of Rectangles for the windows (they change only with a `scene`), ONE
+// Drawing: a Repeater of Rectangles for the windows (they change only with a `scene`; each kept
+// by its window's address, r9, and gliding from its own last box to its new one), ONE
 // Rectangle for the camera (moved by `view`), a dashed outline for the target, a Repeater of
 // pins. No Canvas 2D: no drawing JavaScript per frame. Every text is PlainText.
 //
@@ -359,25 +360,36 @@ Item {
 
     // The scene's windows and places in ListModels updated in place (perf audit 8): a new scene
     // changes only the rows that differ, so the delegates live on instead of being made again for
-    // every scene. toile's scene names no window (no address): rows go by order, the places by
-    // number.
+    // every scene. The windows go by their key (r9, Mini.windowKeys): toile's address, so a
+    // window's row is its own whatever the order (moved, never made again; a new window gets a
+    // row, a closed one loses its own), or, from a toile older than r9 (no address), by order as
+    // before. The rows keep the scene's order: the largest drawn first, under the others. The
+    // places go by number.
     function _syncModels() {
         const ws = root.scene && Array.isArray(root.scene.windows) ? root.scene.windows : [];
+        const keys = Mini.windowKeys(ws);
+        const was = [];
+        for (let i = 0; i < windowModel.count; i++)
+            was.push(windowModel.get(i).wk);
+        const ops = Mini.syncPlan(was, keys);
+        const rowOf = (i) => ({ wk: keys[i], wx: ws[i].x, wy: ws[i].y, ww: ws[i].w, wh: ws[i].h, wf: ws[i].f === true, wm: ws[i].m === true });
+        for (let j = 0; j < ops.length; j++) {
+            const o = ops[j];
+            if (o.op === "remove")
+                windowModel.remove(o.at, 1);
+            else if (o.op === "move")
+                windowModel.move(o.from, o.to, 1);
+            else
+                windowModel.insert(o.at, rowOf(o.at));
+        }
         for (let i = 0; i < ws.length; i++) {
-            const w = ws[i];
-            const row = { wx: w.x, wy: w.y, ww: w.w, wh: w.h, wf: w.f === true, wm: w.m === true };
-            if (i >= windowModel.count) {
-                windowModel.append(row);
-                continue;
-            }
+            const row = rowOf(i);
             const o = windowModel.get(i);
             for (const k in row) {
                 if (o[k] !== row[k])
                     windowModel.setProperty(i, k, row[k]);
             }
         }
-        if (windowModel.count > ws.length)
-            windowModel.remove(ws.length, windowModel.count - ws.length);
         const ps = root.scene && Array.isArray(root.scene.places) ? root.scene.places : [];
         let same = placeModel.count === ps.length;
         for (let i = 0; same && i < ps.length; i++)
@@ -912,13 +924,68 @@ Item {
                 id: win
 
                 required property int index
+                required property string wk     // its key: toile's address, or "#<index>" (by order)
                 required property real wx
                 required property real wy
                 required property real ww
                 required property real wh
                 required property bool wf
                 required property bool wm
-                readonly property var box: Mini.minRect(Mini.miniRect({ x: win.wx, y: win.wy, w: win.ww, h: win.wh }, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
+                // r9: the canvas box drawn. A window named by its address glides there from the box
+                // it was drawn at (its own, whatever the order) over animMs, one progression per
+                // window that moves, nothing at rest; by order (no address: it may be another
+                // window's row), before completion or with animations off, it is there at once.
+                property var _box: ({ x: win.wx, y: win.wy, w: win.ww, h: win.wh })
+                property var _from: null
+                property var _to: null
+                property real _t: 1
+                readonly property var box: Mini.minRect(Mini.miniRect(win._box, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
+
+                function _retarget() {
+                    const to = { x: win.wx, y: win.wy, w: win.ww, h: win.wh };
+                    if (Mini.sameRect(win._to, to))
+                        return;
+                    const from = win._box;
+                    win._to = to;
+                    if (!root._completed || root.animMs <= 0 || !Mini.keyIsAddress(win.wk) || Mini.sameRect(from, to)) {
+                        glide.stop();
+                        win._box = to;
+                        return;
+                    }
+                    // Several of wx, wy, ww, wh change in one scene: each restarts from the box
+                    // drawn, which has not moved yet (the progression at 0).
+                    glide.stop();
+                    win._from = from;
+                    win._t = 0;
+                    glide.duration = root.animMs;
+                    glide.start();
+                }
+
+                // From here _box is set, no longer bound: it is the box drawn, which _retarget
+                // glides from.
+                Component.onCompleted: {
+                    const b = { x: win.wx, y: win.wy, w: win.ww, h: win.wh };
+                    win._box = b;
+                    win._to = b;
+                }
+                onWxChanged: win._retarget()
+                onWyChanged: win._retarget()
+                onWwChanged: win._retarget()
+                onWhChanged: win._retarget()
+                on_TChanged: {
+                    if (win._from !== null && win._to !== null)
+                        win._box = win._t >= 1 ? win._to : Mini.lerpRect(win._from, win._to, win._t);
+                }
+
+                NumberAnimation {
+                    id: glide
+
+                    target: win
+                    property: "_t"
+                    from: 0
+                    to: 1
+                    easing.type: Easing.OutCubic
+                }
                 readonly property bool lit: win.index === root._hoverWin
                 readonly property color base: win.wm ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.3) : root.windowColor
 

@@ -587,6 +587,73 @@ function sameFit(a, b) {
         && a.s === b.s && a.ox === b.ox && a.oy === b.oy;
 }
 
+// ---- r9: the scene's windows keyed by their address
+// toile (r9) gives each scene window its Hyprland address ("a", checked by toile_proto.js
+// parseScene; "" without). A window's row in the map is kept by that key, so its rectangle keeps
+// its identity whatever the order: it glides from its own last box, a new window appears, a
+// closed one goes. A window without an address (a toile older than r9) is keyed by its place in
+// the list ("#<index>"), which is the order matching of before: rows by order, never a glide.
+var RE_KEY_ADDRESS = /^0x[0-9a-f]{1,16}$/;
+
+function keyIsAddress(key) {
+    return typeof key === "string" && RE_KEY_ADDRESS.test(key);
+}
+
+// One key per window, in order, all distinct: its address, else (none, or one already taken)
+// "#<index>".
+function windowKeys(windows) {
+    var keys = [];
+    var seen = Object.create(null);
+    var list = Array.isArray(windows) ? windows : [];
+    for (var i = 0; i < list.length; i++) {
+        var a = list[i] ? list[i].a : undefined;
+        var key = keyIsAddress(a) && !seen[a] ? a : "#" + i;
+        seen[key] = true;
+        keys.push(key);
+    }
+    return keys;
+}
+
+// The steps that turn the rows keyed `from` into the rows keyed `to` (both lists of distinct
+// keys), keeping every row whose key stays: {op: "remove", at}, then {op: "move", from, to} and
+// {op: "insert", at} (the row of to[at]), each read on the rows as the steps before left them
+// (ListModel.remove, move and insert, which keep the delegates of the rows they move). Rows by
+// order ("#<index>" keys) give what order matching gave: the rows past the new count removed,
+// the new ones added at the end, no move. O(n²) at worst for n <= 256 rows, once per scene.
+function syncPlan(from, to) {
+    var ops = [];
+    var wanted = Object.create(null);
+    for (var i = 0; i < to.length; i++)
+        wanted[to[i]] = true;
+    var rows = [];
+    for (var j = from.length - 1; j >= 0; j--) {
+        if (wanted[from[j]] !== true)
+            ops.push({ op: "remove", at: j });
+    }
+    for (var k = 0; k < from.length; k++) {
+        if (wanted[from[k]] === true)
+            rows.push(from[k]);
+    }
+    for (var n = 0; n < to.length; n++) {
+        if (rows[n] === to[n])
+            continue;
+        var at = rows.indexOf(to[n], n + 1);
+        if (at >= 0) {
+            ops.push({ op: "move", from: at, to: n });
+            rows.splice(at, 1);
+        } else {
+            ops.push({ op: "insert", at: n });
+        }
+        rows.splice(n, 0, to[n]);
+    }
+    return ops;
+}
+
+// The box at t (0..1) of a glide from box a to box b.
+function lerpRect(a, b, t) {
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t };
+}
+
 // The map's texts in the OS's language (lang.js: "fr" or "en"; French by default), short and verb
 // first. The workspaces (« espaces de travail », retours-7) were « lieux » before.
 var TEXTS = {
