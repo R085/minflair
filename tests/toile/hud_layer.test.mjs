@@ -13,6 +13,96 @@ const plain = (v) => (v === null || v === undefined ? v : JSON.parse(JSON.string
 const same = (actual, expected, msg) => assert.deepStrictEqual(plain(actual), expected, msg);
 const screen = { w: 1920, h: 1080 };
 
+test("ceil_to_the_step_and_cuts_to_four", () => {
+    assert.equal(H.STEP, 16);
+    same([0, -3, 1, 16, 17, 31.5, 32].map((v) => H.ceilTo(v)), [0, 0, 16, 16, 32, 32, 32]);
+    assert.equal(H.ceilTo(5, 4), 8);
+    assert.equal(H.ceilTo(NaN), 0);
+    // Cut lines: multiples of 4, whole physical pixels at 1, 1.25, 1.5, 1.75 and 2.
+    assert.equal(H.CUT, 4);
+    for (const v of [0, 1, 2, 3, 5, 6, 401, 402, 1079]) {
+        const c = H.snapCut(v);
+        assert.equal(c % 4, 0, `${v} -> ${c}`);
+        assert.ok(Math.abs(c - v) <= 2, `${v} -> ${c}`);
+        for (const s of [1, 1.25, 1.5, 1.75, 2])
+            assert.equal((c * s) % 1, 0, `${c} at ${s}`);
+    }
+});
+
+test("union_and_envelope_with_margins", () => {
+    same(H.union(null, null), null);
+    same(H.union({ x: 10, y: 20, w: 0, h: 5 }, null), null, "an empty rect counts for nothing");
+    same(H.union({ x: 10, y: 20, w: 30, h: 40 }, null), { x: 10, y: 20, w: 30, h: 40 });
+    same(H.union({ x: 10, y: 20, w: 30, h: 40 }, { x: 0, y: 50, w: 5, h: 100 }), { x: 0, y: 20, w: 40, h: 130 });
+    same(H.envelope([], 4), null);
+    same(H.envelope([null, { x: 8, y: 100, w: 2, h: 2 }], 0), { x: 8, y: 100, w: 2, h: 2 });
+    // A morph's start and end, and the edge's light shadow (4 px).
+    same(H.envelope([{ x: 0, y: 500, w: 8, h: 80 }, { x: 0, y: 48, w: 560, h: 900 }], 4), { x: -4, y: 44, w: 568, h: 908 });
+    same(H.envelope([{ x: 0, y: 0, w: 10, h: 10 }], -3), { x: 0, y: 0, w: 10, h: 10 }, "a negative margin is none");
+});
+
+test("size_for_each_anchor", () => {
+    const env = { x: -4, y: 44, w: 568, h: 908 };
+    // Left: across from the left edge to the envelope's right side, rounded up; full height.
+    same(H.sizeFor("left", env, screen), { w: 576, h: 1080 });
+    // Right: from the right edge to the envelope's left side.
+    same(H.sizeFor("right", { x: 1400, y: 80, w: 520, h: 600 }, screen), { w: 528, h: 1080 });
+    // Bottom: from the bottom edge up to the envelope's top.
+    same(H.sizeFor("bottom", { x: 700, y: 700, w: 500, h: 372 }, screen), { w: 1920, h: 384 });
+    // Top: from the top edge down to the envelope's bottom.
+    same(H.sizeFor("top", { x: 600, y: 0, w: 700, h: 75 }, screen), { w: 1920, h: 80 });
+    // The bottom-right corner (the minimap): both.
+    same(H.sizeFor("bottom-right", { x: 1500, y: 800, w: 412, h: 272 }, screen), { w: 432, h: 288 });
+    // Top-left (the catcher): the screen when its envelope is the screen.
+    same(H.sizeFor("top-left", { x: 0, y: 0, w: 1920, h: 1080 }, screen), { w: 1920, h: 1080 });
+    // Never past the screen.
+    same(H.sizeFor("left", { x: 0, y: 0, w: 5000, h: 10 }, screen), { w: 1920, h: 1080 });
+});
+
+test("a_folded_layer_is_one_pixel_across", () => {
+    same(H.sizeFor("left", null, screen), { w: 1, h: 1080 });
+    same(H.sizeFor("right", null, screen), { w: 1, h: 1080 });
+    same(H.sizeFor("bottom", null, screen), { w: 1920, h: 1 });
+    same(H.sizeFor("bottom-right", null, screen), { w: 1, h: 1 });
+    same(H.sizeFor("top-left", null, screen), { w: 1, h: 1 });
+    same(H.sizeFor("top-left", { x: 3, y: 3, w: 0, h: 9 }, screen), { w: 1, h: 1 }, "an empty envelope folds");
+    same(H.sizeFor("left", null, { w: 0, h: NaN }), { w: 1, h: 1 }, "no screen yet: 1 x 1");
+});
+
+test("origin_follows_the_anchors", () => {
+    same(H.origin("left", { w: 576, h: 1080 }, screen), { x: 0, y: 0 });
+    same(H.origin("right", { w: 528, h: 1080 }, screen), { x: 1392, y: 0 });
+    same(H.origin("bottom", { w: 1920, h: 384 }, screen), { x: 0, y: 696 });
+    same(H.origin("bottom-right", { w: 432, h: 288 }, screen), { x: 1488, y: 792 });
+    same(H.origin("top-left", { w: 1, h: 1 }, screen), { x: 0, y: 0 });
+});
+
+test("grows_at_once_shrinks_only_at_rest", () => {
+    const small = { w: 16, h: 1080 }, big = { w: 576, h: 1080 };
+    same(H.nextSize(small, big, false), big, "grows while moving");
+    same(H.nextSize(small, big, true), big, "grows at rest");
+    same(H.nextSize(big, small, false), big, "keeps its size while moving");
+    same(H.nextSize(big, small, true), small, "shrinks at rest");
+    same(H.nextSize({ w: 100, h: 20 }, { w: 50, h: 60 }, false), { w: 100, h: 60 }, "each size on its own");
+    same(H.nextSize(null, null, true), { w: 1, h: 1 });
+});
+
+test("draws_only_at_the_size_asked", () => {
+    assert.equal(H.isSized({ w: 576, h: 1080 }, 576, 1080), true);
+    assert.equal(H.isSized({ w: 576, h: 1080 }, 1, 1080), false, "the configure not there yet");
+    assert.equal(H.isSized({ w: 1, h: 1 }, 576, 1080), false, "shrinking");
+    assert.equal(H.isSized(null, 1, 1), false);
+});
+
+test("local_region_whole_pixels_cut_to_the_layer", () => {
+    // The right panel's open rect in a 528-wide layer at x = 1392.
+    same(H.localRegion({ x: 1400.4, y: 80.6, w: 520, h: 600 }, { x: 1392, y: 0 }, { w: 528, h: 1080 }),
+         { x: 8, y: 80, w: 520, h: 601 });
+    same(H.localRegion(null, { x: 0, y: 0 }, { w: 10, h: 10 }), { x: 0, y: 0, w: 0, h: 0 });
+    same(H.localRegion({ x: 0, y: 0, w: 5, h: 5 }, { x: 100, y: 0 }, { w: 10, h: 10 }), { x: 0, y: 0, w: 0, h: 0 }, "outside");
+    same(H.localRegion({ x: -10, y: -10, w: 2000, h: 2000 }, { x: 0, y: 0 }, { w: 1920, h: 1080 }), { x: 0, y: 0, w: 1920, h: 1080 });
+});
+
 const layers = (...names) => JSON.stringify({ "DP-1": { levels: { "0": [], "1": [], "2": names.map((n) => ({ namespace: n })), "3": [] } } });
 
 test("order_verdict", () => {

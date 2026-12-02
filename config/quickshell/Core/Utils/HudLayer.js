@@ -1,10 +1,24 @@
 .pragma library
 // The convex HUD in several Top layers instead of one full-screen layer (perf audit n° 3): the
-// pure half of the split HUD's layers (tests/toile/hud_layer.test.mjs).
+// pure half of Core/Components/HudLayer.qml and HudLayerState.qml (tests/toile/hud_layer.test.mjs).
+//
+// Each layer is only as large as what it draws, so that Hyprland composites a few small surfaces
+// on every frame of the camera instead of the whole screen. A layer's size follows an envelope (a
+// rectangle of the screen, in logical pixels), rounded up to STEP so that small changes of content
+// never resize it; it grows at once and shrinks only at rest, and a folded layer is 1 px.
+//
+// Two facts of Hyprland 0.57.2 measured in toile's bench (split T0) rule how sizes change:
+//   - without the `no_anim` layer rule, a resize is animated: the buffer is stretched over the
+//     new box for several frames (toile's session declares that rule for these names);
+//   - even then, the frame that carries the new size still shows the previous buffer, stretched
+//     or squeezed into the new box. A layer therefore draws nothing until it has the size it
+//     asked for (`isSized`): it resizes only while its content is invisible (grow at the start of
+//     a morph out of nothing, shrink at rest once folded), and a host whose content changes size
+//     while it shows asks for its largest size for as long as it shows.
 //
 // Their stacking is fixed by toile's session (lua/toile/session.lua, `order`: larger is lower),
 // never by the order Quickshell creates them in: `orderVerdict` checks it at load
-// (Core/Components/HudOrderCheck.qml).
+// (HudOrderCheck.qml).
 //
 // Top-level declarations are `var` and `function` only (tests/toile/load_qmljs.mjs).
 
@@ -25,6 +39,138 @@ var ORDER = {
 
 // The outside catcher's name: toile takes a middle drag, the wheel and two fingers there.
 var OUTSIDE = "minflair-outside";
+
+// Sizes are rounded up to this many logical pixels.
+var STEP = 16;
+// Cut lines between two layers that draw one shape (the frame's bands): a multiple of this many
+// logical pixels, a whole number of physical pixels at the scales 1, 1.25, 1.5, 1.75 and 2.
+var CUT = 4;
+
+// The edges a layer is anchored to, and which of its sizes the envelope sets.
+var EDGES = {
+    "left": { left: true, top: true, bottom: true },
+    "right": { right: true, top: true, bottom: true },
+    "bottom": { bottom: true, left: true, right: true },
+    "top": { top: true, left: true, right: true },
+    "bottom-right": { bottom: true, right: true },
+    "top-left": { top: true, left: true }
+};
+
+function _num(v) {
+    return typeof v === "number" && isFinite(v) ? v : 0;
+}
+
+function _rect(r) {
+    if (!r || typeof r !== "object")
+        return null;
+    var w = _num(r.w), h = _num(r.h);
+    if (w <= 0 || h <= 0)
+        return null;
+    return { x: _num(r.x), y: _num(r.y), w: w, h: h };
+}
+
+// The smallest multiple of `step` (default STEP) that is >= v; 0 for v <= 0.
+function ceilTo(v, step) {
+    var s = step > 0 ? step : STEP;
+    var n = _num(v);
+    return n <= 0 ? 0 : Math.ceil(n / s - 1e-9) * s;
+}
+
+// The cut line nearest to v (a multiple of CUT).
+function snapCut(v) {
+    return Math.round(_num(v) / CUT) * CUT;
+}
+
+// The union of two rectangles ({x, y, w, h}); null ones and empty ones count for nothing.
+function union(a, b) {
+    var p = _rect(a), q = _rect(b);
+    if (!p)
+        return q;
+    if (!q)
+        return p;
+    var x = Math.min(p.x, q.x), y = Math.min(p.y, q.y);
+    return { x: x, y: y, w: Math.max(p.x + p.w, q.x + q.w) - x, h: Math.max(p.y + p.h, q.y + q.h) - y };
+}
+
+// What a layer must hold: the union of `rects` (an array; null entries are skipped), grown by
+// `margin` on every side (an edge's light shadow, a shadow's blur), or null when nothing shows.
+function envelope(rects, margin) {
+    var u = null;
+    for (var i = 0; rects && i < rects.length; i++)
+        u = union(u, rects[i]);
+    if (!u)
+        return null;
+    var m = Math.max(0, _num(margin));
+    return { x: u.x - m, y: u.y - m, w: u.w + 2 * m, h: u.h + 2 * m };
+}
+
+// The size a layer anchored to `edge` asks for to hold `env` on a screen of `screen` ({w, h}):
+// along an anchored pair of edges the screen's size; across, from its anchor to the envelope's far
+// side, rounded up to STEP, never past the screen. Folded (no envelope): 1 px across.
+function sizeFor(edge, env, screen) {
+    var e = EDGES[edge] || EDGES["top-left"];
+    var sw = Math.max(1, Math.round(_num(screen && screen.w)));
+    var sh = Math.max(1, Math.round(_num(screen && screen.h)));
+    var r = _rect(env);
+    var w, h;
+    if (e.left && e.right)
+        w = sw;
+    else if (!r)
+        w = 1;
+    else if (e.right)
+        w = ceilTo(sw - r.x);
+    else
+        w = ceilTo(r.x + r.w);
+    if (e.top && e.bottom)
+        h = sh;
+    else if (!r)
+        h = 1;
+    else if (e.bottom)
+        h = ceilTo(sh - r.y);
+    else
+        h = ceilTo(r.y + r.h);
+    return { w: Math.max(1, Math.min(sw, w)), h: Math.max(1, Math.min(sh, h)) };
+}
+
+// The layer's top-left corner on the screen, for its size and its anchors.
+function origin(edge, size, screen) {
+    var e = EDGES[edge] || EDGES["top-left"];
+    var sw = _num(screen && screen.w), sh = _num(screen && screen.h);
+    return {
+        x: (e.right && !e.left) ? sw - _num(size && size.w) : 0,
+        y: (e.bottom && !e.top) ? sh - _num(size && size.h) : 0
+    };
+}
+
+// The next size of a layer that is `current` and wants `wanted`: it grows at once (the same pass
+// as the start of its content's motion), and shrinks only `atRest` (its content folded or still).
+function nextSize(current, wanted, atRest) {
+    var c = current || { w: 1, h: 1 }, t = wanted || { w: 1, h: 1 };
+    if (atRest)
+        return { w: t.w, h: t.h };
+    return { w: Math.max(c.w, t.w), h: Math.max(c.h, t.h) };
+}
+
+// The window has the size it asked for: only then does it draw (the frame that carries a new size
+// shows the previous buffer stretched into it).
+function isSized(asked, width, height) {
+    return !!asked && Math.round(_num(width)) === asked.w && Math.round(_num(height)) === asked.h;
+}
+
+// A rectangle of the screen in the layer's own pixels, whole and rounded outwards, cut to the
+// layer: {x, y, w, h}, all 0 when nothing is left (an input mask's region).
+function localRegion(rect, layerOrigin, size) {
+    var r = _rect(rect);
+    var none = { x: 0, y: 0, w: 0, h: 0 };
+    if (!r || !size)
+        return none;
+    var ox = _num(layerOrigin && layerOrigin.x), oy = _num(layerOrigin && layerOrigin.y);
+    var x0 = Math.max(0, Math.floor(r.x - ox)), y0 = Math.max(0, Math.floor(r.y - oy));
+    var x1 = Math.min(_num(size.w), Math.ceil(r.x + r.w - ox)), y1 = Math.min(_num(size.h), Math.ceil(r.y + r.h - oy));
+    if (x1 <= x0 || y1 <= y0)
+        return none;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
 
 // `hyprctl -j layers` (its text) against ORDER: on each monitor, the HUD's Top layers (level 2),
 // listed bottom to top as Hyprland stacks them, must have their `order` never going up.

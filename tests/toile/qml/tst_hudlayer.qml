@@ -1,15 +1,66 @@
 import QtQuick
 import QtTest
 import Quickshell.Io
+import qs.Core.Services
 import "../../../config/quickshell/Core/Components"
 
-// The split HUD's layers: the order check at load (HudOrderCheck), its notice in toile's session
-// only.
+// The split HUD's layers (HudLayerState, the logic of HudLayer.qml; HudFocus; HudOrderCheck): the
+// size asked grows at once and shrinks only at rest, the layer draws only at the size it asked for,
+// its input region is in its own pixels; one layer at most has the keyboard, and the one that loses
+// it drops its focused field; the order check at load, its notice in toile's session only.
+// HudFocus is the real singleton (tests/toile/qml_stubs/qs/Core/Services/qmldir points at it).
 Item {
     id: scene
 
     width: 800
     height: 600
+
+    HudLayerState {
+        id: left
+
+        edge: "left"
+        screenSize: ({ "w": 1920, "h": 1080 })
+        focusKey: "menu"
+        focusRoot: leftRoot
+    }
+
+    HudLayerState {
+        id: right
+
+        edge: "right"
+        screenSize: ({ "w": 1920, "h": 1080 })
+        focusKey: "drawer"
+    }
+
+    HudLayerState {
+        id: catcher
+
+        edge: "top-left"
+        screenSize: ({ "w": 1920, "h": 1080 })
+    }
+
+    FocusScope {
+        id: leftRoot
+
+        width: 200
+        height: 40
+        focus: true
+
+        TextInput {
+            id: field
+
+            anchors.fill: parent
+            text: "search"
+        }
+    }
+
+    TextInput {
+        id: elsewhere
+
+        y: 100
+        width: 200
+        height: 40
+    }
 
     HudOrderCheck {
         id: check
@@ -33,8 +84,88 @@ Item {
         when: windowShown
 
         function init() {
+            HudFocus.owner = "";
+            left.atRest = true;
+            left.envelope = null;
             IoLog.reset();
             notices.clear();
+        }
+
+        function test_grows_at_once_and_shrinks_at_rest() {
+            compare(left.asked.w, 1, "folded: 1 px across");
+            compare(left.asked.h, 1080, "the screen's height (anchored top and bottom)");
+            left.atRest = false;
+            left.envelope = { "x": 0, "y": 48, "w": 8, "h": 80 };
+            compare(left.asked.w, 16, "the seed, rounded up to 16");
+            left.envelope = { "x": -4, "y": 44, "w": 568, "h": 908 };
+            compare(left.asked.w, 576, "grows in the same pass");
+            left.envelope = { "x": 0, "y": 48, "w": 300, "h": 80 };
+            compare(left.asked.w, 576, "never shrinks while it moves");
+            left.envelope = null;
+            compare(left.asked.w, 576, "folding: still its size");
+            left.atRest = true;
+            compare(left.asked.w, 1, "at rest, folded: 1 px");
+        }
+
+        function test_draws_only_at_the_size_asked() {
+            left.atRest = false;
+            left.envelope = { "x": 0, "y": 0, "w": 570, "h": 900 };
+            left.width = 1;
+            left.height = 1080;
+            verify(!left.sized, "the compositor's configure is not there yet");
+            left.width = 576;
+            verify(left.sized);
+            left.inputRect = { "x": 8.5, "y": 48, "w": 552, "h": 900 };
+            compare(left.region.x, 8);
+            compare(left.region.w, 553);
+            left.width = 1;
+            verify(!left.sized);
+            compare(left.region.w, 0, "no input while it is not at its size");
+            left.inputRect = null;
+        }
+
+        function test_right_and_corner_origins() {
+            right.atRest = false;
+            right.envelope = { "x": 1400, "y": 80, "w": 520, "h": 600 };
+            compare(right.asked.w, 528);
+            compare(right.origin.x, 1392, "anchored right: its left edge moves with its size");
+            right.atRest = true;
+            right.envelope = null;
+            compare(right.origin.x, 1919);
+            catcher.envelope = { "x": 0, "y": 0, "w": 1920, "h": 1080 };
+            compare(catcher.asked.w, 1920);
+            compare(catcher.asked.h, 1080);
+            catcher.envelope = null;
+            compare(catcher.asked.w, 1, "the catcher folds to 1 x 1 at once (atRest)");
+            compare(catcher.asked.h, 1);
+        }
+
+        function test_one_keyboard_at_a_time() {
+            verify(!left.hasKeyboard && !right.hasKeyboard);
+            HudFocus.claim("menu");
+            verify(left.hasKeyboard && !right.hasKeyboard);
+            HudFocus.claim("drawer");
+            verify(!left.hasKeyboard && right.hasKeyboard, "the drawer took it from the menu");
+            HudFocus.release("menu");
+            verify(right.hasKeyboard, "a late release never takes it from the next owner");
+            HudFocus.release("drawer");
+            verify(!right.hasKeyboard);
+            verify(!catcher.hasKeyboard, "no key: never");
+            HudFocus.claim("");
+            verify(!catcher.hasKeyboard, "the empty owner is nobody");
+        }
+
+        function test_losing_the_keyboard_drops_the_focused_field() {
+            HudFocus.claim("menu");
+            field.forceActiveFocus();
+            verify(field.activeFocus, "the field has the focus");
+            HudFocus.claim("drawer");
+            verify(!field.activeFocus, "the menu lost the keyboard: its field too");
+            // A field elsewhere (another layer's) is left alone.
+            HudFocus.claim("menu");
+            elsewhere.forceActiveFocus();
+            HudFocus.release("menu");
+            verify(elsewhere.activeFocus, "not under the layer's root: kept");
         }
 
         function test_order_check_in_order() {

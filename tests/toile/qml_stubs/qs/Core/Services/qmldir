@@ -6,3 +6,4 @@ singleton DisplayProfileService 1.0 DisplayProfileService.qml
 singleton SystemInfoService 1.0 SystemInfoService.qml
 singleton ToileService 1.0 ToileService.qml
 singleton FileSearchService 1.0 FileSearchService.qml
+singleton HudFocus 1.0 ../../../../../../config/quickshell/Core/Services/HudFocus.qml

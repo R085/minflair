@@ -1,9 +1,12 @@
-"""Guards for the split HUD's layers (Core/Utils/HudLayer.js; perf audit n° 3).
+"""Guards for the split HUD's layers (Core/Components/HudLayer.qml, Core/Utils/HudLayer.js,
+Core/Services/HudFocus.qml; perf audit n° 3).
 
 - Every layer name of the HUD that toile's session orders is in HudLayer.js ORDER (the order check
   at load reads it), and every other `minflair-*` name is one of the few known to sit on top
   (order 0): a new layer cannot be added without its order.
-"""
+- A HudLayer is never hidden: HudLayer.qml binds `visible: true` and no use of it sets `visible`
+  (a hidden layer is destroyed, and Quickshell can crash tearing a window down; shell.qml).
+- HudFocus reads no other singleton (it is read by every layer, at creation)."""
 
 import re
 import unittest
@@ -11,6 +14,8 @@ from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "quickshell"
 HUD_JS = CONFIG / "Core" / "Utils" / "HudLayer.js"
+HUD_QML = CONFIG / "Core" / "Components" / "HudLayer.qml"
+HUD_FOCUS = CONFIG / "Core" / "Services" / "HudFocus.qml"
 # Minflair's own names on top of the split HUD (no order rule: 0, as `quickshell`).
 ON_TOP = {"minflair-switcher", "minflair-overview-places", "minflair-overview-labels"}
 
@@ -38,6 +43,24 @@ def qml_names():
     return out
 
 
+def uses(name):
+    """The bodies (top level only) of every `name {` block in the QML, with where they are."""
+    out = []
+    for path in sorted(CONFIG.rglob("*.qml")):
+        lines = _code(path.read_text(encoding="utf-8")).splitlines()
+        for i, line in enumerate(lines):
+            if re.match(r"\s*" + name + r"\s*\{\s*$", line):
+                depth, body = 1, []
+                for nxt in lines[i + 1:]:
+                    if depth == 1:
+                        body.append(nxt)
+                    depth += nxt.count("{") - nxt.count("}")
+                    if depth <= 0:
+                        break
+                out.append((f"{path.relative_to(CONFIG)}:{i + 1}", "\n".join(body)))
+    return out
+
+
 class HudLayerTests(unittest.TestCase):
     def test_order_is_the_sessions(self):
         order = order_names()
@@ -58,6 +81,19 @@ class HudLayerTests(unittest.TestCase):
                 self.assertTrue(name in order or name in ON_TOP, f"{where}: {name} has no order (HudLayer.js ORDER)")
         for name in ON_TOP:
             self.assertNotIn(name, order)
+
+    def test_a_hud_layer_is_never_hidden(self):
+        text = _code(HUD_QML.read_text(encoding="utf-8"))
+        self.assertRegex(text, r"\n\s*visible:\s*true\s*\n", "HudLayer.qml binds visible: true")
+        self.assertNotRegex(text, r"\bvisible:\s*(false|root\.|layerState\.(?!sized))", "only its screen item hides")
+        for where, body in uses("HudLayer"):
+            self.assertNotRegex(body, r"(?m)^\s*visible\s*:", f"{where}: a HudLayer is never hidden")
+
+    def test_hud_focus_reads_no_other_singleton(self):
+        singletons = {p.stem for p in CONFIG.rglob("*.qml") if "pragma Singleton" in p.read_text(encoding="utf-8")}
+        self.assertIn("HudFocus", singletons)
+        read = set(re.findall(r"\b([A-Z]\w+)\.", _code(HUD_FOCUS.read_text(encoding="utf-8"))))
+        self.assertEqual(read & (singletons - {"HudFocus"}), set())
 
 
 if __name__ == "__main__":
