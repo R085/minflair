@@ -26,11 +26,11 @@ def get_user_by_uid(uid):
 
 def format_memory(bytes_val):
     if bytes_val >= 1024 * 1024 * 1024:
-        return f"{bytes_val / (1024 * 1024 * 1024):.1f} GB"
+        return f"{bytes_val / (1024 * 1024 * 1024):.1f} GiB"
     elif bytes_val >= 1024 * 1024:
-        return f"{bytes_val / (1024 * 1024):.0f} MB"
+        return f"{bytes_val / (1024 * 1024):.0f} MiB"
     elif bytes_val >= 1024:
-        return f"{bytes_val / 1024:.0f} KB"
+        return f"{bytes_val / 1024:.0f} KiB"
     else:
         return f"{bytes_val} B"
 
@@ -491,7 +491,7 @@ def _get_amd_drm_metrics(pci_slot):
             if os.path.exists(used_f) and os.path.exists(total_f):
                 vu = round(int(open(used_f).read().strip()) / (1024**3), 1)
                 vt = round(int(open(total_f).read().strip()) / (1024**3), 1)
-                vram = f"{vu} / {vt} GB"
+                vram = f"{vu} / {vt} GiB"
             break
     except Exception:
         pass
@@ -529,7 +529,7 @@ def get_gpus_info():
                         nv_data[idx] = {
                             "temp": f"{parts[1]}°C",
                             "usage": int(parts[2]),
-                            "vram": f"{used_gb} / {tot_gb} GB",
+                            "vram": f"{used_gb} / {tot_gb} GiB",
                         }
         except Exception:
             pass

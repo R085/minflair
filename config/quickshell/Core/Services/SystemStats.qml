@@ -18,8 +18,8 @@ Item {
     property string display: "Loading..."
     property string cpuModel: "Loading..."
     property string cpuCores: "Loading..."
-    property string memTotal: "0 GB"
-    property string diskTotal: "0 GB"
+    property string memTotal: "0 GiB"
+    property string diskTotal: "0 GiB"
     property string gpuName: "None"
     property bool hasGpu: false
     property var gpus: []
@@ -101,8 +101,8 @@ Item {
                     root.display = info.display || "";
                     root.cpuModel = info.cpu_model || "";
                     root.cpuCores = info.cpu_cores || "";
-                    root.memTotal = info.ram_total || "0 GB";
-                    root.diskTotal = info.disk_total || "0 GB";
+                    root.memTotal = info.ram_total || "0 GiB";
+                    root.diskTotal = info.disk_total || "0 GiB";
                     root.gpuName = info.gpus || "None";
                     root.hasGpu = root.gpuName !== "" && root.gpuName !== "None" && root.gpuName !== "Integrated Graphics";
                 } catch (e) {

@@ -387,13 +387,13 @@ def get_system_specs():
     data["cpu_cores"] = cpu_cores
 
     # Total RAM
-    ram_gb = "0 GB"
+    ram_gb = "0 GiB"
     try:
         with open("/proc/meminfo") as f:
             for line in f:
                 if "MemTotal" in line:
                     kb = int(line.split()[1])
-                    ram_gb = f"{kb / (1024 * 1024):.1f} GB"
+                    ram_gb = f"{kb / (1024 * 1024):.1f} GiB"
                     break
     except Exception:
         pass
@@ -404,7 +404,7 @@ def get_system_specs():
     try:
         st = os.statvfs("/")
         total_b = st.f_blocks * st.f_frsize
-        disk_total = f"{total_b / (1024**3):.0f} GB"
+        disk_total = f"{total_b / (1024**3):.1f} GiB"
     except Exception:
         pass
     data["disk_total"] = disk_total
