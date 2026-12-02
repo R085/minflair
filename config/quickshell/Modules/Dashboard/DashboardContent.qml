@@ -196,7 +196,7 @@ FocusScope {
 
     // Escape: with text, the text goes (the menu's sections come back, the field keeps the focus);
     // with none, the menu closes.
-    function escape() {
+    function escapePressed() {
         if (searchBar.text === "") {
             root.close();
             return ;
@@ -356,7 +356,7 @@ FocusScope {
             root.typeInSearch("", true);
             break;
         case Qt.Key_Escape:
-            root.escape();
+            root.escapePressed();
             break;
         case Qt.Key_Menu:
             if (root.cursorApp())
@@ -587,7 +587,7 @@ FocusScope {
                     root.moveCursor("backtab");
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Escape) {
-                    root.escape();
+                    root.escapePressed();
                     event.accepted = true;
                 }
             }
