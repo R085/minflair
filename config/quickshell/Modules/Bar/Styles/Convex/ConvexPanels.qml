@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
+import Quickshell.Wayland
 import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Dashboard
 import "../../../Toile"
@@ -54,8 +55,9 @@ Item {
     readonly property var drawerMask: bottomDrawer.maskRect
     // The panels' layers (the split HUD, perf audit n° 3): the start menu's, the right sidebar's,
     // the drawer's, for the focus grab; the one that holds a keyboard owner's panel (HudFocus).
-    readonly property var panelLayers: [leftLayer, rightLayer, bottomDrawerLayer]
+    readonly property var panelLayers: [leftLayer, rightLayer, bottomDrawerLayer, minimapLayer]
     readonly property var menuLayer: leftLayer
+    readonly property var mapLayer: minimapLayer
     readonly property var drawerLayer: bottomDrawerLayer
     // Around a panel: SurfaceEdge's light shadow (3 px, 4), and Hyprland's shadow's blur.
     readonly property real _margin: 4 + (root.shadowOn ? root.shadowBlurMax : 0)
@@ -75,17 +77,57 @@ Item {
         }
     }
 
-    // toile's minimap, out of the frame's bottom-right corner. Here, below the sidebars and the
-    // drawer, which take the screen when open (an open one folds a map that is not pinned).
-    MinimapHost {
-        id: minimapHost
+    // The minimap's active corner (8 x 8, on the frame's band): its zone lives in this layer, the
+    // band's, above the map's own layer (a full-size parent with nothing hoverable under it:
+    // DwellZone's rule).
+    Item {
+        id: minimapCornerZone
 
         anchors.fill: parent
-        allowed: root.minimapAllowed
-        fullscreen: root.minimapFullscreen
-        presence: root.minimapPresence
-        bezelSize: root.bezelSize
-        blocked: root.hasAnyPanelOpen
+    }
+
+    // toile's minimap, out of the frame's bottom-right corner, in a Top layer of its own
+    // (`minflair-minimap`, with the panels: under the bands, over the outside catcher; an open
+    // sidebar or drawer folds a map that is not pinned). 1 px folded, the enlarged map's size
+    // while it shows (it changes size while it shows: enlarged, reduced), grown before its morph
+    // starts. Its input is the map's mask; its keyboard on demand while it owns it.
+    HudLayer {
+        id: minimapLayer
+
+        readonly property real screenW: root.screen ? root.screen.width : 0
+        readonly property real screenH: root.screen ? root.screen.height : 0
+
+        layerName: "minflair-minimap"
+        screen: root.screen
+        edge: "bottom-right"
+        envelope: minimapHost.layerShown ? Hud.envelope([{
+            "x": minimapLayer.screenW - minimapHost.maxSize.w,
+            "y": minimapLayer.screenH - minimapHost.maxSize.h,
+            "w": minimapHost.maxSize.w,
+            "h": minimapHost.maxSize.h
+        }], root._margin) : null
+        atRest: !minimapHost.layerShown
+        inputRect: minimapHost.maskRegion
+        focusKey: "minimap"
+        focusMode: WlrKeyboardFocus.OnDemand
+        contentOpacity: root.contentOpacity
+        shadowOn: root.shadowOn
+        shadowColor: root.shadowColor
+        shadowBlurMax: root.shadowBlurMax
+
+        MinimapHost {
+            id: minimapHost
+
+            anchors.fill: parent
+            allowed: root.minimapAllowed
+            fullscreen: root.minimapFullscreen
+            presence: root.minimapPresence
+            bezelSize: root.bezelSize
+            blocked: root.hasAnyPanelOpen
+            openGate: minimapLayer.sized
+            cornerParent: minimapCornerZone
+        }
+
     }
 
     // The panels, each in its own Top layer under the frame (HudLayer; `minflair-panel-*`, ordered

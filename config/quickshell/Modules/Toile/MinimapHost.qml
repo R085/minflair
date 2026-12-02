@@ -93,6 +93,14 @@ Item {
     property real presence: 1               // the frame's presence (FrameMotion), 1 shown, 0 gone
     property int bezelSize: Constants.sizeXs
     property bool blocked: false            // a sidebar or drawer is open
+    // The split HUD (perf audit n° 3): the map draws in a layer of its own (ConvexPanels), as large
+    // as the enlarged map while it shows (`layerShown`, `maxSize`) and 1 px folded. `openGate`: that
+    // layer has its size (a layer resized while it shows would show its last frame stretched), the
+    // morph may start; closing never waits. `cornerParent`: a full-size item of the window that
+    // takes the active corner (the frame's band, above the map's layer), where the corner's zone
+    // lives; this item when null.
+    property bool openGate: true
+    property Item cornerParent: null
 
     // ---- outputs
     // Off at once when the map is denied (the fold is then instant too): the mask never outlives
@@ -113,11 +121,24 @@ Item {
     property bool windowActive: Window.active
     property bool large: false
     readonly property bool resizing: sizeAnimW.running || sizeAnimH.running
+    // The map's layer holds it: it is wanted, or still drawn (folding, leaving with the frame).
+    readonly property bool layerShown: root._wantOpen || root._drawn
+    // The most the map, its flares and its edge take from the screen's bottom-right corner: the
+    // enlarged map in the frame's corner.
+    readonly property var maxSize: ({
+        "w": root._largeSize.w + root.bezelSize + root._flareSize,
+        "h": root._largeSize.h + root.bezelSize + root._flareSize
+    })
 
     // ---- private
     // Live: shown and used (no fullscreen window). Present: drawn (live, or leaving with the frame).
     readonly property bool _live: root.allowed && !root.fullscreen
     readonly property bool _present: root.allowed && (!root.fullscreen || FrameMotion.shown(root.presence))
+    readonly property bool _wantOpen: root.mode !== "closed" && root._present
+    // The morph's key: "" at once when the map is no longer wanted; "minimap" once it is and its
+    // layer has its size, decided after the bindings settled (the layer's size follows the same
+    // change: a binding would read its gate before it dropped).
+    property string _key: ""
     // Riding the frame's presence: glued to the right band, down past the bottom edge.
     readonly property real _rideX: root.bezelSize - FrameMotion.inset(root.bezelSize, root._radius, root.presence)
     readonly property real _rideY: -FrameMotion.barShift(root._mapH + root.bezelSize, root._radius, root.presence)
@@ -189,6 +210,13 @@ Item {
         return p;
     }
 
+    function _syncKey() {
+        if (!root._wantOpen)
+            root._key = "";
+        else if (root.openGate)
+            root._key = "minimap";
+    }
+
     function _used() {
         root.step("used");
     }
@@ -251,6 +279,13 @@ Item {
         root._syncWatch();
     }
 
+    on_WantOpenChanged: {
+        if (root._wantOpen)
+            Qt.callLater(root._syncKey);
+        else
+            root._syncKey();
+    }
+    onOpenGateChanged: Qt.callLater(root._syncKey)
     on_PresentChanged: {
         if (!root._present)
             root.step("deny");
@@ -380,7 +415,7 @@ Item {
 
         objectName: "minimapSurface"
         seed: Mini.seedRect(root.width, root.height, root.bezelSize, root.bezelSize, root._radius)
-        contentKey: root.mode !== "closed" && root._present ? "minimap" : ""
+        contentKey: root._key
         sources: ({
             "minimap": mapComponent
         })
@@ -604,6 +639,7 @@ Item {
 
         readonly property var corner: Mini.cornerRect(root.width, root.height)
 
+        parent: root.cornerParent ? root.cornerParent : root
         z: 2
         x: zone.corner.x
         y: zone.corner.y

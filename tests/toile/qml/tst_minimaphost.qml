@@ -84,6 +84,25 @@ Item {
             Constants.durationFactor = 0;
         }
 
+        function test_open_gate_holds_the_morph_until_its_layer_is_sized() {
+            // Split T5: the map's own layer grows first (layerShown, at the enlarged map's size);
+            // the morph waits for it (openGate), closing never does.
+            verify(!host.layerShown, "folded: its layer 1 px");
+            host.openGate = false;
+            host.step("dwell");
+            compare(host.mode, "peek");
+            verify(host.layerShown, "its layer grows for it");
+            wait(50);
+            compare(host.map, null, "the morph waits for its layer");
+            host.openGate = true;
+            tryVerify(() => host.map !== null, 2000, "opened once sized");
+            compare(host.maxSize.w, Mini.largeSize(1920, 1080).w + 8 + Constants.frameFlare);
+            compare(host.maxSize.h, Mini.largeSize(1920, 1080).h + 8 + Constants.frameFlare);
+            host.mode = "closed";
+            tryVerify(() => host.map === null, 2000, "folded");
+            verify(!host.layerShown, "its layer back to 1 px once folded");
+        }
+
         function test_unused_peek_folds_on_leave() {
             openPeek();
             tryCompare(host, "mode", "closed", 2000);

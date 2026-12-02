@@ -62,14 +62,14 @@ PanelWindow {
     readonly property bool minimapGrab: root.isConvexMode && convexPanels.minimapWantsGrab && !root.needsFocus
     // Which of the HUD's layers owns the keyboard (HudFocus; HudLayer.js keyboardOwner): the panel
     // that opened last among those that take it, each in its own layer (the start menu's, the
-    // drawer's), or this one (the capsule's mini launcher, the minimap); "" for none.
+    // drawer's, the minimap's), or this one (the capsule's mini launcher); "" for none.
     readonly property string keyboardOwner: root.isConvexMode ? Hud.keyboardOwner(AppState.activeWidgetsList, {
         "focus": AppState.focusWidgets,
         "drawer": convexPanels.hasAnyDrawerOpen,
         "minimap": root.minimapKeyboard
     }) : ""
     // The layer that owns the keyboard, and whether the compositor gave it the keyboard yet.
-    readonly property var keyboardLayer: root.keyboardOwner === "menu" ? convexPanels.menuLayer : (root.keyboardOwner === "drawer" ? convexPanels.drawerLayer : root)
+    readonly property var keyboardLayer: root.keyboardOwner === "menu" ? convexPanels.menuLayer : (root.keyboardOwner === "drawer" ? convexPanels.drawerLayer : (root.keyboardOwner === "minimap" ? convexPanels.mapLayer : root))
     readonly property bool keyboardIn: root.keyboardLayer === root ? barContainer.Window.active : root.keyboardLayer.windowActive
     // Hyprland's shadows, which the single layer cast as one group: now each panel's layer casts its
     // own (the frame's and the bar's stay this layer's group).
@@ -96,8 +96,8 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: keyboardOwner === "capsule" ? WlrKeyboardFocus.Exclusive : (keyboardOwner === "minimap" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
-    focusable: keyboardOwner === "capsule" || keyboardOwner === "minimap"
+    WlrLayershell.keyboardFocus: keyboardOwner === "capsule" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    focusable: keyboardOwner === "capsule"
     color: "transparent"
     onKeyboardOwnerChanged: HudFocus.claim(root.keyboardOwner)
     Component.onCompleted: {
@@ -484,21 +484,9 @@ PanelWindow {
             height: r.h
         }
 
-        // toile's minimap: exactly the surface on every frame of its morph (the union of where it
-        // started and where it goes, whole pixels rounded outwards; nothing when folded), so a click
-        // in it never reaches the window under it and a click beside it reaches the canvas. Convex
-        // mode only, like the bands: leaving it, the map folds at once and its regions go with it.
-        Region {
-            readonly property var r: root.isConvexMode ? convexPanels.minimapMask : null
-
-            x: r ? r.x : 0
-            y: r ? r.y : 0
-            width: r ? r.w : 0
-            height: r ? r.h : 0
-        }
-
-        // Its active corner, while toile's canvas is on this screen: 8 x 8 (inside the bands
-        // already).
+        // toile's minimap's active corner, while toile's canvas is on this screen: 8 x 8 (inside the
+        // bands already; its zone lives in this layer). The map itself is in its own layer
+        // (ConvexPanels).
         Region {
             readonly property var r: root.isConvexMode ? convexPanels.minimapCorner : null
 
