@@ -399,8 +399,11 @@ PanelWindow {
         // Active Panels Overlay (Full Screen for Clicks/Focus), when the outside catcher is not
         // used (outsideLayered). Not for a peek of the capsule's panel alone: then only the capsule
         // takes clicks, a click on a window reaches it. The panels' own layers take their input
-        // there: cut out (wherever Hyprland stacks those layers then).
+        // there: cut out (wherever Hyprland stacks those layers then; nothing bound otherwise: a
+        // change of this layer's mask is a new buffer of the whole layer).
         Region {
+            id: overlayRegion
+
             property bool isActive: root.clickOutsideCloses && !root.outsideLayered
 
             x: 0
@@ -409,7 +412,7 @@ PanelWindow {
             height: isActive ? root.height : 0
 
             Region {
-                readonly property var r: Hud.localRegion(convexPanels.dashboardMask, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+                readonly property var r: Hud.localRegion(overlayRegion.isActive ? convexPanels.dashboardMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
 
                 intersection: Intersection.Subtract
                 x: r.x
@@ -419,7 +422,7 @@ PanelWindow {
             }
 
             Region {
-                readonly property var r: Hud.localRegion(convexPanels.rightMask, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+                readonly property var r: Hud.localRegion(overlayRegion.isActive ? convexPanels.rightMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
 
                 intersection: Intersection.Subtract
                 x: r.x
@@ -429,7 +432,7 @@ PanelWindow {
             }
 
             Region {
-                readonly property var r: Hud.localRegion(convexPanels.drawerMask, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+                readonly property var r: Hud.localRegion(overlayRegion.isActive ? convexPanels.drawerMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
 
                 intersection: Intersection.Subtract
                 x: r.x
