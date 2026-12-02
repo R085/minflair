@@ -163,7 +163,9 @@ test("actions_in_the_os_language_both_found_launcher_last", () => {
     const en = S.actionList("en", []);
     assert.equal(fr.find((a) => a.id === "settings").label, "Ouvrir les réglages");
     assert.equal(en.find((a) => a.id === "settings").label, "Open settings");
-    same(fr.filter((a) => a.id === "place").map((a) => a.label), ["Aller au lieu 2", "Aller au lieu 5"]);
+    same(fr.filter((a) => a.id === "place").map((a) => a.label), ["Aller à l'espace 2", "Aller à l'espace 5"]);
+    same(en.filter((a) => a.id === "place").map((a) => a.label), []);
+    same(S.actionList("en", [{ n: 3 }]).filter((a) => a.id === "place").map((a) => a.label), ["Go to workspace 3"]);
     // Labels: two to five words, a verb first.
     for (const a of fr.concat(en)) {
         const n = a.label.split(/\s+/).length;
@@ -173,6 +175,12 @@ test("actions_in_the_os_language_both_found_launcher_last", () => {
     same(S.searchActions(fr, "settings", "fr").map((a) => a.id), ["settings", "launcher"]);
     same(S.searchActions(en, "réglages", "en").map((a) => a.id), ["settings", "launcher"]);
     same(S.searchActions(fr, "lieu 5", "fr").map((a) => a.id + (a.n || "")), ["place5", "launcher"]);
+    same(S.searchActions(fr, "espace 5", "fr").map((a) => a.id + (a.n || "")), ["place5", "launcher"]);
+    same(S.searchActions(fr, "workspace 2", "fr").map((a) => a.id + (a.n || "")), ["place2", "launcher"]);
+    // retours-7: a named workspace, found by its name too.
+    const named = S.actionList("fr", [{ n: 2, name: "Mails" }, { n: 4, name: "Jeux\u202e" }]);
+    same(named.filter((a) => a.id === "place").map((a) => a.label), ["Aller à 2 · Mails", "Aller à 4 · Jeux"]);
+    same(S.searchActions(named, "mails", "fr").map((a) => a.id + (a.n || "")), ["place2", "launcher"]);
     same(S.searchActions(fr, "xyzzy", "fr").map((a) => a.id), ["launcher"], "the launcher whatever was typed");
     assert.equal(S.searchActions(fr, "xyzzy", "fr")[0].label, "Chercher dans le lanceur");
     same(S.searchActions(fr, "", "fr"), []);

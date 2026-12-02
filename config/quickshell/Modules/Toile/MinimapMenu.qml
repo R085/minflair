@@ -9,6 +9,10 @@ import QtQuick
 // keyboard): Up / Down move the light, Return, Enter or Space run the lit row, Escape closes.
 // Every text is PlainText. Imports QtQuick only: tested off screen (tests/toile/qml).
 //
+// `editing` (retours-7, renaming a workspace): the rows give way to one short text field under the
+// title, with the keyboard; Return or Enter sends `edited(text)`, Escape closes (dismissed), as a
+// click beside the menu does.
+//
 // Nothing at rest: shown only while open; a short grow-and-fade as it opens (the morph's
 // language: 0.94 -> 1), none with the animations off.
 FocusScope {
@@ -24,18 +28,34 @@ FocusScope {
     property color mutedColor: "#66ffffff"
     property color hoverColor: "#1affffff"
     property string fontFamily: ""
+    property bool editing: false
+    property string placeholder: ""         // the field's muted text when empty
+    property string editHint: ""            // a muted line under the field
+    property int maxLength: 32
+    property color accentColor: "#5c9cf5"
+    readonly property alias editText: field.text
 
     // ---- state
     property int current: -1                // the lit row (pointer or keyboard), -1 = none
 
     readonly property int rowHeight: 26
     readonly property int titleHeight: root.title !== "" ? 22 : 0
+    readonly property int fieldHeight: 28
+    readonly property int hintHeight: root.editHint !== "" ? 20 : 0
     readonly property int pad: 4
     readonly property int textPad: 10
     property real _textW: 0
 
     signal activated(string key)
     signal dismissed()
+    signal edited(string text)
+
+    // The field, holding `text`, all selected, with the keyboard.
+    function startEditing(text) {
+        field.text = String(text || "");
+        field.selectAll();
+        field.forceActiveFocus();
+    }
 
     function _measure() {
         let w = 0;
@@ -69,8 +89,8 @@ FocusScope {
         }
     }
 
-    implicitWidth: Math.max(120, Math.ceil(root._textW) + 2 * (root.textPad + root.pad))
-    implicitHeight: root.titleHeight + root.entries.length * root.rowHeight + 2 * root.pad
+    implicitWidth: root.editing ? Math.max(200, Math.ceil(Math.max(titleText.implicitWidth, hintText.implicitWidth)) + 2 * (root.textPad + root.pad)) : Math.max(120, Math.ceil(root._textW) + 2 * (root.textPad + root.pad))
+    implicitHeight: root.titleHeight + (root.editing ? root.fieldHeight + root.hintHeight : root.entries.length * root.rowHeight) + 2 * root.pad
     width: implicitWidth
     height: implicitHeight
     opacity: root.visible ? 1 : 0
@@ -81,11 +101,26 @@ FocusScope {
         Qt.callLater(root._measure);
     }
     onTitleChanged: Qt.callLater(root._measure)
-    Keys.onUpPressed: root._move(-1)
-    Keys.onDownPressed: root._move(1)
-    Keys.onReturnPressed: root._run(root.current)
-    Keys.onEnterPressed: root._run(root.current)
-    Keys.onSpacePressed: root._run(root.current)
+    Keys.onUpPressed: {
+        if (!root.editing)
+            root._move(-1);
+    }
+    Keys.onDownPressed: {
+        if (!root.editing)
+            root._move(1);
+    }
+    Keys.onReturnPressed: {
+        if (!root.editing)
+            root._run(root.current);
+    }
+    Keys.onEnterPressed: {
+        if (!root.editing)
+            root._run(root.current);
+    }
+    Keys.onSpacePressed: {
+        if (!root.editing)
+            root._run(root.current);
+    }
     Keys.onEscapePressed: root.dismissed()
 
     Behavior on opacity {
@@ -133,10 +168,74 @@ FocusScope {
         font.pixelSize: 11
     }
 
+    // The name's field (editing only).
+    Rectangle {
+        id: fieldBox
+
+        objectName: "minimapMenuField"
+        visible: root.editing
+        x: root.pad + root.textPad - 4
+        y: root.pad + root.titleHeight
+        width: root.width - 2 * (root.pad + root.textPad - 4)
+        height: root.fieldHeight
+        radius: 4  // Constants.radiusSmall
+        color: "transparent"
+        border.width: 1.5  // Constants.strokeFocus
+        border.color: field.activeFocus ? root.accentColor : root.borderColor
+
+        TextInput {
+            id: field
+
+            objectName: "minimapMenuInput"
+            anchors.verticalCenter: parent.verticalCenter
+            x: 6
+            width: parent.width - 12
+            clip: true
+            enabled: root.editing
+            maximumLength: root.maxLength
+            color: root.fgColor
+            selectionColor: root.accentColor
+            selectedTextColor: root.bgColor
+            selectByMouse: true
+            font.family: root.fontFamily
+            font.pixelSize: 13
+            onAccepted: {
+                if (root.editing)
+                    root.edited(field.text);
+            }
+        }
+
+        Text {
+            visible: field.text === "" && !field.preeditText
+            x: field.x
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.placeholder
+            textFormat: Text.PlainText
+            color: root.mutedColor
+            font.family: root.fontFamily
+            font.pixelSize: 13
+        }
+    }
+
+    Text {
+        id: hintText
+
+        visible: root.editing && root.editHint !== ""
+        x: root.pad + root.textPad
+        y: root.pad + root.titleHeight + root.fieldHeight
+        height: root.hintHeight
+        verticalAlignment: Text.AlignVCenter
+        text: root.editHint
+        textFormat: Text.PlainText
+        color: root.mutedColor
+        font.family: root.fontFamily
+        font.pixelSize: 11
+    }
+
     Repeater {
         id: rows
 
-        model: root.entries
+        model: root.editing ? [] : root.entries
 
         delegate: Rectangle {
             id: row

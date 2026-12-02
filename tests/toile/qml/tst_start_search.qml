@@ -96,11 +96,13 @@ Item {
         }
 
         function test_actions_and_places_in_the_os_language() {
-            let m = make({ "query": "lieu 3" });
-            compare(m.actionResults.map((a) => a.label), ["Aller au lieu 3", "Chercher dans le lanceur"]);
+            let m = make({ "query": "espace 3" });
+            compare(m.actionResults.map((a) => a.label), ["Aller à l'espace 3", "Chercher dans le lanceur"]);
             m.lang = "en";
+            m.query = "workspace 3";
+            compare(m.actionResults.map((a) => a.label), ["Go to workspace 3", "Search in the launcher"]);
             m.query = "place 3";
-            compare(m.actionResults.map((a) => a.label), ["Go to place 3", "Search in the launcher"]);
+            compare(m.actionResults.map((a) => a.label), ["Go to workspace 3", "Search in the launcher"], "the former word finds it too");
             m.query = "réglages";
             compare(m.actionResults[0].id, "settings", "a French word in English finds it too");
             compare(m.actionResults[0].label, "Open settings");

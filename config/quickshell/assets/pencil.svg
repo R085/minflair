@@ -1,0 +1,12 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="currentColor"
+>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path
+    d="M15.293 4.293a2.828 2.828 0 0 1 4 4l-.293.293l-4 -4zm-1.707 1.707l4 4l-9.293 9.293a1 1 0 0 1 -.464 .263l-4 1a1 1 0 0 1 -1.213 -1.213l1 -4a1 1 0 0 1 .263 -.464z"
+  />
+</svg>

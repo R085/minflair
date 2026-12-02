@@ -15,7 +15,8 @@ import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 
 // The start menu: the star of the bar (and CTRL + ALT + D) opens it, more than the launcher of
 // SUPER + A. From the top: who and when; a search field; the pinned applications (suggestions while
-// none is); the recent ones; toile's saved places (go there); quick actions; GitHub, folded.
+// none is); the recent ones; toile's workspaces (« espaces de travail », its saved places: go there,
+// rename one); quick actions; GitHub, folded.
 //
 // Search, in the menu itself: what is typed shows the applications first, then the files of the
 // folders chosen in Settings > Search (FileSearchService: the XDG user folders by default), then the
@@ -30,6 +31,8 @@ import "../../Core/Utils/runtime_dir.js" as RuntimeDir
 // (or Space, but while searching) acts; Ctrl + P pins or unpins the application under the cursor;
 // a letter typed anywhere goes to the search field; Escape clears the text, or closes when there is
 // none; Enter on an empty field opens the launcher. A right click pins or unpins too.
+// A workspace is renamed in its tile (retours-7): its pencil (on hover), a right click, or F2 on
+// the cursor open a short field there; Enter saves (an empty name clears it), Escape cancels.
 // The keyboard's way is start_menu.js. Texts in the OS's language (lang.js).
 FocusScope {
     id: root
@@ -61,10 +64,21 @@ FocusScope {
         return !StartMenu.isPinned(root.pinned, a);
     }).slice(0, 4)
     readonly property bool toileHere: ToileService.available
-    // Read only while the menu shows: hidden, a place change rebuilds nothing.
+    // Read only while the menu shows: hidden, a place change rebuilds nothing. Each {n, current,
+    // name} ("" unnamed).
     readonly property var places: (root.visible && root.toileHere) ? Proto.placesPills(ToileService.placesMask, ToileService.currentPlace).filter((p) => {
         return p.saved;
+    }).map((p) => {
+        return {
+            "n": p.n,
+            "current": p.current,
+            "name": ToileService.placeName(p.n)
+        };
     }) : []
+    // Three to a row: room for a name after its number, and for the tile's pencil.
+    readonly property int placeCols: 3
+    // The workspace whose name is being edited in its tile, 0 = none.
+    property int renaming: 0
     // The quick actions: the search's own (start_search.js actionList), in the OS's language.
     readonly property var actions: Search.actionList(root.lang, []).filter((a) => {
         return ["settings", "keybinds", "capture", "lock", "power"].indexOf(a.id) !== -1;
@@ -79,7 +93,7 @@ FocusScope {
         "cols": 1
     }, {
         "count": root.places.length,
-        "cols": 5
+        "cols": root.placeCols
     }, {
         "count": root.actions.length,
         "cols": 5
@@ -118,10 +132,15 @@ FocusScope {
 
     // At each opening: the search field, empty, has the focus.
     function reset() {
+        root.renaming = 0;
         root.cursor = {
             "s": -1,
             "i": 0
         };
+        // The workspaces' names may have changed while nothing showed them.
+        if (root.toileHere)
+            ToileService.refreshNames();
+
         searchBar.text = "";
         if (root.flickable)
             root.flickable.contentY = 0;
@@ -218,6 +237,30 @@ FocusScope {
     function goPlace(n) {
         root.close();
         ToileService.gotoPlace(n);
+    }
+
+    // The field in workspace n's tile (a toile without `names`: the capsule says once why not).
+    function startRename(n) {
+        if (!ToileService.need("names"))
+            return ;
+
+        root.renaming = n;
+    }
+
+    // The field's end: `text` sent (save: an empty one clears the name), or nothing (cancel). The
+    // keyboard back on the sections, the cursor where it was.
+    function endRename(save, text) {
+        const n = root.renaming;
+        if (n === 0)
+            return ;
+
+        root.renaming = 0;
+        if (save)
+            ToileService.renamePlace(n, text);
+
+        if (root.menuOpen)
+            keyArea.forceActiveFocus();
+
     }
 
     function runAction(id) {
@@ -358,6 +401,11 @@ FocusScope {
         case Qt.Key_Escape:
             root.escapePressed();
             break;
+        case Qt.Key_F2:
+            if (!root.searching && root.cursor.s === root.secPlaces && root.places[root.cursor.i])
+                root.startRename(root.places[root.cursor.i].n);
+
+            break;
         case Qt.Key_Menu:
             if (root.cursorApp())
                 SettingsService.togglePin(root.cursorApp());
@@ -406,6 +454,7 @@ FocusScope {
         if (root.menuOpen)
             return ;
 
+        root.renaming = 0;
         searchBar.text = "";
         if (root._filesHeld) {
             root._filesHeld = false;
@@ -790,14 +839,14 @@ FocusScope {
 
         }
 
-        // toile's saved places: go there.
+        // toile's workspaces (its saved places): go there, rename one in its tile.
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Constants.gapItem
             visible: !root.searching && root.toileHere
 
             StartSectionLabel {
-                text: root.tr("Lieux", "Places")
+                text: root.tr("Espaces de travail", "Workspaces")
                 hint: root.places.length > 0 ? "" : root.tr("Aucun · Super + Ctrl + 1…9", "None · Super + Ctrl + 1…9")
             }
 
@@ -806,7 +855,7 @@ FocusScope {
 
                 Layout.fillWidth: true
                 visible: root.places.length > 0
-                columns: 5
+                columns: root.placeCols
                 rowSpacing: Constants.size2Xs
                 columnSpacing: Constants.size2Xs
 
@@ -818,23 +867,111 @@ FocusScope {
 
                         required property var modelData
                         required property int index
+                        readonly property bool editing: root.renaming === placeTile.modelData.n
 
-                        width: (placeGrid.width - placeGrid.columnSpacing * 4) / 5
+                        objectName: "startPlace" + placeTile.modelData.n
+                        width: (placeGrid.width - placeGrid.columnSpacing * (root.placeCols - 1)) / root.placeCols
                         height: 36
                         selected: placeTile.modelData.current
                         current: root.isCurrent(root.secPlaces, placeTile.index)
+                        // Editing: the focus stroke, as the keyboard's cursor has.
+                        border.width: (placeTile.current || placeTile.editing) ? Constants.strokeFocus : 0
+                        border.color: (placeTile.current || placeTile.editing) ? Theme.focus : "transparent"
                         onCurrentChanged: {
                             if (placeTile.current)
                                 root.ensureVisible(placeTile);
 
                         }
-                        onActivated: root.goPlace(placeTile.modelData.n)
+                        onActivated: {
+                            if (!placeTile.editing)
+                                root.goPlace(placeTile.modelData.n);
 
+                        }
+                        onSecondary: root.startRename(placeTile.modelData.n)
+                        onEditingChanged: {
+                            if (placeTile.editing) {
+                                nameField.text = placeTile.modelData.name;
+                                nameField.selectAll();
+                                nameField.forceActiveFocus();
+                            }
+                        }
+
+                        // Its number, and its name after it ("3 · Mails"), else « Espace 3 ».
                         ThemedText {
-                            anchors.centerIn: parent
-                            text: root.tr("Lieu ", "Place ") + placeTile.modelData.n
+                            objectName: "startPlaceLabel"
+                            visible: !placeTile.editing
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Constants.sizeSm
+                            // The pencil's room kept: the text does not move when it shows.
+                            width: parent.width - 2 * Constants.sizeSm - pencil.width
+                            text: Proto.placeLabel(placeTile.modelData.n, placeTile.modelData.name, root.lang)
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
                             font.bold: placeTile.selected
                             color: placeTile.selected ? Theme.accent : Theme.fg
+                        }
+
+                        SvgIconButton {
+                            id: pencil
+
+                            objectName: "startPlaceRename"
+                            visible: !placeTile.editing && (placeTile.hovered || placeTile.current) && ToileService.has("names")
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.right: parent.right
+                            anchors.rightMargin: Constants.size2Xs
+                            icon: "pencil"
+                            iconSize: Constants.sizeSm
+                            padding: Constants.size2Xs
+                            flat: true
+                            iconColor: Theme.muted
+                            Accessible.name: root.tr("Renommer", "Rename")
+                            onClicked: root.startRename(placeTile.modelData.n)
+
+                            ThemedTooltip {
+                                text: root.tr("Renommer", "Rename")
+                                visible: pencil.hovered
+                            }
+
+                        }
+
+                        // The name's field: Enter saves, Escape cancels (and never closes the
+                        // menu), a click elsewhere cancels.
+                        TextInput {
+                            id: nameField
+
+                            objectName: "startPlaceField"
+                            visible: placeTile.editing
+                            enabled: placeTile.editing
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Constants.sizeSm
+                            width: parent.width - 2 * Constants.sizeSm
+                            clip: true
+                            maximumLength: Proto.NAME_MAX
+                            color: Theme.fg
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.opaqueBg
+                            selectByMouse: true
+                            font.family: Constants.fontFamily
+                            font.pixelSize: Math.round(Math.max(Constants.typeCaption, Constants.sizeSm) * SettingsService.fontScale)
+                            onAccepted: root.endRename(true, nameField.text)
+                            onActiveFocusChanged: {
+                                if (!nameField.activeFocus && placeTile.editing)
+                                    root.endRename(false, "");
+
+                            }
+                            Keys.onEscapePressed: (event) => {
+                                root.endRename(false, "");
+                                event.accepted = true;
+                            }
+
+                            ThemedText {
+                                visible: nameField.text === "" && !nameField.preeditText
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Proto.placeTitle(placeTile.modelData.n, root.lang)
+                                textFormat: Text.PlainText
+                                color: Theme.muted
+                            }
+
                         }
 
                     }

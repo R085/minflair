@@ -98,6 +98,26 @@ Item {
             tryCompare(view, "appear", 0, 3000);
         }
 
+        // retours-7: a named workspace shows its name after its number, in the same pill, cut
+        // short; an unnamed one its number alone.
+        function test_names_after_the_numbers() {
+            view.shown = true;
+            const b1 = findChild(view, "overviewBadge1");
+            const w1 = b1.width;
+            verify(!findChild(view, "overviewBadgeName1").visible, "unnamed: the number alone");
+            view.names = ["Mails", "", "", "", "", "", "Une très longue étiquette de travail", "", ""];
+            const n1 = findChild(view, "overviewBadgeName1");
+            verify(n1.visible);
+            compare(n1.text, "Mails");
+            compare(n1.textFormat, Text.PlainText);
+            verify(b1.width > w1 + 30, "the pill grows with the name: " + w1 + " -> " + b1.width);
+            const n7 = findChild(view, "overviewBadgeName7");
+            compare(n7.width, view.nameMax, "a long name is cut short");
+            compare(n7.elide, Text.ElideRight);
+            verify(!findChild(view, "overviewBadgeName2").visible);
+            view.names = [];
+        }
+
         function test_takes_no_click() {
             view.shown = true;
             scene.clicks = 0;

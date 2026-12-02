@@ -57,6 +57,7 @@ StartTile {
             ThemedText {
                 Layout.fillWidth: true
                 text: row.title
+                textFormat: Text.PlainText
                 font.weight: row.best ? Font.Bold : Font.Medium
                 elide: Text.ElideMiddle
             }
@@ -65,6 +66,7 @@ StartTile {
                 Layout.fillWidth: true
                 visible: row.subtitle !== ""
                 text: row.subtitle
+                textFormat: Text.PlainText
                 customSize: Constants.typeCaption
                 color: Theme.muted
                 elide: Text.ElideMiddle

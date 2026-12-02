@@ -533,6 +533,10 @@ Item {
             // them): the menu's entries say so.
             canSave: ToileService.has("save")
             canForget: ToileService.has("forget")
+            // retours-7: the workspaces' names, renamed from a pin's menu (feature `names`).
+            placeNames: ToileService.placeNames
+            canRename: ToileService.has("names")
+            lang: ToileService.lang
             moving: root._moving
             animMs: Constants.animNormal
             windowColor: Theme.bgSecondary
@@ -564,6 +568,10 @@ Item {
                 ToileService.forgetPlace(n);
                 root._used();
             }
+            onRenameRequested: (n, text) => {
+                ToileService.renamePlace(n, text);
+                root._used();
+            }
             // The map's menu: place n (the lowest free one) at the canvas point it was opened on.
             // The pin comes with toile's `place` and scene.
             onSaveRequested: (n, cx, cy) => {
@@ -578,6 +586,8 @@ Item {
                     ToileService.need("save");
                 else if (mapItem.menuKind === "place" && !mapItem.canForget)
                     ToileService.need("forget");
+                else if (mapItem.menuKind === "place" && !mapItem.canRename)
+                    ToileService.need("names");
             }
             onLargeToggleRequested: {
                 root.setLarge(!root.large);

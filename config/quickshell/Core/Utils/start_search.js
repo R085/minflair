@@ -492,7 +492,8 @@ function searchApps(apps, query, limit) {
 }
 
 // The menu's actions in the user's language: {id, label, icon, keys} (keys: words in both
-// languages, so either finds it), and one per saved toile place.
+// languages, so either finds it), and one per toile workspace (« espace de travail », a saved
+// place: {n, name?}; its name, if any, is in its label and its keys).
 function actionList(lang, places) {
     var fr = lang === "fr";
     var list = [
@@ -512,9 +513,12 @@ function actionList(lang, places) {
     if (_isList(places)) {
         for (var i = 0; i < places.length; i++) {
             var n = places[i] && places[i].n;
+            var name = places[i] && typeof places[i].name === "string" ? displayText(places[i].name).trim() : "";
             if (typeof n === "number" && n >= 0 && n <= 99)
-                list.push({ id: "place", n: n, icon: "layout-filled", label: (fr ? "Aller au lieu " : "Go to place ") + n,
-                            keys: "lieu place toile " + n });
+                list.push({ id: "place", n: n, icon: "layout-filled",
+                            label: name !== "" ? (fr ? "Aller à " : "Go to ") + n + " · " + name
+                                               : (fr ? "Aller à l'espace " : "Go to workspace ") + n,
+                            keys: "espace travail workspace lieu place toile " + n + (name !== "" ? " " + name : "") });
         }
     }
     return list;

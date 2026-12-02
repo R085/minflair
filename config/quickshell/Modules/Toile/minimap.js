@@ -586,3 +586,27 @@ function sameFit(a, b) {
     return a !== null && a !== undefined && b !== null && b !== undefined
         && a.s === b.s && a.ox === b.ox && a.oy === b.oy;
 }
+
+// The map's texts in the OS's language (lang.js: "fr" or "en"; French by default), short and verb
+// first. The workspaces (« espaces de travail », retours-7) were « lieux » before.
+var TEXTS = {
+    "goto": ["Aller ici", "Go here"],
+    "rename": ["Renommer", "Rename"],
+    "forget": ["Supprimer l'espace", "Delete workspace"],
+    "forgetConfirm": ["Confirmer la suppression", "Confirm delete"],
+    "save": ["Enregistrer un espace ici", "Save a workspace here"],
+    "full": ["9 espaces déjà pris", "all 9 in use"],
+    "enlarge": ["Agrandir la carte", "Enlarge map"],
+    "shrink": ["Réduire la carte", "Shrink map"],
+    "pin": ["Épingler la carte", "Pin map"],
+    "unpin": ["Détacher la carte", "Unpin map"],
+    "outdated": ["demande un toile plus récent", "needs a newer toile"],
+    "nameHint": ["↵ valider · Échap annuler", "↵ save · Esc cancel"]
+};
+
+function text(key, lang) {
+    var t = TEXTS[key];
+    if (t === undefined)
+        return "";
+    return lang === "en" ? t[1] : t[0];
+}

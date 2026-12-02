@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.Core.Services
 import "../../Core/Utils/toile_proto.js" as Proto
 import "switcher.js" as Sw
 import "../../Core/Utils/runtime_dir.js" as RuntimeDir
@@ -237,6 +238,8 @@ Item {
                 index: core.index
                 shown: core.shown
                 loading: core.loading
+                placeNames: ToileService.placeNames
+                lang: ToileService.lang
                 iconFor: root._iconFor
                 onShiftHeldChanged: root._shiftHeld = panel.shiftHeld
                 Component.onDestruction: root._shiftHeld = false

@@ -122,7 +122,9 @@ test("hyprland_clients_by_focus_history", () => {
 });
 
 test("subtitle", () => {
-    assert.equal(S.subtitle({ cls: "kitty", place: 3 }), "kitty · Lieu 3");
+    assert.equal(S.subtitle({ cls: "kitty", place: 3 }), "kitty · Espace 3");
+    assert.equal(S.subtitle({ cls: "kitty", place: 3 }, "en"), "kitty · Workspace 3");
+    assert.equal(S.subtitle({ cls: "kitty", place: 3 }, "fr", ["", "", "Mails"]), "kitty · 3 · Mails", "its number and name");
     assert.equal(S.subtitle({ cls: "kitty", place: 0 }), "kitty");
     assert.equal(S.subtitle(null), "");
 });

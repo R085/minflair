@@ -55,6 +55,7 @@ PanelWindow {
         anchors.fill: parent
         scene: ToileService.scene
         view: ToileService.view
+        names: ToileService.placeNames
         shown: surface.shown
         outlines: surface.outlinesLayer
         badges: !surface.outlinesLayer && AppState.activeWidget === ""

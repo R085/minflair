@@ -12,6 +12,8 @@ import "overview_badge.js" as Badge
 // false, the Bottom layer), the numbers above them (`outlines` false, the Top layer), so that a
 // window never hides which place is where. The numbers are the minimap's pins (one style for one
 // object): a disc, the accent for the current place, Theme.muted for the others, the number in bg.
+// A named workspace (retours-7) has its name after its number in the same pill, cut short
+// (`nameMax` pixels, elided).
 //
 // It morphs in when `shown` turns on: each outline grows from its centre and fades in, one after
 // the other in their order (`appear`, instant with the animations off), and back out when it
@@ -29,6 +31,10 @@ Item {
     // the HUD draws over the canvas, which they keep clear of.
     property var safeRect: null
     property var avoidRects: []
+    // The workspaces' names (ToileService.placeNames: index n - 1, "" unnamed); [] reads the
+    // scene's.
+    property var names: []
+    readonly property int nameMax: 160
     // 0 -> 1 as the places appear.
     property real appear: 0
     readonly property var places: (root.scene && root.scene.places) ? root.scene.places : []
@@ -73,7 +79,9 @@ Item {
 
             // The number's place on the screen: its corner of the place, inside what the canvas shows.
             readonly property real badgeH: Constants.size2Xl + Constants.sizeXs
-            readonly property real badgeW: Math.max(place.badgeH, number.implicitWidth + Constants.sizeMd)
+            readonly property string name: (Array.isArray(root.names) && root.names.length >= place.modelData.n) ? String(root.names[place.modelData.n - 1] || "") : (typeof place.modelData.name === "string" ? place.modelData.name : "")
+            readonly property real nameW: place.name !== "" ? Math.min(root.nameMax, Math.ceil(nameMetrics.advanceWidth)) : 0
+            readonly property real badgeW: place.name !== "" ? number.implicitWidth + Constants.sizeXs + place.nameW + Constants.sizeMd + Constants.sizeXs : Math.max(place.badgeH, number.implicitWidth + Constants.sizeMd)
             readonly property var badgeAt: (root.badges && place.r) ? Badge.place(place.r, place.badgeW, place.badgeH, Constants.sizeMd, root.safeRect, root.avoidRects) : null
 
             Rectangle {
@@ -91,12 +99,37 @@ Item {
                 Text {
                     id: number
 
-                    anchors.centerIn: parent
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: place.name !== "" ? Constants.sizeMd / 2 + Constants.size2Xs : (parent.width - number.implicitWidth) / 2
                     text: String(place.modelData.n)
                     color: Theme.opaqueBg
                     font.family: Constants.fontFamily
                     font.pixelSize: Constants.typeTitle
                     font.weight: Font.DemiBold
+                }
+
+                TextMetrics {
+                    id: nameMetrics
+
+                    font: nameText.font
+                    text: place.name
+                }
+
+                Text {
+                    id: nameText
+
+                    objectName: "overviewBadgeName" + place.modelData.n
+                    visible: place.name !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: number.x + number.implicitWidth + Constants.sizeXs
+                    width: place.nameW
+                    text: place.name
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Theme.opaqueBg
+                    font.family: Constants.fontFamily
+                    font.pixelSize: Constants.typeBody
+                    font.weight: Font.Medium
                 }
 
             }

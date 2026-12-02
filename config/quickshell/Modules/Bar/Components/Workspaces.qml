@@ -55,7 +55,8 @@ Item {
         }
         return maxId;
     }
-    // On toile's canvas the dots are its places 1..9 (camera landmarks); fail closed without toile.
+    // On toile's canvas the dots are its workspaces 1..9 (its saved places, camera landmarks); fail
+    // closed without toile.
     readonly property string focusedName: focusedWs ? focusedWs.name : ""
     readonly property bool showPlaces: toile.available && focusedName === "canvas"
     // The place dots (1..9, then "here"): PlaceDots keeps all slots alive and morphs them. toile's
@@ -121,6 +122,9 @@ Item {
         flat: DisplayProfileService.gameModeActive
         fastMs: Constants.animFast
         normalMs: Constants.animNormal
+        labels: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+            return ToileProto.placeLabel(n, root.toile.placeNames[n - 1], root.toile.lang);
+        })
         onGotoRequested: (n) => root.toile.gotoPlace(n)
         onWheelTurned: (wheel) => root.handleWheel(wheel)
     }

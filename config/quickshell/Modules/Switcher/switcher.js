@@ -189,14 +189,19 @@ function socketVerb(line) {
     return (v === "" || v === "next" || v === "prev" || v === "commit" || v === "cancel") ? v : null;
 }
 
-// What a row shows under the title: the class, and the place it is on (toile).
-function subtitle(w) {
+// What a row shows under the title: the class, and the toile workspace it is on (retours-7:
+// « Espace 3 » / "Workspace 3", or its number and name, "3 · Mails"; lang: lang.js's "fr" or "en",
+// French by default;
+// names: ToileService.placeNames, index n - 1).
+function subtitle(w, lang, names) {
     if (w === null || typeof w !== "object")
         return "";
     var parts = [];
     if (typeof w.cls === "string" && w.cls.length > 0)
         parts.push(w.cls);
-    if (typeof w.place === "number" && w.place > 0)
-        parts.push("Lieu " + w.place);
+    if (typeof w.place === "number" && w.place > 0) {
+        var name = Array.isArray(names) && typeof names[w.place - 1] === "string" ? names[w.place - 1] : "";
+        parts.push(name !== "" ? w.place + " · " + name : (lang === "en" ? "Workspace " : "Espace ") + w.place);
+    }
     return parts.join(" · ");
 }

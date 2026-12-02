@@ -508,3 +508,16 @@ test("sameRect_and_sameFit_compare_the_numbers", () => {
     assert.equal(M.sameFit({ s: 0.5, ox: 1, oy: 2 }, { s: 0.5, ox: 1, oy: 3 }), false);
     assert.equal(M.sameFit(undefined, null), false);
 });
+
+// retours-7: the map's texts follow the OS's language; workspaces, not places.
+test("texts_in_the_os_language", () => {
+    assert.equal(M.text("rename", "fr"), "Renommer");
+    assert.equal(M.text("rename", "en"), "Rename");
+    assert.equal(M.text("forget", "fr"), "Supprimer l'espace");
+    assert.equal(M.text("save", "en"), "Save a workspace here");
+    assert.equal(M.text("goto", undefined), "Aller ici", "French by default");
+    assert.equal(M.text("nope", "fr"), "");
+    for (const k of Object.keys(M.TEXTS))
+        for (const lang of ["fr", "en"])
+            assert.ok(!/\blieux?\b|\bplaces?\b/i.test(M.text(k, lang)), k + " " + lang);
+});

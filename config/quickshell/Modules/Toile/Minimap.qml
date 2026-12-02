@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
+import "../../Core/Utils/toile_proto.js" as Proto
 import "minimap.js" as Mini
 
 // toile's minimap, the content (design §3.2): the canvas windows, the camera, the target of a
@@ -42,11 +43,15 @@ import "minimap.js" as Mini
 //   cancels it.
 //
 // - context menu: a right click (a two-finger tap on a touchpad), or a press held still
-//   LONG_PRESS_MS: on a pin "Aller ici" (gotoRequested) and "Supprimer le lieu" (forgetRequested);
-//   on the map "Enregistrer un lieu ici" (saveRequested: the lowest free place number, the canvas
-//   point under the press; disabled with a hint when the nine are taken, or when the toile loaded
-//   cannot save: canSave; forget likewise with canForget), "Agrandir / Réduire la
-//   carte" (largeToggleRequested) and "Épingler / Détacher la carte" (pinToggleRequested). A press elsewhere on the map closes it and does nothing else;
+//   LONG_PRESS_MS: on a pin (a workspace, « espace de travail », retours-7) "Aller ici"
+//   (gotoRequested), "Renommer" (a short field in the menu: Enter sends renameRequested, Escape
+//   cancels; disabled without canRename) and "Supprimer l'espace" (forgetRequested); on the map
+//   "Enregistrer un espace ici" (saveRequested: the lowest free place number, the canvas point
+//   under the press; disabled with a hint when the nine are taken, or when the toile loaded cannot
+//   save: canSave; forget likewise with canForget), "Agrandir / Réduire la carte"
+//   (largeToggleRequested) and "Épingler / Détacher la carte" (pinToggleRequested). Texts in the
+//   OS's language (`lang`, minimap.js text). A press elsewhere on the map closes it and does
+//   nothing else;
 // - keyboard, while the map has it (the host gives it a held map or an open menu): Escape closes
 //   the menu, else asks to dismiss the map (dismissRequested); F enlarges or reduces it; the Menu
 //   key or Shift + F10 opens the map's menu at the camera;
@@ -60,7 +65,8 @@ import "minimap.js" as Mini
 // pan and no line pops. The content is clipped to the panel.
 //
 // Pointer feedback: an open hand over the map, a closed one while pressed; the window a click
-// would glide to is lit; a pin grows under the pointer (pointing hand), a dragged one too.
+// would glide to is lit; a pin grows under the pointer (pointing hand), a dragged one too, and
+// shows what its workspace is called beside it ("3 · Mails", « Espace 3 »).
 Item {
     id: root
 
@@ -95,6 +101,11 @@ Item {
     // `forget`). Without, the menu's entry stays, disabled, and says why.
     property bool canSave: true
     property bool canForget: true
+    // retours-7: the workspaces' names (ToileService.placeNames, index n - 1; [] reads the scene's)
+    // and whether the toile loaded can rename one (its hello names `names`); the OS's language.
+    property var placeNames: []
+    property bool canRename: true
+    property string lang: "fr"
 
     // ---- outputs
     readonly property bool hovered: hover.hovered
@@ -102,6 +113,8 @@ Item {
     readonly property bool menuOpen: root._menu !== null
     // The open menu's kind: "place" (a pin's), "map", "" when none.
     readonly property string menuKind: root._menu !== null ? root._menu.kind : ""
+    // The open menu is the field that renames a workspace.
+    readonly property bool renaming: root._menu !== null && root._menu.editing === true
     // The fit drawn now (and used to read the pointer): map = canvas * s + o.
     readonly property var shown: root._shown
 
@@ -166,14 +179,18 @@ Item {
         const m = root._menu;
         if (m === null)
             return [];
-        if (m.kind === "place")
-            return [{ key: "goto", text: "Aller ici" }, root.canForget ? { key: "forget", text: root._menuConfirm ? "Confirmer la suppression" : "Supprimer le lieu" } : { key: "forget", text: "Supprimer le lieu", disabled: true, hint: root.outdatedHint }];
+        const L = root.lang;
+        if (m.kind === "place") {
+            const rename = root.canRename ? { key: "rename", text: Mini.text("rename", L) } : { key: "rename", text: Mini.text("rename", L), disabled: true, hint: root.outdatedHint };
+            const forget = root.canForget ? { key: "forget", text: Mini.text(root._menuConfirm ? "forgetConfirm" : "forget", L) } : { key: "forget", text: Mini.text("forget", L), disabled: true, hint: root.outdatedHint };
+            return [{ key: "goto", text: Mini.text("goto", L) }, rename, forget];
+        }
         const free = root._freePlace;
-        const save = !root.canSave ? { key: "save", text: "Enregistrer un lieu ici", disabled: true, hint: root.outdatedHint } : free > 0 ? { key: "save", text: "Enregistrer un lieu ici" } : { key: "save", text: "Enregistrer un lieu ici", disabled: true, hint: "9 lieux déjà pris" };
-        return [save, { key: "large", text: root.large ? "Réduire la carte" : "Agrandir la carte" }, { key: "pin", text: root.pinned ? "Détacher la carte" : "Épingler la carte" }];
+        const save = !root.canSave ? { key: "save", text: Mini.text("save", L), disabled: true, hint: root.outdatedHint } : free > 0 ? { key: "save", text: Mini.text("save", L) } : { key: "save", text: Mini.text("save", L), disabled: true, hint: Mini.text("full", L) };
+        return [save, { key: "large", text: Mini.text(root.large ? "shrink" : "enlarge", L) }, { key: "pin", text: Mini.text(root.pinned ? "unpin" : "pin", L) }];
     }
     // A disabled entry's hint when the toile loaded is too old for it.
-    readonly property string outdatedHint: "demande un toile plus récent"
+    readonly property string outdatedHint: Mini.text("outdated", root.lang)
     // The lowest free place number, 0 when the nine are taken.
     readonly property int _freePlace: Mini.freePlace(root.placesMask >= 0 ? root.placesMask : Mini.placesMask(root.scene && Array.isArray(root.scene.places) ? root.scene.places : []))
     // The window a click would glide to, lit while the pointer is over the map (not over a pin:
@@ -203,6 +220,7 @@ Item {
     signal gotoRequested(int n)
     signal placeMoveRequested(int n, real cx, real cy)
     signal forgetRequested(int n)
+    signal renameRequested(int n, string text)
     signal saveRequested(int n, real cx, real cy)
     signal largeToggleRequested()
     signal pinToggleRequested()
@@ -224,6 +242,23 @@ Item {
         root.menuOpened();
     }
 
+    // Workspace n's name ("" unnamed): ToileService's (fresher after a rename), else the scene's.
+    function nameOf(n) {
+        if (Array.isArray(root.placeNames) && root.placeNames.length >= n && n >= 1)
+            return String(root.placeNames[n - 1] || "");
+        const places = root.scene && Array.isArray(root.scene.places) ? root.scene.places : [];
+        for (let i = 0; i < places.length; i++) {
+            if (places[i].n === n)
+                return typeof places[i].name === "string" ? places[i].name : "";
+        }
+        return "";
+    }
+
+    // What workspace n is called on the map: "3 · Mails", « Espace 3 ».
+    function labelOf(n) {
+        return Proto.placeLabel(n, root.nameOf(n), root.lang);
+    }
+
     function closeMenu() {
         if (root._menu === null)
             return;
@@ -242,6 +277,13 @@ Item {
             const lit = menu.current;
             root._menuConfirm = true;
             menu.current = lit;
+            return;
+        }
+        // Renaming: the menu becomes a short field (MinimapMenu `editing`), still the map's menu
+        // (its keyboard and its grab stay); Enter sends, Escape closes it.
+        if (key === "rename" && m !== null && root.canRename) {
+            root._menu = { kind: m.kind, n: m.n, x: m.x, y: m.y, cx: m.cx, cy: m.cy, editing: true };
+            menu.startEditing(root.nameOf(m.n));
             return;
         }
         root.closeMenu();
@@ -982,7 +1024,7 @@ Item {
                 visible: pin.at !== null
                 x: pin.at ? pin.at.x - Mini.PIN_SIZE / 2 : 0
                 y: pin.at ? pin.at.y - Mini.PIN_SIZE / 2 : 0
-                z: pin.held ? 2 : 1
+                z: pin.held ? 2 : (pinArea.containsMouse ? 1.5 : 1)
                 width: Mini.PIN_SIZE
                 height: Mini.PIN_SIZE
 
@@ -1002,6 +1044,39 @@ Item {
                     font.family: root.fontFamily
                     font.pixelSize: 9
                     font.bold: true
+                }
+
+                // What its workspace is called, beside the pin while the pointer is on it (on its
+                // left near the map's right edge).
+                Rectangle {
+                    id: pinLabel
+
+                    readonly property bool onLeft: pin.x + Mini.PIN_SIZE + 4 + pinLabel.width > root.width - 4
+
+                    objectName: "minimapPinLabel" + pin.n
+                    visible: pinArea.containsMouse && !pin.held && !root.menuOpen
+                    x: pinLabel.onLeft ? -pinLabel.width - 4 : Mini.PIN_SIZE + 4
+                    y: (Mini.PIN_SIZE - pinLabel.height) / 2
+                    width: Math.min(160, pinText.implicitWidth + 12)
+                    height: 18
+                    radius: 4  // Constants.radiusSmall
+                    color: root.menuColor
+                    border.width: 1
+                    border.color: root.borderColor
+
+                    Text {
+                        id: pinText
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 6
+                        width: pinLabel.width - 12
+                        elide: Text.ElideRight
+                        text: root.labelOf(pin.n)
+                        textFormat: Text.PlainText
+                        color: root.fgColor
+                        font.family: root.fontFamily
+                        font.pixelSize: 11
+                    }
                 }
 
                 Behavior on look {
@@ -1170,7 +1245,12 @@ Item {
         x: menu.at.x
         y: menu.at.y
         entries: root._menuEntries
-        title: root._menu !== null && root._menu.kind === "place" ? "Lieu " + root._menu.n : ""
+        title: root._menu !== null && root._menu.kind === "place" ? root.labelOf(root._menu.n) : ""
+        editing: root.renaming
+        placeholder: root._menu !== null ? Proto.placeTitle(root._menu.n, root.lang) : ""
+        editHint: Mini.text("nameHint", root.lang)
+        maxLength: Proto.NAME_MAX
+        accentColor: root.accentColor
         fastMs: root.fastMs
         bgColor: root.menuColor
         borderColor: root.borderColor
@@ -1180,5 +1260,11 @@ Item {
         fontFamily: root.fontFamily
         onActivated: (key) => root._menuRun(key)
         onDismissed: root.closeMenu()
+        onEdited: (text) => {
+            const m = root._menu;
+            root.closeMenu();
+            if (m !== null && m.kind === "place" && root.canRename)
+                root.renameRequested(m.n, text);
+        }
     }
 }

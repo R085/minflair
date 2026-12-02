@@ -29,6 +29,7 @@ Item {
     property var gotos: []
     property var moves: []
     property var forgets: []
+    property var renames: []
     property var saves: []
     property int larges: 0
     property int pinToggles: 0
@@ -52,6 +53,7 @@ Item {
         onGotoRequested: (n) => bench.gotos.push(n)
         onPlaceMoveRequested: (n, cx, cy) => bench.moves.push({ n: n, x: cx, y: cy })
         onForgetRequested: (n) => bench.forgets.push(n)
+        onRenameRequested: (n, text) => bench.renames.push({ n: n, text: text })
         onSaveRequested: (n, cx, cy) => bench.saves.push({ n: n, x: cx, y: cy })
         onLargeToggleRequested: bench.larges++
         onPinToggleRequested: bench.pinToggles++
@@ -118,7 +120,11 @@ Item {
             map.pinned = false;
             map.canSave = true;
             map.canForget = true;
+            map.canRename = true;
+            map.placeNames = [];
+            map.lang = "fr";
             map.animMs = 0;
+            bench.renames = [];
             bench.centers = [];
             bench.zooms = [];
             bench.gotos = [];
@@ -813,9 +819,10 @@ Item {
             compare(map._menu.n, 2);
             const menu = findChild(map, "minimapMenu");
             verify(menu.visible);
-            compare(menu.title, "Lieu 2");
+            compare(menu.title, "Espace 2");
             compare(findChild(map, "minimapMenuRow_goto").children[0].text, "Aller ici");
-            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Supprimer le lieu");
+            compare(findChild(map, "minimapMenuRow_rename").children[0].text, "Renommer");
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Supprimer l'espace");
             compare(findChild(map, "minimapMenuRow_forget").children[0].textFormat, Text.PlainText);
             const c = mini({ x: 500, y: 1500 });
             mouseClick(map, c.x, c.y, Qt.RightButton);
@@ -829,6 +836,85 @@ Item {
             compare(findChild(map, "minimapMenuRow_pin").children[0].text, "Détacher la carte");
             compare(bench.menus, 2);
             compare(bench.moves.length + bench.gotos.length + bench.centers.length + bench.zooms.length, 0);
+        }
+
+        // retours-7: a workspace is renamed from its pin's menu, in a short field of the menu.
+        function test_rename_from_a_pin() {
+            mouseClick(findChild(map, "minimapPin5"), 7, 7, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_rename"), 10, 10);
+            verify(map.menuOpen, "the menu stays, as a field");
+            verify(map.renaming);
+            const input = findChild(map, "minimapMenuInput");
+            verify(input.visible && input.activeFocus, "the field has the keyboard");
+            compare(input.text, "");
+            compare(findChild(map, "minimapMenu").placeholder, "Espace 5");
+            keyClick(Qt.Key_M);
+            keyClick(Qt.Key_A);
+            keyClick(Qt.Key_F);
+            compare(input.text, "maf", "F types, it does not enlarge the map");
+            compare(bench.larges, 0);
+            keyClick(Qt.Key_Return);
+            compare(bench.renames, [{ n: 5, text: "maf" }]);
+            verify(!map.menuOpen, "closed once sent");
+            compare(bench.centers.length + bench.gotos.length, 0);
+        }
+
+        function test_rename_escape_cancels() {
+            map.placeNames = ["", "Mails", "", "", "", "", "", "", ""];
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            compare(findChild(map, "minimapMenu").title, "2 · Mails", "the name after the number");
+            mouseClick(findChild(map, "minimapMenuRow_rename"), 10, 10);
+            const input = findChild(map, "minimapMenuInput");
+            compare(input.text, "Mails", "the current name, to edit");
+            compare(input.selectedText, "Mails", "all selected: typing replaces it");
+            keyClick(Qt.Key_X);
+            keyClick(Qt.Key_Escape);
+            verify(!map.menuOpen);
+            compare(bench.renames, []);
+            compare(bench.dismisses, 0, "Escape closed the field, not the map");
+            // A press beside the field cancels too.
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            mouseClick(findChild(map, "minimapMenuRow_rename"), 10, 10);
+            verify(map.renaming);
+            const beside = mini({ x: 500, y: 1500 });
+            mouseClick(map, beside.x, beside.y);
+            verify(!map.menuOpen);
+            compare(bench.renames, []);
+        }
+
+        function test_rename_needs_a_newer_toile() {
+            map.canRename = false;
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            const row = findChild(map, "minimapMenuRow_rename");
+            verify(row.off, "disabled");
+            compare(findChild(row, "minimapMenuHint").text, "demande un toile plus récent");
+            mouseClick(row, 10, 10);
+            verify(!map.renaming);
+        }
+
+        function test_texts_in_english() {
+            map.lang = "en";
+            mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
+            compare(findChild(map, "minimapMenu").title, "Workspace 2");
+            compare(findChild(map, "minimapMenuRow_rename").children[0].text, "Rename");
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Delete workspace");
+            map.closeMenu();
+            mouseClick(map, 150, 100, Qt.RightButton);
+            compare(findChild(map, "minimapMenuRow_save").children[0].text, "Save a workspace here");
+        }
+
+        function test_pin_shows_its_name_on_hover() {
+            map.placeNames = ["", "Mails", "", "", "", "", "", "", ""];
+            const label = findChild(map, "minimapPinLabel2");
+            verify(!label.visible);
+            mouseMove(findChild(map, "minimapPin2"), 7, 7);
+            tryVerify(() => label.visible, 500);
+            compare(label.children[0].text, "2 · Mails");
+            mouseMove(bench, 5, 5);
+            tryVerify(() => !label.visible, 500);
+            mouseMove(findChild(map, "minimapPin5"), 7, 7);
+            tryVerify(() => findChild(map, "minimapPinLabel5").visible, 500);
+            compare(findChild(map, "minimapPinLabel5").children[0].text, "Espace 5", "unnamed: its short name");
         }
 
         function test_menu_lies_inside_the_map() {
@@ -996,15 +1082,16 @@ Item {
             verify(menu.activeFocus);
             keyClick(Qt.Key_Down);
             keyClick(Qt.Key_Down);
-            compare(menu.current, 1);
+            keyClick(Qt.Key_Down);
+            compare(menu.current, 2);
             keyClick(Qt.Key_Return);
             compare(bench.forgets, []);
-            compare(menu.current, 1, "the light stays on the row to confirm");
+            compare(menu.current, 2, "the light stays on the row to confirm");
             keyClick(Qt.Key_Return);
             compare(bench.forgets, [2]);
             // A menu opened again asks again.
             mouseClick(findChild(map, "minimapPin2"), 7, 7, Qt.RightButton);
-            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Supprimer le lieu");
+            compare(findChild(map, "minimapMenuRow_forget").children[0].text, "Supprimer l'espace");
         }
 
         function test_grid_lines_stop_at_the_panel_corners() {
@@ -1029,7 +1116,7 @@ Item {
             const c = mini({ x: 1000, y: 700 });
             mouseClick(map, c.x, c.y, Qt.RightButton);
             const row = findChild(map, "minimapMenuRow_save");
-            compare(row.children[0].text, "Enregistrer un lieu ici");
+            compare(row.children[0].text, "Enregistrer un espace ici");
             compare(row.children[0].textFormat, Text.PlainText);
             mouseClick(row, 10, 10);
             compare(bench.saves.length, 1);
@@ -1051,7 +1138,7 @@ Item {
             mouseClick(map, 150, 100, Qt.RightButton);
             const row = findChild(map, "minimapMenuRow_save");
             verify(row.off);
-            compare(findChild(row, "minimapMenuHint").text, "9 lieux déjà pris");
+            compare(findChild(row, "minimapMenuHint").text, "9 espaces déjà pris");
             mouseClick(row, 10, 10);
             compare(bench.saves.length, 0, "a click does nothing");
             verify(map.menuOpen, "and keeps the menu");
@@ -1090,7 +1177,7 @@ Item {
             compare(map.menuKind, "place", "a pin's menu: its host asks for forget, not save");
             const forget = findChild(map, "minimapMenuRow_forget");
             verify(forget.off);
-            compare(forget.children[0].text, "Supprimer le lieu");
+            compare(forget.children[0].text, "Supprimer l'espace");
             compare(findChild(forget, "minimapMenuHint").text, "demande un toile plus récent");
             mouseClick(forget, 10, 10);
             mouseClick(forget, 10, 10);

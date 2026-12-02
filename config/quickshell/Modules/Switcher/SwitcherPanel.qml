@@ -20,6 +20,10 @@ Item {
     property bool shown: false
     // Drawn before its list came: a placeholder row.
     property bool loading: false
+    // The toile workspaces' names (ToileService.placeNames) and the OS's language, for the rows'
+    // second line.
+    property var placeNames: []
+    property string lang: "fr"
     // The icon of a window's class: a URL, or "" (a letter then). Switcher.qml looks it up.
     property var iconFor: function(cls) {
         return "";
@@ -211,7 +215,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: Sw.subtitle(row.modelData)
+                        text: Sw.subtitle(row.modelData, panel.lang, panel.placeNames)
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         visible: text !== ""

@@ -19,6 +19,9 @@ Item {
     property color accent: "#ffffff"
     property color fg: "#ffffff"
     property bool flat: false           // game mode: square dots
+    // What each workspace is called (index n - 1: "3 · Mails", « Espace 3 »): a dot's accessible
+    // name.
+    property var labels: []
     property int fastMs: 220
     property int normalMs: 220
 
@@ -110,6 +113,8 @@ Item {
                     height: Math.max(parent.height, 18)
                     hoverEnabled: true
                     cursorShape: slot.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: slot.modelData.n > 0 && Array.isArray(root.labels) ? String(root.labels[slot.modelData.n - 1] || "") : ""
                     onClicked: {
                         if (slot.clickable)
                             root.gotoRequested(slot.modelData.n);
