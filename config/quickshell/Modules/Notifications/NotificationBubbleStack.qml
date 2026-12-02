@@ -267,7 +267,7 @@ Item {
         for (const it of _q.items) {
             const nd = _nds[it.id];
             if (!it.shown && nd && nd.progress !== undefined)
-                remaining[it.id] = nd.progress;
+                remaining[it.id] = typeof nd.timeLeft === "function" ? nd.timeLeft() : nd.progress;
         }
         _apply(Bubbles.fill(_q, { maxShown: maxShown, minRemaining: minRemaining, remaining: remaining }));
     }
