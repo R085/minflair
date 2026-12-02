@@ -79,15 +79,16 @@ QtObject {
     readonly property int typeHeading: 20
     readonly property int typeDisplay: 32
 
-    // Motion: three durations, two curves, and no overshoot for what moves in space. The middle
-    // one IS toile's camera glide (glide_ms 220, OutCubic): what the camera starts (the minimap's
-    // flash, a fold, the overview's places) runs with it, for as long. The short one is toile's
-    // maximize snap (120, OutCubic): hovers, highlights, small fades. The long one is Hyprland's
-    // window moves (windowsIn / windowsMove, speed 4 = 400 ms): a panel opening, a window, the
-    // overview. All scaled by durationFactor (0: animations off, power saver, game mode: instant).
-    readonly property int motionShort: Math.round(120 * durationFactor)
-    readonly property int motionMedium: Math.round(220 * durationFactor)
-    readonly property int motionLong: Math.round(400 * durationFactor)
+    // Motion: one duration, two curves, and no overshoot for what moves in space (retours-7:
+    // « aligne tout sur 220 ms »). 220 ms IS toile's camera glide (glide_ms, OutCubic), and the
+    // toile session sets Hyprland's window animations to it too: hovers, highlights, fades, a
+    // panel opening or folding, the overview, all run for as long as the camera. The three names
+    // stay, so that a use says what it is. All scaled by durationFactor (0: animations off, power
+    // saver, game mode: instant).
+    readonly property int motionMs: 220
+    readonly property int motionShort: Math.round(motionMs * durationFactor)
+    readonly property int motionMedium: Math.round(motionMs * durationFactor)
+    readonly property int motionLong: Math.round(motionMs * durationFactor)
     // Everything that moves or resizes, in and out (= bezier 0.33, 1, 0.68, 1: toile's glide).
     readonly property int easeStandard: Easing.OutCubic
     // Openings of the morphs only (= bezier 0.22, 1, 0.36, 1): fast start, long settle.

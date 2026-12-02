@@ -69,10 +69,10 @@ Item {
     property var view: ({ x: 0, y: 0, zoom: 1, w: 0, h: 0 })
     property int currentPlace: 0
     property bool moving: false             // the camera moves (a `view` came, no rest yet)
-    property int animMs: 250                // the fit's animation at rest; 0 = none (also no smoothing)
-    // Hover feedback: by default Constants.animFast to its animNormal (150 / 250), so 0 with the
+    property int animMs: 220                // the fit's animation at rest; 0 = none (also no smoothing)
+    // Hover feedback: as long as the fit's (one duration, Constants.motionMs), so 0 with the
     // animations off; a host may set it.
-    property int fastMs: Math.round(root.animMs * 0.6)
+    property int fastMs: root.animMs
     property int dragThreshold: 4
     property color windowColor: "#1affffff"
     property color borderColor: "#33ffffff"

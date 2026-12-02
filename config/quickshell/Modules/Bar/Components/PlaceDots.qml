@@ -19,8 +19,8 @@ Item {
     property color accent: "#ffffff"
     property color fg: "#ffffff"
     property bool flat: false           // game mode: square dots
-    property int fastMs: 150
-    property int normalMs: 250
+    property int fastMs: 220
+    property int normalMs: 220
 
     // A click on a saved place's dot.
     signal gotoRequested(int n)

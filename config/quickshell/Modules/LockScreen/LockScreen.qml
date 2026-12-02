@@ -229,7 +229,7 @@ Item {
                                 NumberAnimation {
                                     target: clockTranslate
                                     property: "y"
-                                    duration: Math.round(Constants.animExpressive * 1.1)
+                                    duration: Constants.animExpressive
                                     easing.type: Easing.OutBack
                                     easing.overshoot: 1.08
                                 }
@@ -244,7 +244,7 @@ Item {
                                 NumberAnimation {
                                     target: authTranslate
                                     property: "y"
-                                    duration: Math.round(Constants.animExpressive * 1.1)
+                                    duration: Constants.animExpressive
                                     easing.type: Easing.OutBack
                                     easing.overshoot: 1.15
                                 }
@@ -266,7 +266,7 @@ Item {
                                 NumberAnimation {
                                     target: mainContent
                                     property: "opacity"
-                                    duration: Math.round(Constants.animNormal * 0.9)
+                                    duration: Constants.animNormal
                                     easing.type: Easing.OutCubic
                                 }
 

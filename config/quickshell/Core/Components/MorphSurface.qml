@@ -43,8 +43,8 @@ Item {
     property var sources: ({})              // key -> Component
     property int anchorCorner: Qt.TopLeftCorner
     property real openRadius: seed ? (seed.r || 0) : 0
-    property int openDuration: 500          // host: Constants.animExpressive
-    property int closeDuration: 250         // host: Constants.animNormal
+    property int openDuration: 220          // host: Constants.animExpressive
+    property int closeDuration: 220         // host: Constants.animNormal
     property bool animationsOn: true        // host: Constants.durationFactor > 0
     // The background the contents are cut along while busy (an item filling the surface), or null
     // for the surface's rectangle.

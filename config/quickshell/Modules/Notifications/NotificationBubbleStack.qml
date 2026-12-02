@@ -53,10 +53,10 @@ Item {
     property bool suspendNormal: false
     property bool externalHover: false      // the capsule is hovered
     property bool animationsOn: true
-    property int openDuration: 500
-    property int closeDuration: 250
-    property int slideDuration: 250
-    property int departureGap: 150
+    property int openDuration: 220
+    property int closeDuration: 220
+    property int slideDuration: 220
+    property int departureGap: 220
     property string lockScope: "bubbles"
     // The content of a bubble: its item gets `notifData`; its implicit size is the bubble's.
     property Component contentComponent: null

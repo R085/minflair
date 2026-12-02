@@ -39,10 +39,11 @@ QtObject {
     readonly property int typeTitle: 16
     readonly property int typeHeading: 20
     readonly property int typeDisplay: 32
-    // As Minflair's motion language: toile's snap, toile's glide, Hyprland's window moves.
-    property int motionShort: Math.round(120 * durationFactor)
-    property int motionMedium: Math.round(220 * durationFactor)
-    property int motionLong: Math.round(400 * durationFactor)
+    // As Minflair's motion language: one duration, toile's glide (retours-7: all at 220 ms).
+    readonly property int motionMs: 220
+    property int motionShort: Math.round(motionMs * durationFactor)
+    property int motionMedium: Math.round(motionMs * durationFactor)
+    property int motionLong: Math.round(motionMs * durationFactor)
     readonly property int easeStandard: Easing.OutCubic
     readonly property int easeEnter: Easing.OutQuint
     property int animUltraFast: motionShort

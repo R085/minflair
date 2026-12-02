@@ -22,7 +22,7 @@ Item {
     property int toileMs: 0
     property bool hyprFullscreen: false
     property bool animationsOn: true
-    property int fallbackMs: 400
+    property int fallbackMs: 220
 
     // ---- outputs
     readonly property bool hidden: FrameMotion.fullscreenOf(root.toileHere, root.toileFullscreen, root.hyprFullscreen)

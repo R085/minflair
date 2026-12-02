@@ -60,8 +60,8 @@ Item {
     property real seedRadius: root._radiusOf(root.openRect)
     // An explicit seed ({x, y, w, h, r}, live), or null for the sliver of the frame's edge.
     property var seedRect: null
-    property int openDuration: 500          // host: Constants.animExpressive
-    property int closeDuration: 250         // host: Constants.animNormal
+    property int openDuration: 220          // host: Constants.animExpressive
+    property int closeDuration: 220         // host: Constants.animNormal
     property bool animationsOn: true        // host: Constants.durationFactor > 0
     // The background the content is cut along while busy (an item filling the surface), or null
     // for the surface's rectangle.

@@ -17,7 +17,7 @@ FocusScope {
     // ---- inputs
     property var entries: []                // [{key, text, disabled?, hint?}]
     property string title: ""               // a muted first line, "" = none
-    property int fastMs: 150
+    property int fastMs: 220
     property color bgColor: "#202020"
     property color borderColor: "#33ffffff"
     property color fgColor: "#ffffff"
