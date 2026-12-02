@@ -328,8 +328,28 @@ test("parseScene_accepts_toile_reply", () => {
         target: { x: 1, y: 2, zoom: 1 },
         current: 2,
         places: [{ n: 2, x: 3, y: 4, zoom: 0.75, name: "" }],
-        windows: [{ x: 1000, y: -5, w: 800, h: 600, f: true, m: false }],
+        windows: [{ x: 1000, y: -5, w: 800, h: 600, f: true, m: false, a: "" }],
     });
+});
+
+// r9: each window's address (toile's "a", as `hyprctl clients` prints it). An older toile sends
+// none: "" (matched by order). Anything but "0x" and 1 to 16 lowercase hex digits is no address,
+// and never refuses the scene.
+test("parseScene_window_address", () => {
+    const withA = SCENE.replace('"m":0}', '"m":0,"a":"0x55d3c0a1b2c0"}');
+    same(P.parseScene(withA).windows, [{ x: 1000, y: -5, w: 800, h: 600, f: true, m: false, a: "0x55d3c0a1b2c0" }]);
+    assert.equal(P.parseScene(SCENE.replace('"m":0}', '"m":0,"a":"0xffffffffffffffff"}')).windows[0].a, "0xffffffffffffffff");
+    assert.equal(P.parseScene(SCENE.replace('"m":0}', '"m":0,"a":"0x1"}')).windows[0].a, "0x1");
+    assert.equal(P.parseScene(SCENE).windows[0].a, "", "an older toile: no address");
+    for (const bad of ['"0X1"', '"0xABC"', '"0x"', '"0x10000000000000000"', '"1234"', '"0x12 "', '" 0x12"',
+                       '"0x12\\n"', '"0xg1"', '""', "12", "null", "true", '["0x1"]', '{"a":"0x1"}']) {
+        const sc = P.parseScene(SCENE.replace('"m":0}', '"m":0,"a":' + bad + "}"));
+        assert.ok(sc !== null, "a bad address does not refuse the scene: " + bad);
+        assert.equal(sc.windows[0].a, "", "no address: " + bad);
+    }
+    // Unknown keys are ignored, a window's as the scene's (a newer toile may add some).
+    const more = SCENE.replace('"m":0}', '"m":0,"a":"0x2","z":[1,{"q":2}]}').replace('"serial":42', '"serial":42,"later":true');
+    same(P.parseScene(more).windows, [{ x: 1000, y: -5, w: 800, h: 600, f: true, m: false, a: "0x2" }]);
 });
 
 // retours-7: the workspaces' names (feature `names`).

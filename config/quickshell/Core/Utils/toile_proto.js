@@ -313,7 +313,17 @@ function _camera(o, withSize) {
     return { x: o.x, y: o.y, zoom: o.zoom, w: o.w, h: o.h };
 }
 
-// The reply to "toile scene": a fresh object holding only the known keys, or null.
+// r9: a scene window's "a", its Hyprland address exactly as toile prints it ("0x" and 1 to 16
+// lowercase hex digits, as `hyprctl clients` does); "" (no address) for anything else, and for a
+// toile older than r9, which sends none: the window is then matched by its order.
+var RE_SCENE_ADDRESS = /^0x[0-9a-f]{1,16}$/;
+
+function sceneAddress(v) {
+    return typeof v === "string" && RE_SCENE_ADDRESS.test(v) ? v : "";
+}
+
+// The reply to "toile scene": a fresh object holding only the known keys, or null. Unknown keys
+// are ignored (a newer toile may add some).
 function parseScene(text) {
     var o = _json(text, SCENE_MAX);
     if (!_isObject(o) || !_isNum(o.serial) || o.serial < 0 || !_isInt(o.current, 0, PLACE_COUNT)
@@ -339,7 +349,7 @@ function parseScene(text) {
         if (!_isObject(w) || !_isNum(w.x) || !_isNum(w.y) || !_isNum(w.w) || !_isNum(w.h)
             || !_isBit(w.f) || !_isBit(w.m))
             return null;
-        windows.push({ x: w.x, y: w.y, w: w.w, h: w.h, f: w.f === 1, m: w.m === 1 });
+        windows.push({ x: w.x, y: w.y, w: w.w, h: w.h, f: w.f === 1, m: w.m === 1, a: sceneAddress(w.a) });
     }
     return { serial: o.serial, view: view, target: target, current: o.current, places: places, windows: windows };
 }

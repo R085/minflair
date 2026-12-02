@@ -200,6 +200,110 @@ Item {
             verify(findChild(map, "minimapWindow1") !== null, "back");
         }
 
+        // r9: toile names each window by its address ("a"); a window's row is its own, whatever the
+        // order of the scene (sorted by area): moved, never made again; a new window gets a new
+        // row, a closed one loses its own.
+        function scenes(windows) {
+            const sc = JSON.parse(JSON.stringify(bench.scene0));
+            sc.windows = windows;
+            return sc;
+        }
+        readonly property var winA: ({ x: 0, y: 0, w: 1920, h: 1080, f: true, m: false, a: "0xa" })
+        readonly property var winB: ({ x: 3000, y: 0, w: 1000, h: 500, f: false, m: true, a: "0xb" })
+
+        function test_windows_keep_their_identity_by_address() {
+            map.scene = scenes([winA, winB]);
+            const wa = findChild(map, "minimapWindow0");
+            const wb = findChild(map, "minimapWindow1");
+            verify(wa && wb);
+            compare(wa.wk, "0xa");
+            compare(wb.wk, "0xb");
+            // B grows past A: B first now. Each item stays its window's, its focus and look its own.
+            const bigB = Object.assign({}, winB, { w: 3000, h: 2000 });
+            map.scene = scenes([bigB, winA]);
+            verify(findChild(map, "minimapWindow0") === wb, "B moved first: the same item");
+            verify(findChild(map, "minimapWindow1") === wa, "A moved second: the same item");
+            compare(wb.index, 0);
+            verify(wa.wf && !wb.wf && wb.wm && !wa.wm);
+            verify(Qt.colorEqual(wa.border.color, map.accentColor), "A keeps the keyboard's colour");
+            fuzzyCompare(wb._box.w, 3000, 1e-9);
+            // A window opens between them: a new item, the others kept.
+            const c = { x: 500, y: 1500, w: 1500, h: 1000, f: false, m: false, a: "0xc" };
+            map.scene = scenes([bigB, c, winA]);
+            const wc = findChild(map, "minimapWindow1");
+            verify(wc !== null && wc !== wa && wc !== wb && wc.wk === "0xc", "a new item for C");
+            verify(findChild(map, "minimapWindow0") === wb && findChild(map, "minimapWindow2") === wa);
+            // B closes: its item goes, A and C keep theirs.
+            map.scene = scenes([c, winA]);
+            verify(findChild(map, "minimapWindow0") === wc && findChild(map, "minimapWindow1") === wa);
+            tryVerify(() => findChild(map, "minimapWindow2") === null, 1000, "B's item is gone");
+            // A click on A still glides to A (the rows are in the scene's order).
+            const pa = mini({ x: 960, y: 540 });
+            mouseClick(map, pa.x, pa.y);
+            compare(bench.centers.length, 1);
+            fuzzyCompare(bench.centers[0].x, 960, 1e-6);
+            fuzzyCompare(bench.centers[0].y, 540, 1e-6);
+        }
+
+        // r9: a window named by its address glides from its own last box to its new one, even
+        // when the order changes in the same scene; once there, nothing runs.
+        function test_a_window_glides_from_its_own_box() {
+            map.scene = scenes([winA, winB]);
+            map.animMs = 200;
+            const wa = findChild(map, "minimapWindow0");
+            const wb = findChild(map, "minimapWindow1");
+            const movedA = Object.assign({}, winA, { x: 400 });
+            const bigB = Object.assign({}, winB, { w: 3000, h: 2000 });
+            map.scene = scenes([bigB, movedA]);
+            verify(findChild(map, "minimapWindow1") === wa);
+            verify(wa._box.x >= 0 && wa._box.x < 400, "A starts from its own box: " + JSON.stringify(wa._box));
+            verify(wb._box.w >= 1000 && wb._box.w < 3000, "B starts from its own box: " + JSON.stringify(wb._box));
+            tryVerify(() => wa._box.x > 1 && wa._box.x < 399, 1000, "A on its way");
+            tryVerify(() => Mini.sameRect(wa._box, { x: 400, y: 0, w: 1920, h: 1080 }), 1000, "A there");
+            tryVerify(() => Mini.sameRect(wb._box, { x: 3000, y: 0, w: 3000, h: 2000 }), 1000, "B there");
+            compare(wa._t, 1);
+            const r = Mini.minRect(Mini.miniRect(wa._box, map.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H);
+            fuzzyCompare(wa.x, r.x, 0.01);
+            // The same scene again: nothing starts.
+            map.scene = scenes([bigB, movedA]);
+            compare(wa._t, 1);
+            settleFast();
+        }
+
+        // r9 review: a scene that arrives mid-glide turns the window from where it is drawn, never
+        // from where it started nor from where it was going: no jump, then it arrives.
+        function test_a_new_scene_mid_glide_does_not_jump() {
+            map.scene = scenes([winA, winB]);
+            map.animMs = 300;
+            const wa = findChild(map, "minimapWindow0");
+            map.scene = scenes([Object.assign({}, winA, { x: 1000 }), winB]);
+            tryVerify(() => wa._box.x > 200 && wa._box.x < 800, 1000, "A mid-way");
+            const at = wa._box.x;
+            map.scene = scenes([Object.assign({}, winA, { x: -1000 }), winB]);
+            // Drawn where it was (at most one frame of progress), then back the other way.
+            verify(Math.abs(wa._box.x - at) < 100, "no jump: " + at + " -> " + wa._box.x);
+            verify(wa._box.x > 0, "not back to its start nor at the new end: " + wa._box.x);
+            tryVerify(() => wa._box.x < at - 1, 1000, "turned back");
+            tryVerify(() => Mini.sameRect(wa._box, { x: -1000, y: 0, w: 1920, h: 1080 }), 1000, "there");
+            compare(wa._t, 1);
+            settleFast();
+        }
+
+        // Without addresses (a toile older than r9) the rows go by order: a row may change windows,
+        // so it never glides, it is at once where its window is.
+        function test_by_order_a_window_is_there_at_once() {
+            map.animMs = 200;
+            const w1 = findChild(map, "minimapWindow1");
+            compare(w1.wk, "#1");
+            const sc = JSON.parse(JSON.stringify(bench.scene0));
+            sc.windows[1].x = 3500;
+            map.scene = sc;
+            verify(findChild(map, "minimapWindow1") === w1);
+            fuzzyCompare(w1._box.x, 3500, 1e-9);
+            compare(w1._t, 1);
+            settleFast();
+        }
+
         // Review fix round 1, Important 1: a view or scene that leaves the fit and the camera as they
         // are (a new object, the same numbers) starts no animation and redraws nothing.
         function test_an_unchanged_view_animates_nothing() {

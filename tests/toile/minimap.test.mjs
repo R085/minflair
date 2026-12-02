@@ -521,3 +521,78 @@ test("texts_in_the_os_language", () => {
         for (const lang of ["fr", "en"])
             assert.ok(!/\blieux?\b|\bplaces?\b/i.test(M.text(k, lang)), k + " " + lang);
 });
+
+// ---- r9: windows keyed by their address
+
+// The rows a plan leaves, as a ListModel would: each row an object that a move keeps.
+function applyPlan(rows, ops, keys) {
+    const out = rows.slice();
+    for (const o of ops) {
+        if (o.op === "remove")
+            out.splice(o.at, 1);
+        else if (o.op === "move")
+            out.splice(o.to, 0, out.splice(o.from, 1)[0]);
+        else if (o.op === "insert")
+            out.splice(o.at, 0, { key: keys[o.at], fresh: true });
+        else
+            throw new Error("unknown op " + o.op);
+    }
+    return out;
+}
+
+function checkPlan(fromKeys, toKeys) {
+    const rows = fromKeys.map((key) => ({ key: key, fresh: false }));
+    const ops = M.syncPlan(fromKeys, toKeys);
+    const out = applyPlan(rows, ops, toKeys);
+    same(out.map((r) => r.key), plain(toKeys), "the rows end in the new order");
+    for (const r of rows) { // a row whose key stays is the same object, never made again
+        if (toKeys.includes(r.key))
+            assert.ok(out.includes(r), "kept: " + r.key);
+    }
+    for (const r of out)
+        assert.equal(r.fresh, !fromKeys.includes(r.key), "made only for a new key: " + r.key);
+    return ops;
+}
+
+test("windowKeys_address_else_order", () => {
+    same(M.windowKeys([{ a: "0xa" }, { a: "0x5f" }]), ["0xa", "0x5f"]);
+    same(M.windowKeys([{}, { a: "" }]), ["#0", "#1"], "an older toile: by order");
+    same(M.windowKeys([{ a: "0xa" }, { a: "0xa" }, { a: "0xB" }, { a: 12 }, null]), ["0xa", "#1", "#2", "#3", "#4"],
+        "a repeated or bad address: by order");
+    same(M.windowKeys(null), []);
+    assert.ok(M.keyIsAddress("0x55d3c0a1b2c0") && !M.keyIsAddress("#0") && !M.keyIsAddress("0x") && !M.keyIsAddress(undefined));
+});
+
+test("syncPlan_reorder_open_close", () => {
+    same(checkPlan(["0xa", "0xb", "0xc"], ["0xa", "0xb", "0xc"]), [], "the same scene: nothing");
+    same(checkPlan(["0xa", "0xb"], ["0xb", "0xa"]), [{ op: "move", from: 1, to: 0 }], "a swap: one move, no row made");
+    same(checkPlan(["0xa", "0xc"], ["0xa", "0xb", "0xc"]), [{ op: "insert", at: 1 }], "a window opens in the middle");
+    same(checkPlan(["0xa", "0xb", "0xc"], ["0xa", "0xc"]), [{ op: "remove", at: 1 }], "a window closes");
+    checkPlan(["0xa", "0xb", "0xc", "0xd"], ["0xe", "0xd", "0xb", "0xf"]);
+    checkPlan([], ["0x1", "0x2"]);
+    same(checkPlan(["0x1", "0x2"], []), [{ op: "remove", at: 1 }, { op: "remove", at: 0 }]);
+    // A larger shuffle with opens and closes: every kept row survives.
+    const from = Array.from({ length: 40 }, (_, i) => "0x" + (i + 1).toString(16));
+    const to = from.filter((_, i) => i % 3 !== 0).reverse();
+    to.splice(5, 0, "0xabc", "0xdef");
+    checkPlan(from, to);
+    // 256 rows reversed: at most one step per row.
+    const big = Array.from({ length: 256 }, (_, i) => "0x" + (i + 1).toString(16));
+    assert.ok(checkPlan(big, big.slice().reverse()).length <= 256);
+});
+
+// Without addresses (a toile older than r9), the rows go by order as before: no move.
+test("syncPlan_by_order_without_addresses", () => {
+    const keys = (n) => M.windowKeys(Array.from({ length: n }, () => ({ a: "" })));
+    same(checkPlan(keys(3), keys(3)), []);
+    same(checkPlan(keys(3), keys(1)), [{ op: "remove", at: 2 }, { op: "remove", at: 1 }], "the last rows go");
+    same(checkPlan(keys(1), keys(3)), [{ op: "insert", at: 1 }, { op: "insert", at: 2 }], "added at the end");
+    // From the order to the addresses (a toile reloaded): the rows are made again.
+    same(checkPlan(keys(2), ["0xa", "0xb"]).map((o) => o.op), ["remove", "remove", "insert", "insert"]);
+});
+
+test("lerpRect", () => {
+    same(M.lerpRect({ x: 0, y: 10, w: 100, h: 50 }, { x: 100, y: -10, w: 200, h: 50 }, 0.5), { x: 50, y: 0, w: 150, h: 50 });
+    same(M.lerpRect({ x: 1, y: 2, w: 3, h: 4 }, { x: 5, y: 6, w: 7, h: 8 }, 0), { x: 1, y: 2, w: 3, h: 4 });
+    same(M.lerpRect({ x: 1, y: 2, w: 3, h: 4 }, { x: 5, y: 6, w: 7, h: 8 }, 1), { x: 5, y: 6, w: 7, h: 8 });
+});
