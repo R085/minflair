@@ -144,7 +144,7 @@ Item {
 
     Behavior on height {
         NumberAnimation {
-            duration: Math.round(180 * Constants.durationFactor)
+            duration: Constants.motionMedium
             easing.type: Easing.InOutCubic
             onRunningChanged: {
                 if (!running && delegateRoot.isDeletingAnim)

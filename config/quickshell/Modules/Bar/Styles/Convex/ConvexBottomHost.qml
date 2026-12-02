@@ -167,6 +167,16 @@ Item {
         }
     }
 
+    // Its edge over the windows (outline; a light shadow without Hyprland's), under it.
+    Morphing.SurfaceEdge {
+        x: contentContainer.x
+        y: contentContainer.y
+        width: contentContainer.width
+        height: contentContainer.height
+        visible: contentContainer.shown
+        path: visible ? bg.path : ""
+    }
+
     Morphing.EdgeMorph {
         id: contentContainer
 

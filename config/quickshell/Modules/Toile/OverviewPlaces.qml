@@ -5,8 +5,9 @@ import Quickshell.Wayland
 import qs.Core.Services
 
 // retours-4 L2: the places drawn on the canvas during toile's overview (OverviewPlacesView), on
-// toile's monitor, in the Bottom layer (under the windows, over the wallpaper), taking no click and
-// no key. Mapped only while the overview is on and while its places morph out; it watches toile's
+// toile's monitor, taking no click and no key: their outlines in the Bottom layer (under the
+// windows, over the wallpaper), their numbers in the Top layer (retours-6 MD: above the windows, a
+// window never hides which place is where). Mapped only while the overview is on and while its places morph out; it watches toile's
 // view and scene only then (ToileService.watch, reference counted with the minimap's).
 Item {
     id: root
@@ -39,41 +40,31 @@ Item {
 
         active: (root.wanted || root._appear > 0) && root._screenNamed(ToileService.monitor) !== null
 
-        sourceComponent: PanelWindow {
-            id: surface
-
+        // The outlines' copy watches toile (one reference for both layers: same life) and keeps
+        // the windows while the places morph out.
+        sourceComponent: OverviewPlacesLayer {
+            outlinesLayer: true
             screen: root._screenNamed(ToileService.monitor)
-            color: "transparent"
-            focusable: false
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Bottom
-            WlrLayershell.namespace: "minflair-overview-places"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            shown: root.wanted
+            onAppearChanged: root._appear = appear
             Component.onCompleted: ToileService.watch(true)
-            Component.onDestruction: ToileService.watch(false)
-
-            anchors {
-                top: true
-                bottom: true
-                left: true
-                right: true
+            Component.onDestruction: {
+                ToileService.watch(false);
+                root._appear = 0;
             }
+        }
 
-            OverviewPlacesView {
-                id: placesView
+    }
 
-                anchors.fill: parent
-                scene: ToileService.scene
-                view: ToileService.view
-                shown: root.wanted
-                onAppearChanged: root._appear = placesView.appear
-                Component.onDestruction: root._appear = 0
-            }
+    Loader {
+        id: labelsLoader
 
-            // No input at all: toile handles the overview's clicks.
-            mask: Region {
-            }
+        active: placesLoader.active
 
+        sourceComponent: OverviewPlacesLayer {
+            outlinesLayer: false
+            screen: root._screenNamed(ToileService.monitor)
+            shown: root.wanted
         }
 
     }

@@ -32,7 +32,31 @@ Item {
     anchors.right: parent.right
     height: root.baseBarHeight
 
+    // The capsule's edge over the windows while it is more than its idle pill (a notification, an
+    // OSD, its row, a panel): outline, and a light shadow without Hyprland's. Under the shape.
+    SurfaceEdge {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: barShape.height
+        z: -1
+        visible: opacity > 0
+        opacity: convexCenter.isOccupied ? 1 : 0
+        path: visible ? barShape.centerEdgePath(barShape.topBezel, barShape.flareWidth, barShape.flareHeight, barShape.bottomRadius, barShape.centerX, barShape.centerW, barShape.centerHeight, barShape.centerBottomRadius) : ""
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Constants.motionShort
+                easing.type: Constants.easeStandard
+            }
+
+        }
+
+    }
+
     ConvexShape {
+        id: barShape
+
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
@@ -59,9 +83,16 @@ Item {
         notificationService: root.notificationService
         active: SettingsService.barConvexMode && !DisplayProfileService.gameModeActive
         capsuleRect: Bubbles.notchCapsule(root.centerX, root.centerWidth, root.centerHeight, convexCenter.flareW)
-        maxBubbleWidth: Math.max(minBubbleWidth, convexCenter.notifW - convexCenter.flareW * 2)
-        bubbleRadius: Constants.sizeLg
-        suspended: convexCenter.isOverlayActive
+        maxBubbleWidth: Math.max(Constants.size5Xl * 4, convexCenter.notifW - convexCenter.flareW * 2)
+        // One width for the whole stack: the capsule's body showing a notification, so that the
+        // bubbles line up under it, edge to edge, with its radius.
+        minBubbleWidth: maxBubbleWidth
+        bubbleRadius: Constants.radiusCard
+        // They stand back while a panel of the capsule is open and during toile's overview (its
+        // places' numbers); while one of the HUD's own windows has the keyboard (its title), only
+        // the normal ones do: a critical one stays.
+        suspended: convexCenter.isOverlayActive || ToileService.overview
+        suspendNormal: AppState.activeHudWindow !== ""
         externalHover: convexCenter.isNotifHovered
     }
 

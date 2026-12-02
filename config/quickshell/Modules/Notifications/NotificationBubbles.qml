@@ -67,7 +67,7 @@ NotificationBubbleStack {
     slideDuration: Constants.animNormal
     departureGap: Constants.animFast
     counterColor: Theme.fg
-    alertColor: Theme.accentComplementary
+    alertColor: Theme.danger
     fontFamily: Constants.fontFamily
     counterFontSize: Constants.sizeSm
     backgroundComponent: plainBackground
@@ -91,8 +91,14 @@ NotificationBubbleStack {
     Component {
         id: plainBackground
 
+        // Over the windows: the outline (Constants.strokeHair, inside the clip); a critical one is
+        // tinted and edged with Theme.danger (its icon and title too: NotificationDelegateContent).
         Rectangle {
-            color: Theme.bg
+            property bool critical: false
+
+            color: critical ? Qt.tint(Theme.bg, Theme.bgDanger) : Theme.bg
+            border.width: critical ? Constants.strokeFocus : Constants.strokeHair
+            border.color: critical ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.7) : Theme.outline
             antialiasing: true
         }
     }

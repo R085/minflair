@@ -170,10 +170,13 @@ Item {
                         z: 1
                         opacity: (clipboardView.currentItem && clipboardView.currentItem.isDeletingAnim) ? 0 : 1
 
+                        // The current item, the HUD's one style (bgAccent, a focus stroke).
                         Rectangle {
                             anchors.fill: parent
-                            radius: Constants.sizeLg
-                            color: Theme.bgSecondary
+                            radius: Constants.radiusCard
+                            color: Theme.bgAccent
+                            border.width: Constants.strokeFocus
+                            border.color: Theme.focus
                         }
 
                         Behavior on opacity {
@@ -247,7 +250,7 @@ Item {
 
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: Math.round(180 * Constants.durationFactor)
+                        duration: Constants.motionMedium
                         easing.type: Easing.OutQuad
                     }
 
@@ -255,7 +258,7 @@ Item {
 
                 Behavior on x {
                     NumberAnimation {
-                        duration: Math.round(180 * Constants.durationFactor)
+                        duration: Constants.motionMedium
                         easing.type: Easing.OutCubic
                     }
 
@@ -263,7 +266,7 @@ Item {
 
                 Behavior on scale {
                     NumberAnimation {
-                        duration: Math.round(180 * Constants.durationFactor)
+                        duration: Constants.motionMedium
                         easing.type: Easing.OutCubic
                         onRunningChanged: {
                             if (!running && root.isClearingAll) {

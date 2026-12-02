@@ -9,6 +9,8 @@ Item {
 
     property var notifData
     property bool isConvex: false
+    // A critical notification (urgency 2): its icon and title take Theme.danger.
+    readonly property bool critical: !!notifData && notifData.urgency === 2
     readonly property var parsedNotif: {
         if (!notifData)
             return {
@@ -107,6 +109,7 @@ Item {
                 height: iconContainer.width
                 notifData: root.notifData
                 bgColor: root.isConvex ? "transparent" : Theme.bgSecondary
+                iconColor: root.critical ? Theme.danger : Theme.accent
             }
 
         }
@@ -124,8 +127,8 @@ Item {
                 objectName: "notifSummary"
                 Layout.fillWidth: true
                 text: root.parsedNotif.title
-                color: Theme.fg
-                customSize: Constants.sizeSm
+                color: root.critical ? Theme.danger : Theme.fg
+                customSize: Constants.typeBody
                 font.weight: Font.DemiBold
                 maximumLineCount: 1
                 elide: Text.ElideRight
@@ -141,7 +144,7 @@ Item {
                 text: root.parsedNotif.message
                 wrapMode: Text.Wrap
                 color: Theme.muted
-                customSize: Constants.sizeXs + 2
+                customSize: Constants.typeCaption
                 maximumLineCount: 2
                 elide: Text.ElideRight
                 visible: root.parsedNotif.message !== ""

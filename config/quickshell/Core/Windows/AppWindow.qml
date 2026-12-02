@@ -18,6 +18,10 @@ FloatingWindow {
     property bool isOpen: false
     property bool _windowVisible: false
 
+    // One of the HUD's own windows (Settings, the cheat sheet...) has the keyboard: the
+    // notification bubbles stand back (AppState.activeHudWindow), so as not to cover its title.
+    readonly property bool hudActive: root._windowVisible && frameLayout.Window.active
+
     signal windowClosed()
     signal fullyClosed()
     signal windowReadyForFocus()
@@ -26,6 +30,16 @@ FloatingWindow {
         focusDelayTimer.start();
     }
 
+    onHudActiveChanged: {
+        if (root.hudActive)
+            AppState.activeHudWindow = root.widgetId;
+        else if (AppState.activeHudWindow === root.widgetId)
+            AppState.activeHudWindow = "";
+    }
+    Component.onDestruction: {
+        if (AppState.activeHudWindow === root.widgetId)
+            AppState.activeHudWindow = "";
+    }
     title: windowTitle
     color: backgroundColor
     visible: _windowVisible
@@ -52,6 +66,8 @@ FloatingWindow {
     }
 
     ColumnLayout {
+        id: frameLayout
+
         anchors.fill: parent
         anchors.margins: root.contentPadding
         spacing: root.contentPadding > 0 ? Constants.sizeLg : 0

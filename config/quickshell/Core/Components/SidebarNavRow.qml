@@ -15,11 +15,12 @@ Rectangle {
 
     Layout.fillWidth: true
     Layout.preferredHeight: Constants.size3Xl
-    radius: Constants.sizeXs
+    radius: Constants.radiusControl
     scale: tapHandler.pressed ? 0.98 : 1
-    color: (isActive || hoverHandler.hovered) ? Theme.bgSecondary : "transparent"
-    border.color: isActive ? Theme.border : "transparent"
-    border.width: 1
+    // The HUD's one language of the current item: the page shown is a state, bgAccent alone (the
+    // keyboard's cursor adds a focus stroke elsewhere); a hover is bgSecondary.
+    color: isActive ? Theme.bgAccent : (hoverHandler.hovered ? Theme.bgSecondary : "transparent")
+    border.width: 0
 
     RowLayout {
         anchors.fill: parent

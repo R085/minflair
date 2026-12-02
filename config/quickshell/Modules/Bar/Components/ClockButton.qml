@@ -3,9 +3,14 @@ import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
+import Quickshell
+import "../../../Core/Utils/lang.js" as Lang
 
 Rectangle {
     id: root
+
+    // The OS's language (lang.js): the date is written in it.
+    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
 
     property bool isHovered: mouseArea.containsMouse
     property bool isPressed: mouseArea.pressed
@@ -101,6 +106,7 @@ Rectangle {
             Layout.preferredWidth: SettingsService.clockShowDate ? implicitWidth : 0
             clip: true
             customSize: Constants.sizeXs - 2
+            minSize: 0
 
             Behavior on Layout.preferredWidth {
                 NumberAnimation {
@@ -135,7 +141,7 @@ Rectangle {
         ThemedText {
             id: dateText
 
-            text: Qt.formatDateTime(SystemInfoService.currentTime, "ddd, d MMM")
+            text: Qt.locale(Lang.localeName(root.lang)).toString(SystemInfoService.currentTime, Lang.dateFormat(root.lang, "short"))
             color: Theme.muted
             opacity: SettingsService.clockShowDate ? 1 : 0
             Layout.preferredWidth: SettingsService.clockShowDate ? implicitWidth : 0

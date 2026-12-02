@@ -24,6 +24,55 @@ Item {
     readonly property real fy: Math.max(0.1, Math.min(flareRadius, height / 2.1))
     readonly property real w: width
     readonly property real h: height
+    // The drawer's outline at its size (its background fills it, SurfaceEdge strokes it).
+    readonly property string path: {
+        let w = root.w;
+        let h = root.h;
+        let rx = root.rx;
+        let ry = root.ry;
+        if (w <= 0 || h <= 0)
+            return "";
+
+        if (root.edge === Qt.RightEdge) {
+            let pRight = `M 0 0 `;
+            pRight += `A ${rx} ${ry} 0 0 1 ${rx} ${ry} `;
+            pRight += `L ${rx} ${Math.max(0, h - ry)} `;
+            pRight += `A ${rx} ${ry} 0 0 1 0 ${h} `;
+            pRight += `L ${Math.max(0, w - rx)} ${h} `;
+            pRight += `A ${rx} ${ry} 0 0 0 ${w} ${Math.max(0, h - ry)} `;
+            pRight += `L ${w} ${ry} `;
+            pRight += `A ${rx} ${ry} 0 0 0 ${Math.max(0, w - rx)} 0 `;
+            pRight += `Z`;
+            return pRight;
+        } else if (root.edge === Qt.BottomEdge) {
+            // A flare (fx, fy) out of the band on each side, then a convex corner (rx, ry).
+            let fx = root.fx;
+            let fy = root.fy;
+            return `M 0 ${h} ` + `A ${fx} ${fy} 0 0 0 ${fx} ${Math.max(0, h - fy)} ` + `L ${fx} ${ry} ` + `A ${rx} ${ry} 0 0 1 ${fx + rx} 0 ` + `L ${Math.max(fx + rx, w - fx - rx)} 0 ` + `A ${rx} ${ry} 0 0 1 ${Math.max(fx, w - fx)} ${ry} ` + `L ${Math.max(fx, w - fx)} ${Math.max(0, h - fy)} ` + `A ${fx} ${fy} 0 0 0 ${w} ${h} Z`;
+        } else if (root.edge === Qt.TopEdge) {
+            let pTop = `M 0 0 `;
+            pTop += `A ${rx} ${ry} 0 0 1 ${rx} ${ry} `;
+            pTop += `L ${rx} ${Math.max(0, h - ry)} `;
+            pTop += `A ${rx} ${ry} 0 0 0 ${2 * rx} ${h} `;
+            pTop += `L ${Math.max(2 * rx, w - 2 * rx)} ${h} `;
+            pTop += `A ${rx} ${ry} 0 0 0 ${Math.max(rx, w - rx)} ${Math.max(0, h - ry)} `;
+            pTop += `L ${Math.max(rx, w - rx)} ${ry} `;
+            pTop += `A ${rx} ${ry} 0 0 1 ${w} 0 Z`;
+            return pTop;
+        } else if (root.edge === Qt.LeftEdge) {
+            let pLeft = `M ${w} 0 `;
+            pLeft += `A ${rx} ${ry} 0 0 0 ${w - rx} ${ry} `;
+            pLeft += `L ${w - rx} ${Math.max(0, h - ry)} `;
+            pLeft += `A ${rx} ${ry} 0 0 0 ${w} ${h} `;
+            pLeft += `L ${rx} ${h} `;
+            pLeft += `A ${rx} ${ry} 0 0 1 0 ${Math.max(0, h - ry)} `;
+            pLeft += `L 0 ${ry} `;
+            pLeft += `A ${rx} ${ry} 0 0 1 ${rx} 0 `;
+            pLeft += `Z`;
+            return pLeft;
+        }
+    }
+
 
     Shape {
         anchors.fill: parent
@@ -38,53 +87,7 @@ Item {
             fillColor: root.color
 
             PathSvg {
-                path: {
-                    let w = root.w;
-                    let h = root.h;
-                    let rx = root.rx;
-                    let ry = root.ry;
-                    if (w <= 0 || h <= 0)
-                        return "";
-
-                    if (root.edge === Qt.RightEdge) {
-                        let pRight = `M 0 0 `;
-                        pRight += `A ${rx} ${ry} 0 0 1 ${rx} ${ry} `;
-                        pRight += `L ${rx} ${Math.max(0, h - ry)} `;
-                        pRight += `A ${rx} ${ry} 0 0 1 0 ${h} `;
-                        pRight += `L ${Math.max(0, w - rx)} ${h} `;
-                        pRight += `A ${rx} ${ry} 0 0 0 ${w} ${Math.max(0, h - ry)} `;
-                        pRight += `L ${w} ${ry} `;
-                        pRight += `A ${rx} ${ry} 0 0 0 ${Math.max(0, w - rx)} 0 `;
-                        pRight += `Z`;
-                        return pRight;
-                    } else if (root.edge === Qt.BottomEdge) {
-                        // A flare (fx, fy) out of the band on each side, then a convex corner (rx, ry).
-                        let fx = root.fx;
-                        let fy = root.fy;
-                        return `M 0 ${h} ` + `A ${fx} ${fy} 0 0 0 ${fx} ${Math.max(0, h - fy)} ` + `L ${fx} ${ry} ` + `A ${rx} ${ry} 0 0 1 ${fx + rx} 0 ` + `L ${Math.max(fx + rx, w - fx - rx)} 0 ` + `A ${rx} ${ry} 0 0 1 ${Math.max(fx, w - fx)} ${ry} ` + `L ${Math.max(fx, w - fx)} ${Math.max(0, h - fy)} ` + `A ${fx} ${fy} 0 0 0 ${w} ${h} Z`;
-                    } else if (root.edge === Qt.TopEdge) {
-                        let pTop = `M 0 0 `;
-                        pTop += `A ${rx} ${ry} 0 0 1 ${rx} ${ry} `;
-                        pTop += `L ${rx} ${Math.max(0, h - ry)} `;
-                        pTop += `A ${rx} ${ry} 0 0 0 ${2 * rx} ${h} `;
-                        pTop += `L ${Math.max(2 * rx, w - 2 * rx)} ${h} `;
-                        pTop += `A ${rx} ${ry} 0 0 0 ${Math.max(rx, w - rx)} ${Math.max(0, h - ry)} `;
-                        pTop += `L ${Math.max(rx, w - rx)} ${ry} `;
-                        pTop += `A ${rx} ${ry} 0 0 1 ${w} 0 Z`;
-                        return pTop;
-                    } else if (root.edge === Qt.LeftEdge) {
-                        let pLeft = `M ${w} 0 `;
-                        pLeft += `A ${rx} ${ry} 0 0 0 ${w - rx} ${ry} `;
-                        pLeft += `L ${w - rx} ${Math.max(0, h - ry)} `;
-                        pLeft += `A ${rx} ${ry} 0 0 0 ${w} ${h} `;
-                        pLeft += `L ${rx} ${h} `;
-                        pLeft += `A ${rx} ${ry} 0 0 1 0 ${Math.max(0, h - ry)} `;
-                        pLeft += `L 0 ${ry} `;
-                        pLeft += `A ${rx} ${ry} 0 0 1 ${rx} 0 `;
-                        pLeft += `Z`;
-                        return pLeft;
-                    }
-                }
+                path: root.path
             }
 
         }

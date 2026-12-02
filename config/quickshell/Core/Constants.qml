@@ -41,10 +41,63 @@ QtObject {
     // the overlay's starting height must share this value or gaps appear.
     property int islandBarHeight: size3Xl + size2Xs
     readonly property real durationFactor: (HyprlandService.enableAnimations && !DisplayProfileService.gameModeActive && SystemInfoService.powerProfile !== "power-saver") ? (1 / Math.max(0.1, HyprlandService.animationSpeedFactor)) : 0
-    property int animUltraFast: Math.round(100 * durationFactor)
-    property int animFast: Math.round(150 * durationFactor)
-    property int animNormal: Math.round(250 * durationFactor)
-    property int animSlow: Math.round(350 * durationFactor)
-    property int animUltraSlow: Math.round(400 * durationFactor)
-    property int animExpressive: Math.round(500 * durationFactor)
+
+    // ---- The common language (retours-6 MD, design audit section 2): one source per token, read
+    // by every surface of the HUD. toile and Hyprland keep their own copies of the motion values
+    // (docs: toile's glide_ms, animations.lua); the values below are theirs, not new ones.
+
+    // Radii. Nested surfaces follow "inner = outer - padding": a row inside a panel born from the
+    // frame (radiusWindow, padding padPanel) is radiusCard.
+    readonly property int radiusWindow: frameRadius     // windows, the frame's corners, panels born from it, Alt + Tab
+    readonly property int radiusCard: sizeLg            // cards and rows in a panel, bubbles, the HUD's own windows
+    readonly property int radiusControl: sizeXs         // fields, menus, tooltips, rectangular buttons
+    readonly property int radiusSmall: size2Xs          // key caps, the minimap's glyphs
+    // (pills, chips, switches, place badges: height / 2)
+
+    // Spacing, on the existing scale.
+    readonly property int padPanel: sizeLg              // a panel's inner margin
+    readonly property int gapSection: size2Xl           // between the sections of a panel
+    readonly property int gapItem: sizeXs               // between the items of a row or a list
+
+    // Strokes.
+    readonly property real strokeHair: 1                // a surface's outline, separators, idle chips
+    readonly property real strokeFocus: 1.5             // the current item (keyboard cursor, selection)
+    readonly property real strokeIndicator: 2           // the canvas' focus frame, the current place, the minimap's view
+
+    // Elevation of a surface over the windows (SurfaceEdge; colours: Theme.elevation*). Level 1,
+    // every surface born from the frame or floating over the windows: the hairline (strokeHair)
+    // and, without Hyprland's shadows, a light shadow of two steps reaching these distances out of
+    // the edge. With Hyprland's shadows, the frame's group draws the real one instead.
+    readonly property real elevationShadowNear: 1.5
+    readonly property real elevationShadowFar: 3
+
+    // Type scale (pixels, before SettingsService.fontScale). typeCaption is the floor: no text of
+    // the HUD is smaller (ThemedText enforces it).
+    readonly property int typeCaption: 11
+    readonly property int typeBody: 13
+    readonly property int typeTitle: 16
+    readonly property int typeHeading: 20
+    readonly property int typeDisplay: 32
+
+    // Motion: three durations, two curves, and no overshoot for what moves in space. The middle
+    // one IS toile's camera glide (glide_ms 220, OutCubic): what the camera starts (the minimap's
+    // flash, a fold, the overview's places) runs with it, for as long. The short one is toile's
+    // maximize snap (120, OutCubic): hovers, highlights, small fades. The long one is Hyprland's
+    // window moves (windowsIn / windowsMove, speed 4 = 400 ms): a panel opening, a window, the
+    // overview. All scaled by durationFactor (0: animations off, power saver, game mode: instant).
+    readonly property int motionShort: Math.round(120 * durationFactor)
+    readonly property int motionMedium: Math.round(220 * durationFactor)
+    readonly property int motionLong: Math.round(400 * durationFactor)
+    // Everything that moves or resizes, in and out (= bezier 0.33, 1, 0.68, 1: toile's glide).
+    readonly property int easeStandard: Easing.OutCubic
+    // Openings of the morphs only (= bezier 0.22, 1, 0.36, 1): fast start, long settle.
+    readonly property int easeEnter: Easing.OutQuint
+
+    // The former names, on the three durations (every existing use follows the language).
+    property int animUltraFast: motionShort
+    property int animFast: motionShort
+    property int animNormal: motionMedium
+    property int animSlow: motionLong
+    property int animUltraSlow: motionLong
+    property int animExpressive: motionLong
 }

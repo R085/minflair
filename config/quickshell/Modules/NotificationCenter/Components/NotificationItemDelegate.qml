@@ -201,7 +201,7 @@ Rectangle {
 
     Behavior on height {
         NumberAnimation {
-            duration: delegateRoot.isDeletingAnim ? Math.round(180 * Constants.durationFactor) : Constants.animNormal
+            duration: delegateRoot.isDeletingAnim ? Constants.motionMedium : Constants.animNormal
             easing.type: delegateRoot.isDeletingAnim ? Easing.InOutCubic : Easing.OutQuint
             onRunningChanged: {
                 if (!running && delegateRoot.isDeletingAnim) {

@@ -68,6 +68,9 @@ Item {
             isOpen: root.isOpen
             anchors.fill: parent
             positionAtLeft: true
+            // Anchored at the top (born from the band's top end): typing in the search field
+            // changes the height under it, the field never moves.
+            alignTop: true
             backgroundColor: Theme.bg
             preferredWidth: sideContent.implicitWidth + (Constants.sizeLg * 2) + 8
             contentHeight: sideContent.implicitHeight

@@ -51,11 +51,14 @@ ListView {
         width: 64
         height: Constants.size5Xl
 
+        // The current item, the HUD's one style (bgAccent, a focus stroke): never a solid accent.
         Rectangle {
             anchors.fill: parent
             anchors.margins: Constants.size3Xs
-            radius: Constants.sizeSm
-            color: Theme.accent
+            radius: Constants.radiusControl
+            color: Theme.bgAccent
+            border.width: Constants.strokeFocus
+            border.color: Theme.focus
         }
 
     }
@@ -71,13 +74,13 @@ ListView {
         Rectangle {
             anchors.fill: parent
             anchors.margins: Constants.size3Xs
-            radius: Constants.sizeSm
+            radius: Constants.radiusControl
             color: hoverHandler.hovered && !delegateRoot.isCurrent ? Theme.bgSecondary : "transparent"
         }
 
         SvgIcon {
             icon: modelData.icon
-            iconColor: delegateRoot.isCurrent ? Theme.bg : (hoverHandler.hovered ? Theme.fg : Theme.muted)
+            iconColor: delegateRoot.isCurrent ? Theme.focus : (hoverHandler.hovered ? Theme.fg : Theme.muted)
             iconSize: Constants.sizeLg
             flat: true
             anchors.centerIn: parent
