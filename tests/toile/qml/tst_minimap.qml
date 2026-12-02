@@ -140,6 +140,36 @@ Item {
             compare(p2.children[1].text, "2");
         }
 
+        // perf audit 8: a new scene changes the rows that differ; the windows and pins already
+        // drawn stay (no delegate made again), moved, lit or dropped as the scene says.
+        function test_a_new_scene_updates_in_place() {
+            const w0 = findChild(map, "minimapWindow0");
+            const w1 = findChild(map, "minimapWindow1");
+            const p2 = findChild(map, "minimapPin2");
+            verify(w0 && w1 && p2);
+            map.scene = JSON.parse(JSON.stringify(bench.scene0));
+            verify(findChild(map, "minimapWindow0") === w0, "same scene: same window item");
+            verify(findChild(map, "minimapPin2") === p2, "same scene: same pin item");
+            const sc = JSON.parse(JSON.stringify(bench.scene0));
+            sc.windows[1].x = 3500;
+            sc.windows[1].f = true;
+            sc.places[0].x = 3200;
+            map.scene = sc;
+            verify(findChild(map, "minimapWindow1") === w1, "moved: the same item");
+            verify(Qt.colorEqual(w1.border.color, map.accentColor), "now focused");
+            const r = Mini.minRect(Mini.miniRect({ x: 3500, y: 0, w: 1000, h: 500 }, map.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H);
+            fuzzyCompare(w1.x, r.x, 0.01);
+            verify(findChild(map, "minimapPin2") === p2, "a place moved: the same pin");
+            fuzzyCompare(p2.x + 7, mini({ x: 4160, y: 1540 }).x, 0.01);
+            const one = JSON.parse(JSON.stringify(sc));
+            one.windows = one.windows.slice(0, 1);
+            map.scene = one;
+            verify(findChild(map, "minimapWindow0") === w0, "the first stays");
+            tryVerify(() => findChild(map, "minimapWindow1") === null, 1000, "the second is gone");
+            map.scene = JSON.parse(JSON.stringify(bench.scene0));
+            verify(findChild(map, "minimapWindow1") !== null, "back");
+        }
+
         function test_tiny_window_and_camera_keep_a_minimum() {
             map.scene = { serial: 2, view: bench.view0, target: { x: 0, y: 0, zoom: 1 }, current: 0, places: [],
                 windows: [{ x: 0, y: 0, w: 1920, h: 1080, f: true, m: false }, { x: 1e6, y: 1e6, w: 1, h: 1, f: false, m: false }] };

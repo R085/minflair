@@ -103,15 +103,21 @@ Item {
     // The open menu's kind: "place" (a pin's), "map", "" when none.
     readonly property string menuKind: root._menu !== null ? root._menu.kind : ""
     // The fit drawn now (and used to read the pointer): map = canvas * s + o.
-    readonly property var shown: ({ s: root._s, ox: root._ox, oy: root._oy })
+    readonly property var shown: root._shown
 
     // ---- private
     property var _world: Mini.worldBounds(null, null, null, false)
     readonly property var _fit: Mini.shiftFit(Mini.fit(root._world, root.width - root.frameInset, root.height - root.frameInset, Mini.MAP_PAD), root.frameInset, root.frameInset)
     readonly property bool _frozen: area.pressed || root._pinDrag > 0
-    property real _s: root._fit.s
-    property real _ox: root._fit.ox
-    property real _oy: root._fit.oy
+    // The fit drawn now, written once per frame of its animation (one object: whatever reads it
+    // updates once per frame, not once per number; perf audit 8). Set to _fit on completion.
+    property var _shown: ({ s: 1, ox: 0, oy: 0 })
+    readonly property real _s: root._shown.s
+    readonly property real _ox: root._shown.ox
+    readonly property real _oy: root._shown.oy
+    property var _fitFrom: null
+    property var _fitTo: null
+    property real _fitT: 1
     readonly property bool _animateFit: root.animMs > 0 && !root._frozen && !root.resizing
     // While the camera moves: follow toile's 33 ms steps smoothly; at rest: the fit's animation.
     // Plain properties, set by _syncFitAnim before the world changes: an animation takes the
@@ -126,10 +132,14 @@ Item {
     // or start the hand-over from a stale view.
     property bool _camValid: false
     property bool _camGlides: false
-    property real _camX: 0
-    property real _camY: 0
-    property real _camW: 0
-    property real _camH: 0
+    property var _cam: ({ x: 0, y: 0, w: 0, h: 0 })
+    readonly property real _camX: root._cam.x
+    readonly property real _camY: root._cam.y
+    readonly property real _camW: root._cam.w
+    readonly property real _camH: root._cam.h
+    property var _camFrom: null
+    property var _camTo: null
+    property real _camT: 1
     property var _glideTarget: null         // {x, y, zoom} of a glide we asked for
     property bool _sceneWhileMoving: false
     property int _pinDrag: 0                // the place whose pin is dragged, 0 = none
@@ -169,8 +179,7 @@ Item {
     // a pin takes the hover).
     readonly property int _hoverWin: area.containsMouse && !area.pressed && root.scene && Array.isArray(root.scene.windows) ? Mini.hitWindow(root.scene.windows, root.shown, { x: area.mouseX, y: area.mouseY }) : -1
     readonly property var _cameraMini: {
-        const vr = root._camValid ? { x: root._camX, y: root._camY, w: root._camW, h: root._camH } : null;
-        return vr === null ? null : Mini.minRect(Mini.miniRect(vr, root.shown), Mini.CAMERA_MIN_W, Mini.CAMERA_MIN_H);
+        return root._camValid ? Mini.minRect(Mini.miniRect(root._cam, root.shown), Mini.CAMERA_MIN_W, Mini.CAMERA_MIN_H) : null;
     }
     readonly property var _targetMini: {
         if (!root.moving)
@@ -287,10 +296,76 @@ Item {
         root._camValid = r !== null;
         if (r === null)
             return;
-        root._camX = r.x;
-        root._camY = r.y;
-        root._camW = r.w;
-        root._camH = r.h;
+        const to = { x: r.x, y: r.y, w: r.w, h: r.h };
+        camAnim.stop();
+        if (root._camGlides) {
+            root._camFrom = root._cam;
+            root._camTo = to;
+            root._camT = 0;
+            camAnim.start();
+        } else {
+            root._cam = to;
+        }
+    }
+
+    // The scene's windows and places in ListModels updated in place (perf audit 8): a new scene
+    // changes only the rows that differ, so the delegates live on instead of being made again for
+    // every scene. toile's scene names no window (no address): rows go by order, the places by
+    // number.
+    function _syncModels() {
+        const ws = root.scene && Array.isArray(root.scene.windows) ? root.scene.windows : [];
+        for (let i = 0; i < ws.length; i++) {
+            const w = ws[i];
+            const row = { wx: w.x, wy: w.y, ww: w.w, wh: w.h, wf: w.f === true, wm: w.m === true };
+            if (i >= windowModel.count) {
+                windowModel.append(row);
+                continue;
+            }
+            const o = windowModel.get(i);
+            for (const k in row) {
+                if (o[k] !== row[k])
+                    windowModel.setProperty(i, k, row[k]);
+            }
+        }
+        if (windowModel.count > ws.length)
+            windowModel.remove(ws.length, windowModel.count - ws.length);
+        const ps = root.scene && Array.isArray(root.scene.places) ? root.scene.places : [];
+        let same = placeModel.count === ps.length;
+        for (let i = 0; same && i < ps.length; i++)
+            same = placeModel.get(i).n === ps[i].n;
+        if (!same)
+            placeModel.clear();
+        for (let i = 0; i < ps.length; i++) {
+            const row = { n: ps[i].n, px: ps[i].x, py: ps[i].y, pzoom: ps[i].zoom };
+            if (!same) {
+                placeModel.append(row);
+                continue;
+            }
+            const o = placeModel.get(i);
+            for (const k in row) {
+                if (o[k] !== row[k])
+                    placeModel.setProperty(i, k, row[k]);
+            }
+        }
+    }
+
+    // The fit's animation (the three numbers in one progression): toward _fit when it changes,
+    // at once when the fit is frozen or animations are off.
+    function _toFit() {
+        const to = { s: root._fit.s, ox: root._fit.ox, oy: root._fit.oy };
+        if (fitAnim.running && root._fitTo !== null && root._fitTo.s === to.s && root._fitTo.ox === to.ox && root._fitTo.oy === to.oy)
+            return;
+        fitAnim.stop();
+        if (!root._animateFit) {
+            root._shown = to;
+            return;
+        }
+        root._fitFrom = root._shown;
+        root._fitTo = to;
+        fitAnim.duration = root._fitMs;
+        fitAnim.easing.type = root._fitEasing;
+        root._fitT = 0;
+        fitAnim.start();
     }
 
     function _syncFitAnim() {
@@ -446,6 +521,7 @@ Item {
     clip: true
 
     onSceneChanged: {
+        root._syncModels();
         if (root.moving)
             root._sceneWhileMoving = true;
         // A place's menu whose place is gone (forgotten): nothing left to act on.
@@ -510,69 +586,53 @@ Item {
             event.accepted = true;
         }
     }
+    on_FitChanged: root._toFit()
+    on_FitTChanged: {
+        if (!fitAnim.running || root._fitFrom === null || root._fitTo === null)
+            return;
+        const a = root._fitFrom, b = root._fitTo, t = root._fitT;
+        root._shown = t >= 1 ? b : { s: a.s + (b.s - a.s) * t, ox: a.ox + (b.ox - a.ox) * t, oy: a.oy + (b.oy - a.oy) * t };
+    }
+    on_CamTChanged: {
+        if (!camAnim.running || root._camFrom === null || root._camTo === null)
+            return;
+        const a = root._camFrom, b = root._camTo, t = root._camT;
+        root._cam = t >= 1 ? b : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t };
+    }
     Component.onCompleted: {
+        root._syncModels();
         root._syncFitAnim();
+        root._shown = { s: root._fit.s, ox: root._fit.ox, oy: root._fit.oy };
         root._syncCam();
         root._updateWorld();
     }
 
-    Behavior on _s {
-        enabled: root._animateFit
-
-        NumberAnimation {
-            duration: root._fitMs
-            easing.type: root._fitEasing
-        }
+    ListModel {
+        id: windowModel
     }
 
-    Behavior on _ox {
-        enabled: root._animateFit
-
-        NumberAnimation {
-            duration: root._fitMs
-            easing.type: root._fitEasing
-        }
+    ListModel {
+        id: placeModel
     }
 
-    Behavior on _oy {
-        enabled: root._animateFit
+    // One progression for the fit and one for the camera, instead of a Behavior per number.
+    NumberAnimation {
+        id: fitAnim
 
-        NumberAnimation {
-            duration: root._fitMs
-            easing.type: root._fitEasing
-        }
+        target: root
+        property: "_fitT"
+        from: 0
+        to: 1
     }
 
-    Behavior on _camX {
-        enabled: root._camGlides
+    NumberAnimation {
+        id: camAnim
 
-        NumberAnimation {
-            duration: Mini.VIEW_MS
-        }
-    }
-
-    Behavior on _camY {
-        enabled: root._camGlides
-
-        NumberAnimation {
-            duration: Mini.VIEW_MS
-        }
-    }
-
-    Behavior on _camW {
-        enabled: root._camGlides
-
-        NumberAnimation {
-            duration: Mini.VIEW_MS
-        }
-    }
-
-    Behavior on _camH {
-        enabled: root._camGlides
-
-        NumberAnimation {
-            duration: Mini.VIEW_MS
-        }
+        target: root
+        property: "_camT"
+        from: 0
+        to: 1
+        duration: Mini.VIEW_MS
     }
 
     HoverHandler {
@@ -790,16 +850,21 @@ Item {
             }
 
         Repeater {
-            model: root.scene && Array.isArray(root.scene.windows) ? root.scene.windows : []
+            model: windowModel
 
             delegate: Rectangle {
                 id: win
 
-                required property var modelData
                 required property int index
-                readonly property var box: Mini.minRect(Mini.miniRect(modelData, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
+                required property real wx
+                required property real wy
+                required property real ww
+                required property real wh
+                required property bool wf
+                required property bool wm
+                readonly property var box: Mini.minRect(Mini.miniRect({ x: win.wx, y: win.wy, w: win.ww, h: win.wh }, root.shown), Mini.WINDOW_MIN_W, Mini.WINDOW_MIN_H)
                 readonly property bool lit: win.index === root._hoverWin
-                readonly property color base: modelData.m ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.3) : root.windowColor
+                readonly property color base: win.wm ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.3) : root.windowColor
 
                 objectName: "minimapWindow" + win.index
                 x: box.x
@@ -809,7 +874,7 @@ Item {
                 radius: Math.min(2, width / 3, height / 3)
                 color: win.lit ? Qt.tint(win.base, Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.14)) : win.base
                 border.width: 1
-                border.color: modelData.f ? root.accentColor : (win.lit ? Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.6) : root.borderColor)
+                border.color: win.wf ? root.accentColor : (win.lit ? Qt.rgba(root.fgColor.r, root.fgColor.g, root.fgColor.b, 0.6) : root.borderColor)
 
                 Behavior on color {
                     ColorAnimation {
@@ -884,15 +949,17 @@ Item {
 
         // The places: round numbered pins at the centre of their view. Meeting points, never a frame.
         Repeater {
-            model: root.scene && Array.isArray(root.scene.places) ? root.scene.places : []
+            model: placeModel
 
             delegate: Item {
                 id: pin
 
-                required property var modelData
-                readonly property int n: modelData.n
+                required property int n
+                required property real px
+                required property real py
+                required property real pzoom
                 readonly property bool held: root._pinDrag === pin.n
-                readonly property var centre: (root._pinOverride && root._pinOverride.n === pin.n) ? root._pinOverride : Mini.placeCentre(modelData, root.view.w, root.view.h)
+                readonly property var centre: (root._pinOverride && root._pinOverride.n === pin.n) ? root._pinOverride : Mini.placeCentre({ x: pin.px, y: pin.py, zoom: pin.pzoom }, root.view.w, root.view.h)
                 readonly property var at: pin.held ? root._pinAt : (pin.centre ? Mini.toMini(pin.centre, root.shown) : null)
                 // The face only (the MouseArea keeps its size: a drag reads its pointer unscaled).
                 property real look: pin.held || (pinArea.containsMouse && !pinArea.pressed) ? 1.2 : (pinArea.pressed ? 0.9 : 1)
