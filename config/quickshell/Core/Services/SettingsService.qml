@@ -43,6 +43,10 @@ Item {
     property bool islandSinglePill: false
     readonly property int barWidgetHeight: 28
     property int numberOfWorkspaces: 10
+    // How a notification's time left shows under it (Settings > Notifications): "bar", the
+    // continuous bar (the default), or "dashes", a dash per second going out one by one (fewer
+    // redraws). Anything else reads as "bar".
+    property string notifProgressStyle: "bar"
     // The start menu's applications ({name, exec, icon, terminal}, start_menu.js): pinned in the
     // user's order, recent newest first (launches from the start menu and the launcher). Kept in a
     // file of their own, ~/.cache/quickshell/start_menu.json: the installed Minflair rewrites
@@ -265,6 +269,11 @@ Item {
             saveSettings();
 
     }
+    onNotifProgressStyleChanged: {
+        if (settingsLoaded)
+            saveSettings();
+
+    }
     onStartPinnedChanged: saveStartMenu()
     onStartRecentChanged: saveStartMenu()
 
@@ -319,7 +328,8 @@ Item {
                 "islandShowWorkspaces": settingsService.islandShowWorkspaces,
                 "islandShowTray": settingsService.islandShowTray,
                 "islandSinglePill": settingsService.islandSinglePill,
-                "numberOfWorkspaces": settingsService.numberOfWorkspaces
+                "numberOfWorkspaces": settingsService.numberOfWorkspaces,
+                "notifProgressStyle": settingsService.notifProgressStyle
             };
             // SDDM only reads fontFamily from its preferences file, so credentials
             // are never written to /var/tmp (it is world readable and persists
@@ -503,6 +513,9 @@ fi"];
 
                         if (prefs.numberOfWorkspaces !== undefined)
                             settingsService.numberOfWorkspaces = prefs.numberOfWorkspaces;
+
+                        if (prefs.notifProgressStyle !== undefined)
+                            settingsService.notifProgressStyle = prefs.notifProgressStyle === "dashes" ? "dashes" : "bar";
 
                         if (prefs.startPinned !== undefined || prefs.startRecent !== undefined)
                             settingsService._legacyStart = {

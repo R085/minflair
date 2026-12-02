@@ -45,6 +45,14 @@ AppSidebar {
         onRowClicked: sidebarRoot.tabClicked(1)
     }
 
+    // Notifications (Tab 11): how a bubble shows its time left
+    SidebarNavItem {
+        iconName: "bell"
+        labelText: "Notifications"
+        isActive: sidebarRoot.activeTab === 11
+        onRowClicked: sidebarRoot.tabClicked(11)
+    }
+
     // Visual Effects (Tab 2)
     SidebarNavItem {
         iconName: "sparkles"

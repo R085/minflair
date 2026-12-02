@@ -22,8 +22,9 @@ QtObject {
     property bool isTransient: summary === "Volume" || summary === "Brightness" || summary === "Microphone" || summary === "Power Menu" || body.includes("Taking shot in")
     // Time left, 1..0, in steps (perf audit 2): a timer ends the notification; `progress` moves
     // once per step (`progressSteps` of about a second each) and exactly at a pause, never at the
-    // screen's rate, so the bar under a bubble redraws its surface a few times, not 60 times a
-    // second. timeLeft() reads the exact value.
+    // screen's rate. timeLeft() reads the exact value: the continuous bar under a bubble reads it
+    // once per device pixel it shortens by, the dashes follow `stepsLeft`
+    // (NotificationProgressBar).
     property real progress: 1
     readonly property int durationMs: {
         if (root.summary === "Power Menu")
