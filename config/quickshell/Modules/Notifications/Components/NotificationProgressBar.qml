@@ -10,16 +10,7 @@ Item {
 
     property var notifData
     readonly property int steps: notifData && notifData.progressSteps > 0 ? notifData.progressSteps : 1
-    readonly property int lit: {
-        if (!notifData)
-            return 0;
-
-        if (notifData.stepsLeft !== undefined)
-            return notifData.stepsLeft;
-
-        let p = Math.max(0, Math.min(1, notifData.progress));
-        return p <= 0 ? 0 : Math.max(1, Math.ceil(p * steps - 0.1));
-    }
+    readonly property int lit: notifData ? notifData.stepsLeft : 0
     readonly property real gap: Constants.size2Xs
 
     height: Constants.size3Xs

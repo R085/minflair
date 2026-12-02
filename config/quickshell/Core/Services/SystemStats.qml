@@ -33,6 +33,8 @@ Item {
     property string gpuTemp: "0°C"
     property string gpuVram: "GPU Active"
     property var disks: []
+    // A live sample came at least once (the views show their figures from then on, not zeros).
+    property bool sampled: false
 
     // The live figures (CPU, memory, GPU, disks) come from a daemon that runs only while someone
     // shows them (perf audit 7): each view calls acquire() when it shows and release() when it
@@ -125,6 +127,7 @@ Item {
 
                 try {
                     let parsedData = JSON.parse(data.trim());
+                    root.sampled = true;
                     if (parsedData.system) {
                         let sys = parsedData.system;
                         root.cpuUsage = sys.cpu_usage || 0;

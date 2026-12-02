@@ -1,3 +1,4 @@
 module qs.Testing
 singleton FileSearchService 1.0 ../../../../../config/quickshell/Core/Services/FileSearchService.qml
 NotificationData 1.0 ../../../../../config/quickshell/Core/Services/NotificationData.qml
+singleton SystemStats 1.0 ../../../../../config/quickshell/Core/Services/SystemStats.qml

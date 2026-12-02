@@ -35,6 +35,16 @@ Item {
         id: mainLayout
 
         anchors.fill: parent
+        // The daemon starts with the first view: until its first sample (0.3 to 0.5 s, once per
+        // session), no zeros; after, the last figures until the next.
+        opacity: SystemStats.sampled ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Constants.animFast
+            }
+
+        }
         spacing: Constants.sizeLg
 
         // Row 1: CPU + Memory

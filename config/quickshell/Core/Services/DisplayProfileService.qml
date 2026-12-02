@@ -14,6 +14,8 @@ Item {
     property bool gameModeDaemonDetected: false
     property bool autoActivatedByDaemon: false
     property bool _gameModeQueryAgain: false
+    property real _watchStartedAt: Date.now()
+    property int _watchFailures: 0
     readonly property string gameModeSubtitle: {
         if (!gameModeActive)
             return "Off";
@@ -138,6 +140,18 @@ Item {
         command: ["dbus-monitor", "--session", "--profile", "type=signal,sender=org.freedesktop.DBus,member=NameOwnerChanged,arg0=com.feralinteractive.GameMode", "type=signal,sender=com.feralinteractive.GameMode"]
         running: true
         onStarted: displayProfileService._queryGameMode()
+        // Killed or crashed: watched again after a backoff (1 s doubling to 60 s; a watch that
+        // lasted a minute starts over at 1 s). Nothing runs in between.
+        onExited: {
+            const lived = Date.now() - displayProfileService._watchStartedAt;
+            displayProfileService._watchFailures = lived > 60000 ? 1 : displayProfileService._watchFailures + 1;
+            // No bus or no dbus-monitor: given up after 8 quick ends, never polled.
+            if (displayProfileService._watchFailures > 8)
+                return ;
+
+            gameModeWatchRetry.interval = Math.min(60000, 1000 * Math.pow(2, displayProfileService._watchFailures - 1));
+            gameModeWatchRetry.restart();
+        }
 
         stdout: SplitParser {
             onRead: (data) => {
@@ -147,11 +161,23 @@ Item {
 
     }
 
-    // "i <count>" while the daemon runs; nothing (and no daemon started) otherwise.
+    Timer {
+        id: gameModeWatchRetry
+
+        repeat: false
+        onTriggered: {
+            displayProfileService._watchStartedAt = Date.now();
+            gameModeWatchProc.running = true;
+        }
+    }
+
+    // "i <count>" while the daemon runs; nothing (and no daemon started) otherwise: the count is
+    // asked of the daemon's unique name (GetNameOwner), which D-Bus never activates, so a daemon
+    // gone between the two calls is not started again.
     Process {
         id: gameModeQueryProc
 
-        command: ["sh", "-c", "busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s com.feralinteractive.GameMode 2>/dev/null | grep -q true && busctl --user get-property com.feralinteractive.GameMode /com/feralinteractive/GameMode com.feralinteractive.GameMode ClientCount 2>/dev/null"]
+        command: ["sh", "-c", "o=$(busctl --user --auto-start=no call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s com.feralinteractive.GameMode 2>/dev/null) || exit 1; set -- $o; u=${2#?}; u=${u%?}; exec busctl --user --auto-start=no get-property $u /com/feralinteractive/GameMode com.feralinteractive.GameMode ClientCount 2>/dev/null"]
         onExited: {
             const m = /^i\s+(\d+)/.exec(String(gameModeCount.text).trim());
             displayProfileService._applyGameModeDaemon(m !== null && parseInt(m[1]) > 0);
