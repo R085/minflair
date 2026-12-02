@@ -499,12 +499,3 @@ test("placeOnScreen_maps_a_place_through_the_camera", () => {
     assert.equal(M.placeOnScreen({ n: 1, x: 0, y: 0, zoom: 0 }, view), null);
     assert.equal(M.placeOnScreen({ n: 1, x: 0, y: 0, zoom: 1 }, { x: 0, y: 0, zoom: 1, w: 0, h: 0 }), null, "no view yet");
 });
-
-test("sameRect_and_sameFit_compare_the_numbers", () => {
-    assert.equal(M.sameRect({ x: 1, y: 2, w: 3, h: 4 }, { x: 1, y: 2, w: 3, h: 4 }), true);
-    assert.equal(M.sameRect({ x: 1, y: 2, w: 3, h: 4 }, { x: 1, y: 2, w: 3, h: 5 }), false);
-    assert.equal(M.sameRect(null, { x: 1, y: 2, w: 3, h: 4 }), false);
-    assert.equal(M.sameFit({ s: 0.5, ox: 1, oy: 2 }, { s: 0.5, ox: 1, oy: 2 }), true);
-    assert.equal(M.sameFit({ s: 0.5, ox: 1, oy: 2 }, { s: 0.5, ox: 1, oy: 3 }), false);
-    assert.equal(M.sameFit(undefined, null), false);
-});

@@ -575,14 +575,3 @@ function nextMode(mode, ev, ctx) {
         return mode;
     }
 }
-
-// Two rectangles {x, y, w, h} / two fits {s, ox, oy} with the same numbers (null: never the same).
-function sameRect(a, b) {
-    return a !== null && a !== undefined && b !== null && b !== undefined
-        && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
-}
-
-function sameFit(a, b) {
-    return a !== null && a !== undefined && b !== null && b !== undefined
-        && a.s === b.s && a.ox === b.ox && a.oy === b.oy;
-}

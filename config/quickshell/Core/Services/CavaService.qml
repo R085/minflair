@@ -8,20 +8,7 @@ Item {
     id: root
 
     property var cavaData: []
-    // cava runs only while a visualizer shows (perf audit 13): each calls acquire() when it shows
-    // and release() when it hides.
-    property int _users: 0
-    readonly property bool isCavaActive: root._users > 0 && MprisService.isPlaying && SystemInfoService.powerProfile !== "power-saver"
-
-    function acquire() {
-        root._users++;
-    }
-
-    function release() {
-        if (root._users > 0)
-            root._users--;
-
-    }
+    readonly property bool isCavaActive: MprisService.isPlaying && SystemInfoService.powerProfile !== "power-saver"
 
     Timer {
         id: watchdog
@@ -59,12 +46,7 @@ Item {
                     let val = parseInt(parts[i]);
                     vals.push(isNaN(val) ? 0 : val);
                 }
-                // The same bars (silence, mostly): nothing to redraw.
-                let prev = root.cavaData;
-                let same = prev.length === vals.length;
-                for (let i = 0; same && i < vals.length; i++)
-                    same = prev[i] === vals[i];
-                if (vals.length > 0 && !same)
+                if (vals.length > 0)
                     root.cavaData = vals;
 
             }

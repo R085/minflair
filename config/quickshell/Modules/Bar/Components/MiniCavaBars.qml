@@ -13,20 +13,6 @@ Row {
     property color barColor: Theme.accent
     property bool isPlaying: MprisService.isPlaying
 
-    // cava runs only while a visualizer shows (CavaService, counted by its views).
-    property bool _holdsCava: false
-
-    function _holdCava(on) {
-        if (on === root._holdsCava)
-            return ;
-
-        root._holdsCava = on;
-        if (on)
-            CavaService.acquire();
-        else
-            CavaService.release();
-    }
-
     function getBandValue(bandIdx) {
         if (!CavaService.cavaData || CavaService.cavaData.length === 0)
             return 0;
@@ -52,9 +38,6 @@ Row {
     spacing: Constants.size3Xs
     height: maxBarHeight
     width: implicitWidth
-    onVisibleChanged: root._holdCava(root.visible)
-    Component.onCompleted: root._holdCava(root.visible)
-    Component.onDestruction: root._holdCava(false)
 
     Repeater {
         model: root.barCount

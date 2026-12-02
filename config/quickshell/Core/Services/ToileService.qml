@@ -45,7 +45,6 @@ Item {
         "h": 0
     })
     property var scene: null
-    property string _sceneText: ""
     property real sceneSerial: 0
     // retours-5 patch: which toile answers (hello's "build", "" unknown) and the protocol's optional
     // features it implements (hello's "features"; [] for an older toile: the base verbs only). A
@@ -256,12 +255,9 @@ Item {
         ipc.request(Proto.cmdScene(), function(text) {
             let done = Proto.sceneDone(toileService._sceneFlight);
             toileService._sceneFlight = done.flight;
-            // The same answer as the scene shown: nothing to redraw (perf audit 8).
-            let sc = text === toileService._sceneText ? null : Proto.parseScene(text);
-            if (sc && toileService.available) {
-                toileService._sceneText = text;
+            let sc = Proto.parseScene(text);
+            if (sc && toileService.available)
                 toileService.scene = sc;
-            }
 
             if (done.again)
                 toileService.refreshScene();
@@ -513,7 +509,6 @@ Item {
 
         if (wasAvailable && !s.available) {
             toileService.scene = null;
-            toileService._sceneText = "";
             toileService._sceneFlight = Proto.sceneIdle();
             toileService._lastWatchMs = 0;
             renewTimer.stop();

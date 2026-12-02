@@ -20,27 +20,7 @@ QtObject {
     property bool isDnd: false
     property bool closed: false
     property bool isTransient: summary === "Volume" || summary === "Brightness" || summary === "Microphone" || summary === "Power Menu" || body.includes("Taking shot in")
-    // Time left, 1..0, in steps (perf audit 2): a timer ends the notification; `progress` moves
-    // once per step (`progressSteps` of about a second each) and exactly at a pause, never at the
-    // screen's rate, so the bar under a bubble redraws its surface a few times, not 60 times a
-    // second. timeLeft() reads the exact value.
     property real progress: 1
-    readonly property int durationMs: {
-        if (root.summary === "Power Menu")
-            return 10000;
-
-        if (root.summary === "Volume" || root.summary === "Brightness" || root.summary === "Microphone")
-            return 1500;
-
-        return 5000;
-    }
-    readonly property int progressSteps: Math.max(1, Math.round(durationMs / 1000))
-    // The steps still lit (the indicator under a bubble): all at the start, the last one until the end.
-    readonly property int stepsLeft: progress <= 0 ? 0 : Math.max(1, Math.ceil(progress * progressSteps - 0.1))
-    // The time left when the count (re)started, and when (Date.now(); 0: not counting).
-    property real _leftMs: durationMs
-    property real _since: 0
-    property bool _paused: false
     property var locks: ({
     })
     readonly property bool isLocked: Object.keys(locks).length > 0
@@ -54,26 +34,26 @@ QtObject {
 
         return false;
     }
-    readonly property bool counting: root.expiry.running
+    property NumberAnimation progressAnim
 
-    property Timer expiry: Timer {
-        repeat: false
-        onTriggered: {
-            root._stopCount();
-            root._leftMs = 0;
-            root.progress = 0;
+    progressAnim: NumberAnimation {
+        target: root
+        property: "progress"
+        from: 1
+        to: 0
+        duration: {
+            if (root.summary === "Power Menu")
+                return 10000;
+
+            if (root.summary === "Volume" || root.summary === "Brightness" || root.summary === "Microphone")
+                return 1500;
+
+            return 5000;
+        }
+        onFinished: {
             if (!root.isLocked)
                 root.popup = false;
 
-        }
-    }
-
-    // One-shot, re-armed at the next step's boundary while counting.
-    property Timer stepTimer: Timer {
-        repeat: false
-        onTriggered: {
-            root.progress = root.timeLeft();
-            root._armStep();
         }
     }
 
@@ -113,48 +93,10 @@ QtObject {
         target: root.notification
     }
 
-    function timeLeft() {
-        let left = root._since > 0 ? root._leftMs - (Date.now() - root._since) : root._leftMs;
-        return Math.max(0, Math.min(1, left / root.durationMs));
-    }
-
-    // The next time the steps shown change (stepsLeft: a step goes out a tenth of a step early, so
-    // a coarse timer that fires a little early never leaves it lit for one more step).
-    function _armStep() {
-        if (!root.expiry.running)
-            return ;
-
-        let step = root.durationMs / root.progressSteps;
-        let left = root._leftMs - (Date.now() - root._since);
-        let k = Math.ceil(left / step - 0.1) - 1;
-        if (k < 1)
-            return ;
-
-        root.stepTimer.interval = Math.max(1, Math.round(left - (k + 0.1) * step));
-        root.stepTimer.restart();
-    }
-
-    function _runCount() {
-        root._paused = false;
-        root._since = Date.now();
-        root.progress = root.timeLeft();
-        root.expiry.interval = Math.max(1, Math.round(root._leftMs));
-        root.expiry.restart();
-        root._armStep();
-    }
-
-    function _stopCount() {
-        root.expiry.stop();
-        root.stepTimer.stop();
-        root._since = 0;
-        root._paused = false;
-    }
-
     function startProgress() {
         if (popup && (!isDnd || urgency === 2) && !closed && urgency !== 2 && !isObscured && !isLocked) {
-            root._stopCount();
-            root._leftMs = root.durationMs;
-            root._runCount();
+            progress = 1;
+            progressAnim.restart();
         }
     }
 
@@ -164,13 +106,9 @@ QtObject {
         }, locks);
         newLocks[key] = true;
         locks = newLocks;
-        if (root.expiry.running) {
-            let left = root._leftMs - (Date.now() - root._since);
-            root._stopCount();
-            root._leftMs = Math.max(1, left);
-            root._paused = true;
-            root.progress = root.timeLeft();
-        }
+        if (progressAnim.running)
+            progressAnim.pause();
+
     }
 
     function unlock(item) {
@@ -180,12 +118,10 @@ QtObject {
         delete newLocks[key];
         locks = newLocks;
         if (Object.keys(newLocks).length === 0 && popup && !root.closed && urgency !== 2 && !isObscured) {
-            if (root._paused) {
-                root._runCount();
-            } else if (!root.expiry.running && progress > 0) {
-                root._leftMs = root.durationMs;
-                root._runCount();
-            }
+            if (progressAnim.paused)
+                progressAnim.resume();
+            else if (!progressAnim.running && progress > 0)
+                progressAnim.restart();
         }
     }
 
@@ -197,7 +133,7 @@ QtObject {
         popup = false;
         locks = ({
         });
-        root._stopCount();
+        progressAnim.stop();
         if (notification)
             notification.dismiss();
 
@@ -207,9 +143,8 @@ QtObject {
         if (!isObscured) {
             startProgress();
         } else {
-            if (root.expiry.running) {
-                root._stopCount();
-                root._leftMs = root.durationMs;
+            if (progressAnim.running) {
+                progressAnim.stop();
                 progress = 1;
             }
         }
