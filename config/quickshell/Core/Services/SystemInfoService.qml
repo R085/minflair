@@ -35,21 +35,6 @@ Item {
     property int batteryLevel: 100
     readonly property string batteryPercentage: batteryLevel + "%"
     property string batteryStatus: ""
-    property string batteryEstimation: {
-        if (!hasBattery)
-            return "Continuous power supply active";
-
-        if (batteryStatus === "Charging")
-            return "Charging";
-        else if (batteryStatus === "Discharging")
-            return "Discharging";
-        else if (batteryStatus === "Full")
-            return "Fully Charged";
-        else if (batteryStatus === "Not charging")
-            return "Not charging";
-        else
-            return "Stationary";
-    }
     property bool isPluggedIn: false
     property bool _powerInitialized: false
     property bool _fullNotified: false

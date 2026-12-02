@@ -16,15 +16,6 @@ Item {
     property bool _gameModeQueryAgain: false
     property real _watchStartedAt: Date.now()
     property int _watchFailures: 0
-    readonly property string gameModeSubtitle: {
-        if (!gameModeActive)
-            return "Off";
-
-        if (gameModeDaemonDetected)
-            return "Playing (gamemoded)";
-
-        return "Max Perf & Scanout";
-    }
 
     function applyNightLight(state) {
         if (state) {
