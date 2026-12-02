@@ -11,6 +11,7 @@ import qs.Modules.PowerMenu
 import qs.Modules.ScreenCapture
 import qs.Modules.WallpaperSelector
 import "../../../../Core/Components" as Morphing
+import "../../../../Core/Utils/HudLayer.js" as Hud
 
 // The drawer on the frame's bottom band (launcher, clipboard, wallpapers, power menu, screen
 // capture). It fills its parent and is born from the band, at the middle of its bottom side, and
@@ -104,14 +105,18 @@ Item {
 
     signal fullyClosed()
 
+    // HudLayer.js gateStep (node-tested): opening waits for the layer, closing never waits; closed
+    // while its gate still held it, nothing ever showed: folded already, handed back once.
     function _syncMorph() {
-        if (root.isOpen) {
-            if (root.openGate)
-                root._morphOpen = true;
-        } else if (root._morphOpen || contentContainer.shown) {
-            root._morphOpen = false;
-        } else if (root._visible) {
-            // Closed while its gate still held it: nothing ever showed, folded already.
+        const next = Hud.gateStep({
+            "open": root.isOpen,
+            "gate": root.openGate,
+            "morphOpen": root._morphOpen,
+            "shown": contentContainer.shown,
+            "visible": root._visible
+        });
+        root._morphOpen = next.morphOpen;
+        if (next.folded) {
             root._visible = false;
             root.displayedWidgetId = "";
             root.fullyClosed();

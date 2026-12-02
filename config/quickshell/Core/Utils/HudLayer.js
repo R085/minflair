@@ -250,6 +250,27 @@ function orderVerdict(text) {
     return { known: known, ok: known && ok };
 }
 
+// A panel's morph held by its layer's gate (ConvexBottomHost, the drawer; SidebarWindow does the same
+// in place): s = {open (the panel is wanted), gate (its layer has its size), morphOpen (the morph is
+// asked open), shown (the morph shows something), visible (the panel is held up)}. Returns the next
+// {morphOpen, visible, folded (fold done now: hand back once)}. Opening waits for the gate; closing
+// never waits; a gate that drops while it shows changes nothing; closed while the gate still held
+// it, nothing ever showed: folded at once, handed back once.
+function gateStep(s) {
+    var st = s || {};
+    var out = { morphOpen: st.morphOpen === true, visible: st.visible === true, folded: false };
+    if (st.open === true) {
+        if (st.gate === true)
+            out.morphOpen = true;
+    } else if (st.morphOpen === true || st.shown === true) {
+        out.morphOpen = false;
+    } else if (st.visible === true) {
+        out.visible = false;
+        out.folded = true;
+    }
+    return out;
+}
+
 // Which of the HUD's layers owns the keyboard (HudFocus.owner): the one whose panel opened last
 // among those that take it. `open` lists the open widgets, the last opened last
 // (AppState.activeWidgetsList); s: {focus: the drawer's widgets (AppState.focusWidgets), drawer:

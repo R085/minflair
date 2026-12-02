@@ -203,3 +203,15 @@ test("frame_cuts_hold_the_corners_and_the_shadows", () => {
     }
     same(H.frameCuts(null), { top: 0, bottom: 0, side: 0 });
 });
+
+// Review M7: the drawer's gate (ConvexBottomHost._syncMorph).
+test("gate_step_holds_the_opening_never_the_closing", () => {
+    const step = (s) => plain(H.gateStep(s));
+    same(step({ open: true, gate: false, morphOpen: false, shown: false, visible: true }), { morphOpen: false, visible: true, folded: false }, "waits for its layer");
+    same(step({ open: true, gate: true, morphOpen: false, shown: false, visible: true }), { morphOpen: true, visible: true, folded: false }, "opens once sized");
+    same(step({ open: true, gate: false, morphOpen: true, shown: true, visible: true }), { morphOpen: true, visible: true, folded: false }, "a gate that drops while it shows changes nothing");
+    same(step({ open: false, gate: true, morphOpen: true, shown: true, visible: true }), { morphOpen: false, visible: true, folded: false }, "closing never waits: the fold hands back");
+    same(step({ open: false, gate: false, morphOpen: false, shown: false, visible: true }), { morphOpen: false, visible: false, folded: true }, "closed while held: folded at once, handed back");
+    same(step({ open: false, gate: false, morphOpen: false, shown: false, visible: false }), { morphOpen: false, visible: false, folded: false }, "once only");
+    same(step(null), { morphOpen: false, visible: false, folded: false });
+});
