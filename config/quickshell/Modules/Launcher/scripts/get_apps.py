@@ -6,12 +6,59 @@ sys.dont_write_bytecode = True
 import configparser
 import json
 import os
+import unicodedata
 from pathlib import Path
+
+
+def message_locale(env=None):
+    """The locale texts are shown in: the first set of LC_ALL, LC_MESSAGES, LANG (POSIX's order for
+    messages, the one Minflair's lang.js follows), or "" for C / POSIX / none."""
+    env = os.environ if env is None else env
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = env.get(var, "")
+        if value:
+            return "" if value in ("C", "POSIX") or value.startswith("C.") else value
+    return ""
+
+
+def locale_keys(locale):
+    """The localized keys to try, best first (Desktop Entry spec, "Localized values for keys"):
+    lang_COUNTRY@MODIFIER, lang_COUNTRY, lang@MODIFIER, lang; the encoding is dropped."""
+    if not locale:
+        return []
+    rest, _, modifier = locale.partition("@")
+    rest = rest.split(".", 1)[0]
+    lang, _, country = rest.partition("_")
+    keys = []
+    if country and modifier:
+        keys.append(f"{lang}_{country}@{modifier}")
+    if country:
+        keys.append(f"{lang}_{country}")
+    if modifier:
+        keys.append(f"{lang}@{modifier}")
+    keys.append(lang)
+    return [k for k in keys if k]
+
+
+def localized(section, key, keys):
+    """The value of `key` in the session's language (Name[fr] for « Fichiers »), else the plain one."""
+    for k in keys:
+        value = section.get(f"{key}[{k}]", "").strip()
+        if value:
+            return value
+    return section.get(key, "").strip()
+
+
+def sort_key(name):
+    """Alphabetical as a reader expects it: « Éditeur » with the E's, not after Z."""
+    decomposed = unicodedata.normalize("NFKD", name)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
 def get_apps():
     apps = []
     seen_execs = set()
+    keys = locale_keys(message_locale())
 
     # Search standard XDG application directories
     xdg_dirs = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
@@ -44,7 +91,7 @@ def get_apps():
                     ):
                         continue
 
-                    name = entry.get("Name", "").strip()
+                    name = localized(entry, "Name", keys)
                     raw_exec = entry.get("Exec", "").strip()
                     executable = raw_exec.split(" %")[0].replace('"', "").strip()
 
@@ -64,7 +111,7 @@ def get_apps():
                             action_group = f"Desktop Action {ak}"
                             if action_group in config:
                                 a_entry = config[action_group]
-                                a_name = a_entry.get("Name", "").strip()
+                                a_name = localized(a_entry, "Name", keys)
                                 a_exec = a_entry.get("Exec", "").strip()
                                 if a_name and a_exec:
                                     actions.append(
@@ -90,7 +137,7 @@ def get_apps():
             except Exception:
                 continue
 
-    return sorted(apps, key=lambda x: x["name"].lower())
+    return sorted(apps, key=lambda x: sort_key(x["name"]))
 
 
 if __name__ == "__main__":

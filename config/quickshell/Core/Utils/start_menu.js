@@ -108,16 +108,25 @@ function _base(exec) {
     return slash === -1 ? first : first.slice(slash + 1);
 }
 
-// The entries whose application is still installed (none while that list is not known yet).
+// The entries whose application is still installed (none while that list is not known yet), as
+// that list shows them now: the name in the session's language (« Fichiers » for an entry kept as
+// "Files"), the icon of today.
 function present(list, allApps) {
     if (!Array.isArray(list) || !Array.isArray(allApps) || allApps.length === 0)
         return [];
     var known = {};
     for (var i = 0; i < allApps.length; i++) {
-        if (allApps[i] && typeof allApps[i].exec === "string")
-            known[allApps[i].exec] = true;
+        if (allApps[i] && typeof allApps[i].exec === "string" && known[allApps[i].exec] === undefined)
+            known[allApps[i].exec] = allApps[i];
     }
-    return list.filter(function(a) { return a && known[a.exec] === true; });
+    var out = [];
+    for (var k = 0; k < list.length; k++) {
+        var a = list[k];
+        if (!a || known[a.exec] === undefined)
+            continue;
+        out.push(cleanApp(known[a.exec]) || a);
+    }
+    return out;
 }
 
 // One terminal, browser, file manager and editor among the installed applications.

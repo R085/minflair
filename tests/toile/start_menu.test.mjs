@@ -62,6 +62,9 @@ test("present_and_suggestions", () => {
     same(M.present([app("kitty"), app("gone")], all).map((a) => a.exec), ["kitty"]);
     same(M.present([app("kitty")], []), [], "installed list not known yet: nothing shown unchecked");
     same(M.present(null, all), []);
+    const now = [{ name: "Fichiers", exec: "nautilus --new-window", icon: "org.gnome.Nautilus", terminal: false }];
+    same(M.present([{ name: "Files", exec: "nautilus --new-window", icon: "old", terminal: false }], now),
+         now, "kept as the list shows it now: the session's name, today's icon");
     same(M.suggestions(all).map((a) => a.exec), ["kitty", "/usr/bin/firefox --new-window", "nautilus --new-window"],
          "one of each kind, the first installed");
     same(M.suggestions(all, 1).map((a) => a.exec), ["kitty"]);
