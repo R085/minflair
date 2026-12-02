@@ -43,6 +43,7 @@ Item {
             Constants.durationFactor = 0;
             view.view = { x: -1000, y: -500, zoom: 0.25, w: 1920, h: 1080 };
             view.shown = false;
+            interactiveView.shown = false;
             compare(view.appear, 0);
         }
 
@@ -123,6 +124,150 @@ Item {
             scene.clicks = 0;
             mouseClick(scene, 260, 135);        // on place 1's badge
             compare(scene.clicks, 1);
+            for (let i = 0; i < 9; i++)
+                compare(view.badgeRects[i], null, "no input for the outlines' copy");
+        }
+
+        // retours-7 parked: the numbers' copy takes a click on a pill: once goes there (after the
+        // double-click interval), twice renames it in the pill.
+        function test_pill_click_goes_there_after_the_double_click_interval() {
+            interactiveView.shown = true;
+            gotoSpy.clear();
+            renameSpy.clear();
+            const r = interactiveView.badgeRects[0];
+            verify(r && r.w > 0 && r.h > 0, "place 1's pill takes input: " + JSON.stringify(r));
+            compare(interactiveView.badgeRects[1], null, "place 2 has no pill shown (out of the safe rect)");
+            mouseClick(interactiveScene, r.x + r.w / 2, r.y + r.h / 2);
+            compare(gotoSpy.count, 0, "not at once: a double-click may follow");
+            gotoSpy.wait(Qt.styleHints.mouseDoubleClickInterval + 500);
+            compare(gotoSpy.signalArguments[0][0], 1);
+            compare(interactiveView.editing, 0);
+        }
+
+        function test_pill_double_click_renames_enter_saves() {
+            interactiveView.shown = true;
+            interactiveView.names = ["Mails", "", "", "", "", "", "", "", ""];
+            gotoSpy.clear();
+            renameSpy.clear();
+            const r = interactiveView.badgeRects[0];
+            mouseDoubleClickSequence(interactiveScene, r.x + r.w / 2, r.y + r.h / 2);
+            compare(interactiveView.editing, 1);
+            const field = findChild(interactiveView, "overviewBadgeField1");
+            verify(field.visible && field.activeFocus);
+            compare(field.text, "Mails");
+            compare(field.selectedText, "Mails", "all selected: typing replaces it");
+            verify(!findChild(interactiveView, "overviewBadgeName1").visible);
+            verify(interactiveView.badgeRects[0].w >= interactiveView.nameMax, "the pill makes room for the field");
+            keyClick(Qt.Key_T);
+            keyClick(Qt.Key_O);
+            keyClick(Qt.Key_I);
+            keyClick(Qt.Key_L);
+            keyClick(Qt.Key_E);
+            keyClick(Qt.Key_Return);
+            compare(renameSpy.count, 1);
+            compare(renameSpy.signalArguments[0][0], 1);
+            compare(renameSpy.signalArguments[0][1], "toile");
+            compare(interactiveView.editing, 0);
+            wait(Qt.styleHints.mouseDoubleClickInterval + 200);
+            compare(gotoSpy.count, 0, "a double-click never goes there");
+            interactiveView.names = [];
+        }
+
+        function test_escape_cancels_and_an_empty_name_clears() {
+            interactiveView.shown = true;
+            renameSpy.clear();
+            interactiveView.startEditing(1);
+            const field = findChild(interactiveView, "overviewBadgeField1");
+            keyClick(Qt.Key_A);
+            compare(interactiveView.editText, "a");
+            keyClick(Qt.Key_Escape);
+            compare(interactiveView.editing, 0);
+            compare(renameSpy.count, 0, "Escape sends nothing");
+            interactiveView.startEditing(1);
+            compare(field.text, "");
+            keyClick(Qt.Key_Return);
+            compare(renameSpy.count, 1);
+            compare(renameSpy.signalArguments[0][1], "", "an empty name: cleared");
+        }
+
+        function test_name_cut_to_32_characters_and_the_overview_ending_cancels() {
+            interactiveView.shown = true;
+            renameSpy.clear();
+            interactiveView.startEditing(7);
+            const field = findChild(interactiveView, "overviewBadgeField7");
+            for (let i = 0; i < 40; i++)
+                keyClick(Qt.Key_X);
+            compare(field.text.length, 32, "32 characters at most");
+            interactiveView.shown = false;
+            compare(interactiveView.editing, 0);
+            compare(renameSpy.count, 0, "the overview ending sends nothing");
+        }
+
+        function test_the_edited_workspace_forgotten_cancels() {
+            interactiveView.shown = true;
+            renameSpy.clear();
+            const scene0 = interactiveView.scene;
+            interactiveView.startEditing(7);
+            interactiveView.scene = { current: 2, places: [{ n: 1, x: 0, y: 0, zoom: 1 }] };
+            compare(interactiveView.editing, 0);
+            compare(interactiveView.badgeRects[6], null, "its pill no longer takes input");
+            interactiveView.scene = scene0;
+            interactiveView.startEditing(1);
+            interactiveView.badges = false;
+            compare(interactiveView.editing, 0, "the numbers hidden (a panel open): cancelled");
+            interactiveView.badges = true;
+            compare(renameSpy.count, 0);
+        }
+
+        function test_without_names_a_click_goes_at_once() {
+            interactiveView.shown = true;
+            interactiveView.canRename = false;
+            gotoSpy.clear();
+            const r = interactiveView.badgeRects[0];
+            mouseDoubleClickSequence(interactiveScene, r.x + r.w / 2, r.y + r.h / 2);
+            verify(gotoSpy.count >= 1, "goes there at once");
+            compare(interactiveView.editing, 0, "no field");
+            interactiveView.canRename = true;
+        }
+    }
+
+    Item {
+        id: interactiveScene
+
+        width: 1920
+        height: 1080
+
+        OverviewPlacesView {
+            id: interactiveView
+
+            anchors.fill: parent
+            interactive: true
+            canRename: true
+            lang: "fr"
+            safeRect: ({ x: 0, y: 40, w: 1920, h: 1040 })
+            view: ({ x: -1000, y: -500, zoom: 0.25, w: 1920, h: 1080 })
+            scene: ({
+                current: 2,
+                places: [
+                    { n: 1, x: 0, y: 0, zoom: 1 },
+                    { n: 2, x: 20000, y: 0, zoom: 0.5 },
+                    { n: 7, x: -1000, y: 1500, zoom: 1 }
+                ]
+            })
+        }
+
+        SignalSpy {
+            id: gotoSpy
+
+            target: interactiveView
+            signalName: "gotoRequested"
+        }
+
+        SignalSpy {
+            id: renameSpy
+
+            target: interactiveView
+            signalName: "renameRequested"
         }
     }
 }

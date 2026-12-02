@@ -5,9 +5,10 @@ import Quickshell.Wayland
 import qs.Core.Services
 
 // retours-4 L2: the places drawn on the canvas during toile's overview (OverviewPlacesView), on
-// toile's monitor, taking no click and no key: their outlines in the Bottom layer (under the
-// windows, over the wallpaper), their numbers in the Top layer (retours-6 MD: above the windows, a
-// window never hides which place is where). Mapped only while the overview is on and while its places morph out; it watches toile's
+// toile's monitor: their outlines in the Bottom layer (under the windows, over the wallpaper, no
+// input), their numbers in the Top layer (retours-6 MD: above the windows, a window never hides
+// which place is where; retours-7 parked: a click on a number's pill goes there, a double-click
+// renames the workspace, every other click stays toile's). Mapped only while the overview is on and while its places morph out; it watches toile's
 // view and scene only then (ToileService.watch, reference counted with the minimap's).
 Item {
     id: root
