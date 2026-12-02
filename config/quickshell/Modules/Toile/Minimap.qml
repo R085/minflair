@@ -949,6 +949,8 @@ Item {
                     win._to = to;
                     if (!root._completed || root.animMs <= 0 || !Mini.keyIsAddress(win.wk) || Mini.sameRect(from, to)) {
                         glide.stop();
+                        win._from = null;   // at rest: no glide, _t at 1
+                        win._t = 1;
                         win._box = to;
                         return;
                     }

@@ -270,6 +270,25 @@ Item {
             settleFast();
         }
 
+        // r9 review: a scene that arrives mid-glide turns the window from where it is drawn, never
+        // from where it started nor from where it was going: no jump, then it arrives.
+        function test_a_new_scene_mid_glide_does_not_jump() {
+            map.scene = scenes([winA, winB]);
+            map.animMs = 300;
+            const wa = findChild(map, "minimapWindow0");
+            map.scene = scenes([Object.assign({}, winA, { x: 1000 }), winB]);
+            tryVerify(() => wa._box.x > 200 && wa._box.x < 800, 1000, "A mid-way");
+            const at = wa._box.x;
+            map.scene = scenes([Object.assign({}, winA, { x: -1000 }), winB]);
+            // Drawn where it was (at most one frame of progress), then back the other way.
+            verify(Math.abs(wa._box.x - at) < 100, "no jump: " + at + " -> " + wa._box.x);
+            verify(wa._box.x > 0, "not back to its start nor at the new end: " + wa._box.x);
+            tryVerify(() => wa._box.x < at - 1, 1000, "turned back");
+            tryVerify(() => Mini.sameRect(wa._box, { x: -1000, y: 0, w: 1920, h: 1080 }), 1000, "there");
+            compare(wa._t, 1);
+            settleFast();
+        }
+
         // Without addresses (a toile older than r9) the rows go by order: a row may change windows,
         // so it never glides, it is at once where its window is.
         function test_by_order_a_window_is_there_at_once() {
