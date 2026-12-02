@@ -52,7 +52,22 @@ Item {
     property bool touchpadDisableWhileTyping: true
     property bool hyprPrefsLoaded: false
     property bool isSyncing: false
-    property bool isTrueFullscreen: false
+    property bool _fullscreenCheckQueued: false
+    property bool _fullscreenCheckForced: false
+    // The focused window is in Hyprland's real fullscreen (mode 2, not the maximized mode 1). Read
+    // from Hyprland's own data, never a process (perf audit 6): Quickshell keeps the focused
+    // workspace's hasFullscreen from the events; only then is the mode read, from the active
+    // window's last IPC object, which checkFullscreen() refreshes with one request on Hyprland's
+    // socket (on a `fullscreen` event, or a focus change on a workspace that holds one).
+    readonly property bool isTrueFullscreen: {
+        const ws = Hyprland.focusedWorkspace;
+        if (!ws || !ws.hasFullscreen)
+            return false;
+
+        const t = Hyprland.activeToplevel;
+        const o = t ? t.lastIpcObject : null;
+        return !!o && o.fullscreen === 2;
+    }
     // The beta (Quickshell run from a worktree, not ~/.config/quickshell) never writes the user's
     // Hyprland configuration (~/.config/hypr): the session it runs in loads it. A setting changed
     // there applies to nothing saved, and says so.
@@ -97,11 +112,27 @@ Item {
 
     }
 
-    function checkFullscreen() {
-        if (checkFullscreenProc.running)
-            checkFullscreenProc.running = false;
+    // At most one refresh per turn of the event loop (a focus change brings several events).
+    // `always`: a window just went fullscreen (the workspace may not say so yet).
+    function checkFullscreen(always) {
+        if (always === true)
+            hyprlandService._fullscreenCheckForced = true;
 
-        checkFullscreenProc.running = true;
+        if (hyprlandService._fullscreenCheckQueued)
+            return ;
+
+        hyprlandService._fullscreenCheckQueued = true;
+        Qt.callLater(hyprlandService._refreshFullscreen);
+    }
+
+    function _refreshFullscreen() {
+        const forced = hyprlandService._fullscreenCheckForced;
+        hyprlandService._fullscreenCheckQueued = false;
+        hyprlandService._fullscreenCheckForced = false;
+        const ws = Hyprland.focusedWorkspace;
+        if (forced || (ws && ws.hasFullscreen))
+            Hyprland.refreshToplevels();
+
     }
 
     // `silent`: an automatic change (the power profile), never a notice in the beta.
@@ -357,7 +388,7 @@ Item {
     }
     Component.onCompleted: {
         readHyprPrefsProc.running = true;
-        checkFullscreen();
+        checkFullscreen(true);
     }
 
     Timer {
@@ -470,22 +501,6 @@ Item {
         environment: hyprlandService.hyprConfigEnv
     }
 
-    Process {
-        id: checkFullscreenProc
-
-        command: ["sh", "-c", "hyprctl activewindow -j 2>/dev/null | jq -r '(.fullscreen == 2) // false' 2>/dev/null"]
-
-        stdout: SplitParser {
-            onRead: (data) => {
-                if (!data)
-                    return ;
-
-                hyprlandService.isTrueFullscreen = (data.trim() === "true");
-            }
-        }
-
-    }
-
     Timer {
         id: reapplyGameModeTimer
 
@@ -503,11 +518,11 @@ Item {
             if (event.name === "activelayout") {
                 activeLayoutProc.running = true;
             } else if (event.name === "fullscreen") {
-                if (event.data === "0")
-                    hyprlandService.isTrueFullscreen = false;
-                else
-                    hyprlandService.checkFullscreen();
-            } else if (event.name === "activewindow" || event.name === "activewindowv2" || event.name === "workspace" || event.name === "workspacev2") {
+                // "0": hasFullscreen alone says it; "1": the mode is read again.
+                if (event.data !== "0")
+                    hyprlandService.checkFullscreen(true);
+
+            } else if (event.name === "activewindowv2" || event.name === "workspacev2") {
                 hyprlandService.checkFullscreen();
                 // A window took the focus (not "none": an empty address).
                 if (event.name === "activewindowv2" && event.data !== "" && event.data !== ",")
