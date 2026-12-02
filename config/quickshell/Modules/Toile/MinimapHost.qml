@@ -415,6 +415,14 @@ Item {
         }
     }
 
+    // Where it is, for the overview's place numbers (they keep clear of it); toile's screen only.
+    Binding {
+        target: AppState
+        property: "minimapRect"
+        value: root.maskRegion
+        when: root.allowed
+    }
+
     // Its edge over the windows (outline; a light shadow without Hyprland's), under it.
     SurfaceEdge {
         z: -1

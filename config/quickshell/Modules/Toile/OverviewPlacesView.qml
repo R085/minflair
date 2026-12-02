@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Core
 import "minimap.js" as Mini
+import "overview_badge.js" as Badge
 
 // retours-4 L2: during toile's overview (`overview,1`), each saved place drawn on the canvas where
 // it is: the outline of the view it shows and its number, light, the current place in the accent.
@@ -24,6 +25,10 @@ Item {
     // What this copy draws: the places' outlines, their numbers.
     property bool outlines: true
     property bool badges: true
+    // Where the numbers may go (overview_badge.js): the frame's hole (null: anywhere), and what
+    // the HUD draws over the canvas, which they keep clear of.
+    property var safeRect: null
+    property var avoidRects: []
     // 0 -> 1 as the places appear.
     property real appear: 0
     readonly property var places: (root.scene && root.scene.places) ? root.scene.places : []
@@ -63,18 +68,23 @@ Item {
                 radius: Math.max(0, Math.min(Constants.radiusWindow * place.scaleOfView, Math.min(width, height) / 2))
                 color: place.isCurrent ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.06) : "transparent"
                 border.width: place.isCurrent ? Constants.strokeIndicator : Constants.strokeFocus
-                border.color: place.isCurrent ? Theme.focus : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.35)
+                border.color: place.isCurrent ? Theme.focus : Theme.faint
             }
+
+            // The number's place on the screen: its corner of the place, inside what the canvas shows.
+            readonly property real badgeH: Constants.size2Xl + Constants.sizeXs
+            readonly property real badgeW: Math.max(place.badgeH, number.implicitWidth + Constants.sizeMd)
+            readonly property var badgeAt: (root.badges && place.r) ? Badge.place(place.r, place.badgeW, place.badgeH, Constants.sizeMd, root.safeRect, root.avoidRects) : null
 
             Rectangle {
                 id: badge
 
                 objectName: "overviewBadge" + place.modelData.n
-                visible: root.badges
-                x: Constants.sizeMd
-                y: Constants.sizeMd
-                width: Math.max(height, number.implicitWidth + Constants.sizeMd)
-                height: Constants.size2Xl + Constants.sizeXs
+                visible: place.badgeAt !== null
+                x: place.badgeAt ? place.badgeAt.x - place.x : 0
+                y: place.badgeAt ? place.badgeAt.y - place.y : 0
+                width: place.badgeW
+                height: place.badgeH
                 radius: height / 2
                 color: place.isCurrent ? Theme.focus : Qt.tint(Theme.opaqueBg, Theme.muted)
 
@@ -85,7 +95,7 @@ Item {
                     text: String(place.modelData.n)
                     color: Theme.opaqueBg
                     font.family: Constants.fontFamily
-                    font.pixelSize: Constants.sizeLg
+                    font.pixelSize: Constants.typeTitle
                     font.weight: Font.DemiBold
                 }
 

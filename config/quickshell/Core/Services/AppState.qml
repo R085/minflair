@@ -12,6 +12,9 @@ Item {
     property string activeWidget: ""
     // The widgetId of the HUD's own window (AppWindow) that has the keyboard, "" when none.
     property string activeHudWindow: ""
+    // toile's minimap on screen ({x, y, w, h}, the screen's pixels), null when folded or elsewhere:
+    // the overview's place numbers keep clear of it.
+    property var minimapRect: null
     property var activeWidgetsList: []
     readonly property bool isFocusWidgetOpen: isWidgetOpen("launcher") || isWidgetOpen("clipboard") || isWidgetOpen("wallpaper") || isWidgetOpen("powerMenu") || isWidgetOpen("screenshot")
     property int pendingSettingsTab: -1
