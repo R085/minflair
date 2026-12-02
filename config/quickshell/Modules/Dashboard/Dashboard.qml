@@ -13,6 +13,12 @@ Item {
     readonly property bool _visible: contentLoader.item ? contentLoader.item._visible : false
     // Where its panel takes input (SidebarWindow.maskRect), or null.
     readonly property var maskRect: contentLoader.item ? contentLoader.item.maskRect : null
+    // The panel open, in the screen's coordinates (SidebarWindow.openRect, its target width), or
+    // null: for a host that sizes a layer for it.
+    readonly property var openRect: contentLoader.item ? contentLoader.item.openRect : null
+    readonly property int panelWidth: contentLoader.item ? contentLoader.item.targetWidth : 0
+    // SidebarWindow.openGate.
+    property bool openGate: true
 
     signal widgetOpened()
     signal widgetClosed()
@@ -68,6 +74,7 @@ Item {
 
             widgetId: root.widgetId
             isOpen: root.isOpen
+            openGate: root.openGate
             anchors.fill: parent
             positionAtLeft: true
             // Anchored at the top (born from the band's top end): typing in the search field

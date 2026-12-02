@@ -60,6 +60,21 @@ PanelWindow {
     // routes every canvas gesture natively).
     readonly property bool minimapKeyboard: root.isConvexMode && convexPanels.minimapWantsKeyboard && !root.needsFocus
     readonly property bool minimapGrab: root.isConvexMode && convexPanels.minimapWantsGrab && !root.needsFocus
+    // Which of the HUD's layers owns the keyboard (HudFocus; HudLayer.js keyboardOwner): the panel
+    // that opened last among those that take it, each in its own layer (the start menu's, the
+    // drawer's), or this one (the capsule's mini launcher, the minimap); "" for none.
+    readonly property string keyboardOwner: root.isConvexMode ? Hud.keyboardOwner(AppState.activeWidgetsList, {
+        "focus": AppState.focusWidgets,
+        "drawer": convexPanels.hasAnyDrawerOpen,
+        "minimap": root.minimapKeyboard
+    }) : ""
+    // The layer that owns the keyboard, and whether the compositor gave it the keyboard yet.
+    readonly property var keyboardLayer: root.keyboardOwner === "menu" ? convexPanels.menuLayer : (root.keyboardOwner === "drawer" ? convexPanels.drawerLayer : root)
+    readonly property bool keyboardIn: root.keyboardLayer === root ? barContainer.Window.active : root.keyboardLayer.windowActive
+    // Hyprland's shadows, which the single layer cast as one group: now each panel's layer casts its
+    // own (the frame's and the bar's stay this layer's group).
+    readonly property bool hudShadow: HyprlandService.hyprShadow && !DisplayProfileService.gameModeActive && (SystemInfoService.powerProfile !== "power-saver")
+    readonly property color hudShadowColor: Qt.rgba(Theme.shadow.r, Theme.shadow.g, Theme.shadow.b, Theme.isDark ? 1 : Math.min(1, Theme.shadow.a * 1.6))
     // The capsule's panel is open as a peek and nothing else is open: only the capsule takes clicks.
     readonly property bool isPeekAlone: convexPanels.isConvexCenterOpen && !convexPanels.hasAnyPanelOpen && AppState.centerPeek
     // A panel is open (a sidebar, the drawer, the capsule's panel but for a peek alone): a click
@@ -81,10 +96,12 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.keyboardFocus: needsFocus ? WlrKeyboardFocus.Exclusive : (minimapKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
-    focusable: needsFocus || minimapKeyboard
+    WlrLayershell.keyboardFocus: keyboardOwner === "capsule" ? WlrKeyboardFocus.Exclusive : (keyboardOwner === "minimap" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+    focusable: keyboardOwner === "capsule" || keyboardOwner === "minimap"
     color: "transparent"
+    onKeyboardOwnerChanged: HudFocus.claim(root.keyboardOwner)
     Component.onCompleted: {
+        HudFocus.claim(root.keyboardOwner);
         activeBarStyle = SettingsService.barStyle;
         Qt.callLater(() => {
             isShellReady = true;
@@ -127,15 +144,22 @@ PanelWindow {
         }
     }
 
-    // One grab for the window: the drawer's focus widget, or the minimap's menu (never both: an
-    // open drawer folds a map that is not pinned and closes its menu). The outside catcher is in
-    // it: a click beside the panel is its own (it closes the panel), and toile, seeing the grab
-    // accept the catcher, keeps a middle drag there for the view (the panel stays open).
+    // One grab for the HUD: the drawer's focus widget, the start menu, the capsule's mini launcher,
+    // or the minimap's menu (never both: an open drawer folds a map that is not pinned and closes
+    // its menu). Its windows: the layer that owns the keyboard alone until it has the keyboard
+    // (Hyprland gives a grab's keyboard to any one of its surfaces when the keyboard is elsewhere:
+    // with several, it could be the catcher's), then also this one, the outside catcher and the
+    // panels' layers. A click beside the panel is the catcher's own (it closes the panel), and
+    // toile, seeing the grab accept the catcher, keeps a middle drag there for the view (the panel
+    // stays open).
     HyprlandFocusGrab {
         id: surfaceFocusGrab
 
-        active: root.needsFocus || root.minimapGrab
-        windows: [root, outsideLayer]
+        // Once the keyboard's layer has its size: a grab that starts on a layer still 1 px across
+        // enters the pointer there at a point outside it, and its panel never gets the hover of a
+        // row born under a still pointer.
+        active: (root.needsFocus && (root.keyboardLayer === root || root.keyboardLayer.sized)) || root.minimapGrab
+        windows: root.keyboardIn ? [root.keyboardLayer, root, outsideLayer].concat(convexPanels.panelLayers.filter((w) => w !== root.keyboardLayer)) : [root.keyboardLayer]
         onCleared: {
             if (root.minimapGrab)
                 convexPanels.minimapDismiss();
@@ -213,13 +237,18 @@ PanelWindow {
         anchors.fill: parent
         opacity: root.isConvexMode ? 1 : 0
         visible: root.isConvexMode || opacity > 0.001
-        layer.enabled: HyprlandService.hyprShadow && !DisplayProfileService.gameModeActive && (SystemInfoService.powerProfile !== "power-saver")
+        layer.enabled: root.hudShadow
 
         ConvexPanels {
             id: convexPanels
 
             z: 1
             anchors.fill: parent
+            screen: root.screen
+            contentOpacity: unifiedShadowGroup.opacity
+            shadowOn: unifiedShadowGroup.layer.enabled
+            shadowColor: root.hudShadowColor
+            shadowBlurMax: HyprlandService.hyprShadowRange
             barHeight: root.barHeight
             bezelSize: root.bezelSize
             notificationService: root.notificationService
@@ -306,7 +335,7 @@ PanelWindow {
 
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.rgba(Theme.shadow.r, Theme.shadow.g, Theme.shadow.b, Theme.isDark ? 1 : Math.min(1, Theme.shadow.a * 1.6))
+            shadowColor: root.hudShadowColor
             blurMax: HyprlandService.hyprShadowRange
             shadowBlur: 1
             shadowVerticalOffset: 0
@@ -369,7 +398,8 @@ PanelWindow {
 
         // Active Panels Overlay (Full Screen for Clicks/Focus), when the outside catcher is not
         // used (outsideLayered). Not for a peek of the capsule's panel alone: then only the capsule
-        // takes clicks, a click on a window reaches it.
+        // takes clicks, a click on a window reaches it. The panels' own layers take their input
+        // there: cut out (wherever Hyprland stacks those layers then).
         Region {
             property bool isActive: root.clickOutsideCloses && !root.outsideLayered
 
@@ -377,6 +407,37 @@ PanelWindow {
             y: 0
             width: isActive ? root.width : 0
             height: isActive ? root.height : 0
+
+            Region {
+                readonly property var r: Hud.localRegion(convexPanels.dashboardMask, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+                intersection: Intersection.Subtract
+                x: r.x
+                y: r.y
+                width: r.w
+                height: r.h
+            }
+
+            Region {
+                readonly property var r: Hud.localRegion(convexPanels.rightMask, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+                intersection: Intersection.Subtract
+                x: r.x
+                y: r.y
+                width: r.w
+                height: r.h
+            }
+
+            Region {
+                readonly property var r: Hud.localRegion(convexPanels.drawerMask, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
+
+                intersection: Intersection.Subtract
+                x: r.x
+                y: r.y
+                width: r.w
+                height: r.h
+            }
+
         }
 
         // Convex Center Notch Expanded Region (exact during a peek alone: a click beside the capsule
@@ -409,37 +470,8 @@ PanelWindow {
             height: r ? Math.ceil(r.h) + 1 : 0
         }
 
-        // The open panels, exactly: the start menu, the right sidebar, the drawer (their morphs' masks:
-        // the union of where they start and where they go; nothing when folded). Beside them, the
-        // outside catcher.
-        Region {
-            readonly property var r: Hud.localRegion(root.isConvexMode ? convexPanels.dashboardMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
-
-            x: r.x
-            y: r.y
-            width: r.w
-            height: r.h
-        }
-
-        Region {
-            readonly property var r: Hud.localRegion(root.isConvexMode ? convexPanels.rightMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
-
-            x: r.x
-            y: r.y
-            width: r.w
-            height: r.h
-        }
-
-        Region {
-            readonly property var r: Hud.localRegion(root.isConvexMode ? convexPanels.drawerMask : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
-
-            x: r.x
-            y: r.y
-            width: r.w
-            height: r.h
-        }
-
-        // A popup open in a panel (a select's list), which may spill past the panel's edge.
+        // A popup open in this layer (a select's list in the capsule's panel), which may spill past
+        // its panel's edge. The panels' layers add their own (HudLayer).
         Region {
             readonly property var r: Hud.localRegion(root.isConvexMode ? HudPopups.unionIn(convexPanels.Window.window) : null, ({ "x": 0, "y": 0 }), ({ "w": root.width, "h": root.height }))
 

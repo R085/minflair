@@ -46,11 +46,14 @@ var STEP = 16;
 // logical pixels, a whole number of physical pixels at the scales 1, 1.25, 1.5, 1.75 and 2.
 var CUT = 4;
 
-// The edges a layer is anchored to, and which of its sizes the envelope sets.
+// The edges a layer is anchored to, and which of its sizes the envelope sets. "bottom-center" is
+// anchored to the bottom edge alone: the compositor centres it across (layer-shell), so it is as
+// wide as the envelope's farthest side from the screen's middle, twice.
 var EDGES = {
     "left": { left: true, top: true, bottom: true },
     "right": { right: true, top: true, bottom: true },
     "bottom": { bottom: true, left: true, right: true },
+    "bottom-center": { bottom: true },
     "top": { top: true, left: true, right: true },
     "bottom-right": { bottom: true, right: true },
     "top-left": { top: true, left: true }
@@ -119,6 +122,8 @@ function sizeFor(edge, env, screen) {
         w = 1;
     else if (e.right)
         w = ceilTo(sw - r.x);
+    else if (!e.left)
+        w = _centred(r, sw);
     else
         w = ceilTo(r.x + r.w);
     if (e.top && e.bottom)
@@ -132,12 +137,24 @@ function sizeFor(edge, env, screen) {
     return { w: Math.max(1, Math.min(sw, w)), h: Math.max(1, Math.min(sh, h)) };
 }
 
+// The width of a layer centred across a screen sw wide that holds r: twice r's farthest side from
+// the middle, rounded up to STEP, then one more pixel if needed so that the screen's width and the
+// layer's have the same parity (its place, (sw - w) / 2, a whole pixel).
+function _centred(r, sw) {
+    var half = Math.max(sw / 2 - r.x, r.x + r.w - sw / 2, 0);
+    var w = ceilTo(2 * half);
+    if (w >= sw)
+        return sw;
+    return (sw - w) % 2 === 0 ? w : w + 1;
+}
+
 // The layer's top-left corner on the screen, for its size and its anchors.
 function origin(edge, size, screen) {
     var e = EDGES[edge] || EDGES["top-left"];
     var sw = _num(screen && screen.w), sh = _num(screen && screen.h);
+    var w = _num(size && size.w);
     return {
-        x: (e.right && !e.left) ? sw - _num(size && size.w) : 0,
+        x: (e.right && !e.left) ? sw - w : ((!e.left && !e.right) ? (sw - w) / 2 : 0),
         y: (e.bottom && !e.top) ? sh - _num(size && size.h) : 0
     };
 }
@@ -206,6 +223,27 @@ function orderVerdict(text) {
         known = known || (outside && shell);
     }
     return { known: known, ok: known && ok };
+}
+
+// Which of the HUD's layers owns the keyboard (HudFocus.owner): the one whose panel opened last
+// among those that take it. `open` lists the open widgets, the last opened last
+// (AppState.activeWidgetsList); s: {focus: the drawer's widgets (AppState.focusWidgets), drawer:
+// the drawer shows, minimap: the minimap wants the keyboard on demand}. "menu" (the start menu),
+// "drawer" (its widget's field), "capsule" (the capsule's mini launcher), "minimap", or "".
+function keyboardOwner(open, s) {
+    var list = Array.isArray(open) ? open : [];
+    var st = s || {};
+    var focus = Array.isArray(st.focus) ? st.focus : [];
+    for (var i = list.length - 1; i >= 0; i--) {
+        var id = list[i];
+        if (id === "dashboard")
+            return "menu";
+        if (id === "capsule")
+            return "capsule";
+        if (st.drawer && focus.indexOf(id) !== -1)
+            return "drawer";
+    }
+    return st.minimap ? "minimap" : "";
 }
 
 // The short notice when the order is wrong in toile's session (its rules missing).

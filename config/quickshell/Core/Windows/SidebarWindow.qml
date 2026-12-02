@@ -27,6 +27,11 @@ Item {
     property int flareHeight: Constants.frameFlare
     property int flareWidth: Constants.frameFlare
     property bool alignTop: false
+    // The panel may start its morph: a host that draws it in a layer of its own (HudLayer) holds it
+    // until the layer has the size the open panel needs (a layer resized while it shows would show
+    // its last frame stretched). Closing never waits; a gate that drops while the panel shows (its
+    // layer growing) changes nothing.
+    property bool openGate: true
     property int topOffset: (SettingsService.barStyle === "convex" ? 48 : 24)
     readonly property int verticalPadding: flareHeight + contentPadding
     default property alias content: innerLayout.data
@@ -119,7 +124,16 @@ Item {
     }
 
     function _syncOpen() {
-        morph.open = root.isOpen;
+        if (root.isOpen) {
+            if (root.openGate)
+                morph.open = true;
+        } else if (morph.open || morph.shown) {
+            morph.open = false;
+        } else if (root._visible) {
+            // Closed while its gate still held it: nothing ever showed, folded already.
+            root._visible = false;
+            root.fullyClosed();
+        }
     }
 
     onWidthChanged: {
@@ -133,6 +147,7 @@ Item {
 
     }
     visible: _visible
+    onOpenGateChanged: root._syncOpen()
     onIsOpenChanged: {
         if (isOpen) {
             _visible = true;

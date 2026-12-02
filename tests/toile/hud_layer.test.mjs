@@ -140,3 +140,42 @@ test("order_notice_in_the_os_language", () => {
         assert.ok(words >= 2 && words <= 5, `${lang}: ${words} words`);
     }
 });
+
+// The drawer's layer (split T4): anchored to the bottom edge alone, centred by the compositor; as
+// wide as twice the envelope's farthest side from the screen's middle, rounded up, at the screen's
+// parity so that its place is a whole pixel.
+test("bottom_centre_is_centred_at_a_whole_pixel", () => {
+    same(H.EDGES["bottom-center"], { bottom: true });
+    // The launcher: 704 wide centred, 4 px of margin each side, 648 tall from the bottom.
+    const env = { x: 1920 / 2 - 356, y: 1080 - 652, w: 712, h: 652 };
+    same(H.sizeFor("bottom-center", env, screen), { w: 720, h: 656 });
+    same(H.origin("bottom-center", { w: 720, h: 656 }, screen), { x: 600, y: 424 });
+    // Off centre: its farthest side sets the width.
+    same(H.sizeFor("bottom-center", { x: 900, y: 1000, w: 400, h: 80 }, screen), { w: 688, h: 80 }, "twice 340, rounded up");
+    // An odd screen width: one more pixel, so (sw - w) / 2 stays whole.
+    const odd = { w: 1365, h: 768 };
+    const w = H.sizeFor("bottom-center", { x: 500, y: 700, w: 365, h: 68 }, odd).w;
+    assert.equal((odd.w - w) % 2, 0, `${w}`);
+    assert.equal(H.origin("bottom-center", { w, h: 80 }, odd).x % 1, 0);
+    // Folded: 1 px; never past the screen.
+    same(H.sizeFor("bottom-center", null, screen), { w: 1, h: 1 });
+    same(H.sizeFor("bottom-center", { x: -50, y: 0, w: 3000, h: 2000 }, screen), { w: 1920, h: 1080 });
+});
+
+// Which layer owns the keyboard (split T4): the panel opened last among those that take it.
+test("keyboard_owner_is_the_last_panel_opened", () => {
+    const focus = ["launcher", "clipboard", "wallpaper", "screenshot", "powerMenu"];
+    const own = (open, s) => H.keyboardOwner(open, Object.assign({ focus }, s));
+    assert.equal(own([], {}), "");
+    assert.equal(own(["dashboard"], {}), "menu");
+    assert.equal(own(["controlCenter"], {}), "", "the right sidebar takes no keyboard");
+    assert.equal(own(["launcher"], { drawer: true }), "drawer");
+    assert.equal(own(["launcher"], { drawer: false }), "", "a focus widget without the drawer showing");
+    assert.equal(own(["dashboard", "launcher"], { drawer: true }), "drawer", "the drawer opened last");
+    assert.equal(own(["launcher", "dashboard"], { drawer: true }), "menu", "the menu opened last");
+    assert.equal(own(["calendar", "capsule"], {}), "capsule");
+    assert.equal(own(["dashboard", "controlCenter"], {}), "menu", "a panel without keyboard opened after it");
+    assert.equal(own([], { minimap: true }), "minimap");
+    assert.equal(own(["dashboard"], { minimap: true }), "menu", "a panel before the minimap");
+    assert.equal(H.keyboardOwner(null, null), "");
+});

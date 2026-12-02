@@ -1,6 +1,8 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import qs.Core.Services
 import "../Utils/HudLayer.js" as Hud
 
 // One of the split HUD's Top layers (perf audit n° 3): a PanelWindow only as large as what it
@@ -13,6 +15,11 @@ import "../Utils/HudLayer.js" as Hud
 // Never hidden: a hidden layer is destroyed, and Quickshell can crash tearing a window down
 // (shell.qml); folded, it is 1 px across with no input and draws nothing. No exclusive zone (the
 // reserved band stays the bar's and ConvexExclusions').
+//
+// Its input region is `inputRect`, and any popup open in it (a select's list, HudPopups) that may
+// spill past it. Its content fades with `contentOpacity` (the convex style's switch) and casts
+// its own shadow (`shadowOn`: Hyprland's shadows, as the single layer's group shadow did), drawn
+// within the layer: its envelope's margin leaves the room.
 PanelWindow {
     id: root
 
@@ -28,9 +35,15 @@ PanelWindow {
     readonly property alias hasKeyboard: layerState.hasKeyboard
     // It draws (it has the size it asked for).
     readonly property alias sized: layerState.sized
+    // The compositor gave it the keyboard (its window is active).
+    readonly property bool windowActive: screenItem.Window.active
     // Its top-left corner on the screen.
     readonly property alias layerOrigin: layerState.origin
     default property alias content: screenItem.data
+    property real contentOpacity: 1
+    property bool shadowOn: false
+    property color shadowColor: "black"
+    property real shadowBlurMax: 0
     readonly property var _edges: Hud.EDGES[layerState.edge] || Hud.EDGES["top-left"]
 
     WlrLayershell.namespace: root.layerName
@@ -62,15 +75,36 @@ PanelWindow {
         focusRoot: screenItem
     }
 
-    // The screen, placed so that the layer shows its own part of it; drawn only at the size asked.
+    // The layer's own pixels: its content faded, and its shadow (an effect the layer's size, not
+    // the screen's). Drawn only at the size asked: hidden by its opacity, never by `visible` (an
+    // invisible item loses the keyboard's focus: the start menu's search field, focused as the
+    // menu opens, while its layer is still growing).
     Item {
-        id: screenItem
+        id: drawn
 
-        x: -layerState.origin.x
-        y: -layerState.origin.y
-        width: layerState.screenSize.w
-        height: layerState.screenSize.h
-        visible: layerState.sized
+        width: root.width
+        height: root.height
+        opacity: layerState.sized ? root.contentOpacity : 0
+        layer.enabled: root.shadowOn
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: root.shadowColor
+            blurMax: root.shadowBlurMax
+            shadowBlur: 1
+            shadowVerticalOffset: 0
+            shadowHorizontalOffset: 0
+        }
+
+        // The screen, placed so that the layer shows its own part of it.
+        Item {
+            id: screenItem
+
+            x: -layerState.origin.x
+            y: -layerState.origin.y
+            width: layerState.screenSize.w
+            height: layerState.screenSize.h
+        }
+
     }
 
     mask: Region {
@@ -78,6 +112,20 @@ PanelWindow {
         y: layerState.region.y
         width: layerState.region.w
         height: layerState.region.h
+
+        // A popup open in this layer (its rect in the layer's own pixels).
+        Region {
+            readonly property var r: Hud.localRegion(layerState.sized ? HudPopups.unionIn(screenItem.Window.window) : null, ({
+                "x": 0,
+                "y": 0
+            }), layerState.asked)
+
+            x: r.x
+            y: r.y
+            width: r.w
+            height: r.h
+        }
+
     }
 
 }

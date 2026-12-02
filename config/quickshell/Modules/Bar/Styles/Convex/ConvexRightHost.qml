@@ -88,6 +88,11 @@ Item {
     readonly property bool _visible: sidebarWindow._visible
     // Where its panel takes input (SidebarWindow.maskRect), or null.
     readonly property var maskRect: sidebarWindow.maskRect
+    // Its widest panel (the control centre, the notification centre, a tray menu), whichever shows:
+    // its layer holds that much while any of them shows, so that a switch never resizes it.
+    readonly property int maxPanelWidth: Math.max(ccContent.implicitWidth > 0 ? ccContent.implicitWidth : 500, ncContent.implicitWidth > 0 ? ncContent.implicitWidth : 400, 300) + sidebarWindow.contentPadding * 2
+    // SidebarWindow.openGate.
+    property bool openGate: true
     property alias controlCenterWidget: ccFacade
     property alias notificationsCenterWidget: ncFacade
     readonly property var activeTrayMenu: isTray ? sidebarWindow : null
@@ -204,6 +209,7 @@ Item {
         anchors.fill: parent
         widgetId: root.activeWidgetId !== "" ? root.activeWidgetId : root.displayedWidgetId
         positionAtLeft: false
+        openGate: root.openGate
         backgroundColor: Theme.bg
         alignTop: root.displayedWidgetId.startsWith("systemTray_")
         topOffset: SettingsService.barConvexMode ? 80 : Constants.size4Xl

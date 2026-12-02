@@ -33,6 +33,8 @@ Item {
     readonly property int listSpacing: Constants.sizeXs
     readonly property int layoutSpacing: Constants.sizeSm
     readonly property int visibleListHeight: (targetVisibleItems * itemHeight) + Math.max(0, (targetVisibleItems - 1) * listSpacing)
+    // Its tallest (a full list): the drawer's layer holds that much.
+    readonly property int maxImplicitHeight: searchBarHeight + layoutSpacing + (maxVisibleItems * itemHeight) + Math.max(0, (maxVisibleItems - 1) * listSpacing)
     property bool isClearingAll: false
 
     function closeWidget() {

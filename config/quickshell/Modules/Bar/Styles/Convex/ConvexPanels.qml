@@ -7,6 +7,7 @@ import qs.Core.Services
 import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Dashboard
 import "../../../Toile"
+import "../../../../Core/Utils/HudLayer.js" as Hud
 
 Item {
     id: root
@@ -14,6 +15,13 @@ Item {
     required property int barHeight
     required property int bezelSize
     required property var notificationService
+    // The screen of the HUD (the layers' own), the convex style's fade, Hyprland's shadows (each
+    // panel's layer casts its own: see ConvexDesktop).
+    property var screen: null
+    property real contentOpacity: 1
+    property bool shadowOn: false
+    property color shadowColor: "black"
+    property real shadowBlurMax: 0
     // toile's minimap (MinimapHost): may it show on this screen.
     property bool minimapAllowed: false
     // A real fullscreen window, and the frame's presence (FrameMotion): the map leaves with it.
@@ -44,6 +52,13 @@ Item {
     readonly property var dashboardMask: sidebarDashboard.maskRect
     readonly property var rightMask: rightHost.maskRect
     readonly property var drawerMask: bottomDrawer.maskRect
+    // The panels' layers (the split HUD, perf audit n° 3): the start menu's, the right sidebar's,
+    // the drawer's, for the focus grab; the one that holds a keyboard owner's panel (HudFocus).
+    readonly property var panelLayers: [leftLayer, rightLayer, bottomDrawerLayer]
+    readonly property var menuLayer: leftLayer
+    readonly property var drawerLayer: bottomDrawerLayer
+    // Around a panel: SurfaceEdge's light shadow (3 px, 4), and Hyprland's shadow's blur.
+    readonly property real _margin: 4 + (root.shadowOn ? root.shadowBlurMax : 0)
 
     anchors.fill: parent
 
@@ -73,29 +88,112 @@ Item {
         blocked: root.hasAnyPanelOpen
     }
 
-    // Left Sidebar: Dashboard
-    Dashboard {
-        id: sidebarDashboard
+    // The panels, each in its own Top layer under the frame (HudLayer; `minflair-panel-*`, ordered
+    // by the layer rules: under the bands as before, over the outside catcher). A layer is 1 px
+    // across while its panel is folded, and as large as its panel can get while it shows (a layer
+    // resized while it shows would show its last frame stretched): it grows before the panel
+    // starts its morph (openGate: the seed under the band, nothing seen yet) and shrinks once it is
+    // folded. Its input is the panel's morph mask (and an open select's list).
 
-        anchors.fill: parent
-        isOpen: AppState.isWidgetOpen("dashboard")
+    // Left Sidebar: Dashboard (the start menu, its keyboard while it owns it).
+    HudLayer {
+        id: leftLayer
+
+        layerName: "minflair-panel-left"
+        screen: root.screen
+        edge: "left"
+        envelope: sidebarDashboard._visible ? Hud.envelope([sidebarDashboard.openRect, {
+            "x": 0,
+            "y": 0,
+            "w": sidebarDashboard.panelWidth,
+            "h": 1
+        }], root._margin) : null
+        atRest: !sidebarDashboard._visible
+        inputRect: sidebarDashboard.maskRect
+        focusKey: "menu"
+        contentOpacity: root.contentOpacity
+        shadowOn: root.shadowOn
+        shadowColor: root.shadowColor
+        shadowBlurMax: root.shadowBlurMax
+
+        Dashboard {
+            id: sidebarDashboard
+
+            anchors.fill: parent
+            isOpen: AppState.isWidgetOpen("dashboard")
+            openGate: leftLayer.sized
+        }
+
     }
 
-    // Unified Right Sidebar: Control Center, Notification Center & System Tray
-    ConvexRightHost {
-        id: rightHost
+    // Unified Right Sidebar: Control Center, Notification Center & System Tray (its widest panel).
+    HudLayer {
+        id: rightLayer
 
-        anchors.fill: parent
-        notificationService: root.notificationService
+        readonly property real screenW: root.screen ? root.screen.width : 0
+
+        layerName: "minflair-panel-right"
+        screen: root.screen
+        edge: "right"
+        envelope: rightHost._visible ? Hud.envelope([{
+            "x": rightLayer.screenW - rightHost.maxPanelWidth,
+            "y": 0,
+            "w": rightHost.maxPanelWidth,
+            "h": 1
+        }, rightHost.maskRect], root._margin) : null
+        atRest: !rightHost._visible
+        inputRect: rightHost.maskRect
+        contentOpacity: root.contentOpacity
+        shadowOn: root.shadowOn
+        shadowColor: root.shadowColor
+        shadowBlurMax: root.shadowBlurMax
+
+        ConvexRightHost {
+            id: rightHost
+
+            anchors.fill: parent
+            notificationService: root.notificationService
+            openGate: rightLayer.sized
+        }
+
     }
 
     // Unified Bottom Drawer: Launcher, Clipboard, Wallpaper, Power Menu & Screen Capture. Full
-    // size: it places itself on the bottom band and is born from it.
-    ConvexBottomHost {
-        id: bottomDrawer
+    // size: it places itself on the bottom band and is born from it. Its layer is centred on the
+    // bottom edge, as the drawer, and holds the largest its panel gets (its keyboard while it owns
+    // it).
+    HudLayer {
+        id: bottomDrawerLayer
 
-        anchors.fill: parent
-        bezelSize: root.bezelSize
+        readonly property real screenW: root.screen ? root.screen.width : 0
+        readonly property real screenH: root.screen ? root.screen.height : 0
+        readonly property var size: bottomDrawer.maxOpenSize
+
+        layerName: "minflair-panel-bottom"
+        screen: root.screen
+        edge: "bottom-center"
+        envelope: (bottomDrawer._visible && bottomDrawerLayer.size.w > 0 && bottomDrawerLayer.size.h > 0) ? Hud.envelope([{
+            "x": (bottomDrawerLayer.screenW - bottomDrawerLayer.size.w) / 2,
+            "y": bottomDrawerLayer.screenH - root.bezelSize - bottomDrawerLayer.size.h,
+            "w": bottomDrawerLayer.size.w,
+            "h": bottomDrawerLayer.size.h + root.bezelSize
+        }, bottomDrawer.maskRect], root._margin) : null
+        atRest: !bottomDrawer._visible
+        inputRect: bottomDrawer.maskRect
+        focusKey: "drawer"
+        contentOpacity: root.contentOpacity
+        shadowOn: root.shadowOn
+        shadowColor: root.shadowColor
+        shadowBlurMax: root.shadowBlurMax
+
+        ConvexBottomHost {
+            id: bottomDrawer
+
+            anchors.fill: parent
+            bezelSize: root.bezelSize
+            openGate: bottomDrawerLayer.sized
+        }
+
     }
 
 }

@@ -46,6 +46,17 @@ Item {
     property bool _visible: false
     // Where the drawer takes input (its morph's mask), or null folded.
     readonly property var maskRect: contentContainer.maskRect
+    // The largest the drawer gets with the panel it shows ({w, h}): its content's largest (a list
+    // that grows as results come, an app's actions unfolded: `maxImplicitHeight`), for a host that
+    // sizes a layer for it. 0 x 0 with nothing loaded.
+    readonly property var maxOpenSize: ({
+        "w": root.targetWidth,
+        "h": root.contentHeight > 0 ? Math.max(root.contentHeight, (loader.item && loader.item.maxImplicitHeight > 0) ? loader.item.maxImplicitHeight : 0) + root.safeMarginY : 0
+    })
+    // The drawer may start its morph: a host that draws it in a layer of its own holds it until the
+    // layer has the size it needs (SidebarWindow.openGate). Closing never waits.
+    property bool openGate: true
+    property bool _morphOpen: false
     readonly property bool isCompactWidget: displayedWidgetId === "powerMenu" || displayedWidgetId === "screenshot"
     // The frame's curve (the windows' radius; a compact panel keeps a small one) and its concave
     // join to the band.
@@ -92,6 +103,20 @@ Item {
     }
 
     signal fullyClosed()
+
+    function _syncMorph() {
+        if (root.isOpen) {
+            if (root.openGate)
+                root._morphOpen = true;
+        } else if (root._morphOpen || contentContainer.shown) {
+            root._morphOpen = false;
+        } else if (root._visible) {
+            // Closed while its gate still held it: nothing ever showed, folded already.
+            root._visible = false;
+            root.displayedWidgetId = "";
+            root.fullyClosed();
+        }
+    }
 
     function close() {
         if (root.activeWidgetId !== "")
@@ -156,7 +181,9 @@ Item {
             activateCurrentItem();
         }
         // Closing: the drawer folds; the end of the fold unloads it (at once with animations off).
+        root._syncMorph();
     }
+    onOpenGateChanged: root._syncMorph()
 
     Timer {
         id: contentFadeTimer
@@ -183,7 +210,7 @@ Item {
         id: contentContainer
 
         objectName: "drawerMorph"
-        open: root.isOpen
+        open: root._morphOpen
         openRect: root.openRect
         bounds: ({
             "x": 0,

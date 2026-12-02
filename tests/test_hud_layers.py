@@ -138,7 +138,8 @@ class HudLayerTests(unittest.TestCase):
         catcher = desktop[desktop.index("HudLayer {"):desktop.index("ConvexExclusions {")]
         self.assertIn("layerName: Hud.OUTSIDE", catcher)
         self.assertEqual(re.findall(r"acceptedButtons:\s*([^\n]+)", catcher), ["Qt.LeftButton | Qt.RightButton"])
-        self.assertIn("windows: [root, outsideLayer]", desktop, "the catcher is in the panel's focus grab")
+        self.assertIn("windows: root.keyboardIn ? [root.keyboardLayer, root, outsideLayer].concat(convexPanels.panelLayers", desktop,
+                      "the catcher and the panels' layers are in the panel's focus grab, the keyboard's layer first")
         sidebar = _code((CONFIG / "Core" / "Windows" / "SidebarWindow.qml").read_text(encoding="utf-8"))
         beside = re.search(r"MouseArea \{\s*anchors\.fill: parent\s*acceptedButtons: ([^\n]+)\n\s*enabled: root\.isOpen\s*onClicked: root\.close\(\)", sidebar)
         self.assertIsNotNone(beside, "SidebarWindow's click beside the panel")

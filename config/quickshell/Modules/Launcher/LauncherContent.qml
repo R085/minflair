@@ -67,6 +67,8 @@ Item {
     readonly property int listSpacing: Constants.sizeXs
     readonly property int layoutSpacing: Constants.sizeSm
     readonly property int maxListHeight: (maxVisibleItems * itemHeight) + Math.max(0, (maxVisibleItems - 1) * listSpacing)
+    // Its tallest (a full list with an app's actions unfolded): the drawer's layer holds that much.
+    readonly property int maxImplicitHeight: searchBarHeight + layoutSpacing + maxListHeight + 200
     readonly property int baseListHeight: (targetVisibleItems * itemHeight) + Math.max(0, (targetVisibleItems - 1) * listSpacing)
     readonly property int expandedExtraHeight: {
         if (typeof appsView !== "undefined" && appsView && appsView.expandedIndex >= 0 && root.results && appsView.expandedIndex < root.results.length) {

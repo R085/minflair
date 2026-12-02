@@ -137,6 +137,36 @@ Item {
             compare(s.order.join(","), "closed,fully");
         }
 
+        function test_open_gate_holds_the_morph_until_its_layer_is_sized() {
+            // Split T4: a host that draws the panel in its own layer holds the morph until the layer
+            // has its size; the surface is shown (it asked for it) but the morph waits at the seed.
+            // Closing never waits; a gate that drops while it shows changes nothing.
+            const s = createTemporaryObject(factory, scene, { "openGate": false });
+            const m = scene.morphOf(s);
+            s.isOpen = true;
+            compare(s.visible, true, "shown: its host sizes its layer for it");
+            compare(m.open, false, "the morph waits for the gate");
+            wait(50);
+            compare(m.shown, false);
+            s.openGate = true;
+            compare(m.open, true, "the morph starts once the layer is sized");
+            tryCompare(m, "settledOpen", true, 2000);
+            s.openGate = false;
+            compare(m.open, true, "a gate that drops while it shows changes nothing");
+            s.isOpen = false;
+            compare(m.open, false, "closing never waits");
+            tryCompare(s, "fullCloses", 1, 2000);
+            // Closed while still held: nothing opened, folded at once, handed back once.
+            s.isOpen = true;
+            compare(s.visible, true);
+            s.isOpen = false;
+            compare(m.open, false);
+            compare(s.visible, false, "folded at once");
+            compare(s.fullCloses, 2);
+            wait(300);
+            compare(s.fullCloses, 2, "exactly one hand-back");
+        }
+
         function test_fast_round_trips() {
             const s = createTemporaryObject(factory, scene);
             const m = scene.morphOf(s);
