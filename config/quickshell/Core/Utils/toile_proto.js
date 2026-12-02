@@ -266,7 +266,8 @@ var VERB_FEATURES = {
     "set": "settings",
     "binds": "binds",
     "windows": "windows",
-    "show": "show"
+    "show": "show",
+    "name": "names"
 };
 
 function commandFeature(cmd) {
@@ -329,7 +330,8 @@ function parseScene(text) {
         var cam = _camera(p, false);
         if (cam === null || !_isInt(p.n, 1, PLACE_COUNT))
             return null;
-        places.push({ n: p.n, x: cam.x, y: cam.y, zoom: cam.zoom });
+        // "name" (retours-7, feature `names`): absent from an older toile's scene, "" unnamed.
+        places.push({ n: p.n, x: cam.x, y: cam.y, zoom: cam.zoom, name: nameText(p.name) });
     }
     var windows = [];
     for (var j = 0; j < o.windows.length; j++) {
@@ -340,6 +342,168 @@ function parseScene(text) {
         windows.push({ x: w.x, y: w.y, w: w.w, h: w.h, f: w.f === 1, m: w.m === 1 });
     }
     return { serial: o.serial, view: view, target: target, current: o.current, places: places, windows: windows };
+}
+
+// retours-7: the workspaces' names (feature `names`; « lieux » before: the canvas' saved places).
+// `toile name <n> <text>` -> "ok" | "error: empty place" | "error: bad name": the text is the rest
+// of the line, 1 to NAME_MAX characters once cleaned; no text clears the name. toile keeps it with
+// its state, `forget` drops it, `scene` gives each place's "name" and a change posts `scene`.
+// A name comes from the user (here or through hyprctl): it is cleaned the same way both ways, kept
+// as plain text only, never markup.
+var NAME_MAX = 32;               // characters (code points)
+
+// toile's cleaning of a name (plugin/src/hud_proto.hpp cleanPlaceName), code point by code point:
+// C0, DEL, C1 and the Unicode space separators become a space; line separators, direction marks,
+// invisible characters and noncharacters go; a variation selector stays only right after a kept
+// character.
+function _nameSpace(cp) {
+    return cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || cp === 0xa0 || cp === 0x1680 || (cp >= 0x2000 && cp <= 0x200a)
+        || cp === 0x202f || cp === 0x205f || cp === 0x3000;
+}
+
+function _nameDrop(cp) {
+    return cp === 0x2028 || cp === 0x2029 || cp === 0x200e || cp === 0x200f || cp === 0x061c
+        || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069)
+        || cp === 0x00ad || cp === 0x034f || cp === 0x115f || cp === 0x1160 || cp === 0x17b4 || cp === 0x17b5
+        || (cp >= 0x180b && cp <= 0x180f) || (cp >= 0x200b && cp <= 0x200d) || (cp >= 0x2060 && cp <= 0x2064)
+        || (cp >= 0x206a && cp <= 0x206f) || cp === 0x3164 || cp === 0xfeff || cp === 0xffa0
+        || (cp >= 0xfff9 && cp <= 0xfffb) || (cp >= 0x1d173 && cp <= 0x1d17a) || (cp >= 0xe0000 && cp <= 0xe007f)
+        || (cp >= 0xfdd0 && cp <= 0xfdef) || (cp & 0xfffe) === 0xfffe;
+}
+
+function _nameSelector(cp) {
+    return (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xe0100 && cp <= 0xe01ef);
+}
+
+// A name as the user typed it, cleaned as toile cleans it (above); lone surrogates (invalid in
+// UTF-8) go too; runs of spaces become one, ends trimmed. Not cut: a caller checks the length.
+// Anything but a string is "".
+function cleanName(v) {
+    if (typeof v !== "string")
+        return "";
+    var out = "";
+    for (var i = 0; i < v.length; i++) {
+        var c = v.charCodeAt(i);
+        var cp = c;
+        var ch = v.charAt(i);
+        if (c >= 0xd800 && c <= 0xdbff) {
+            var d = i + 1 < v.length ? v.charCodeAt(i + 1) : 0;
+            if (!(d >= 0xdc00 && d <= 0xdfff))
+                continue;
+            cp = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00);
+            ch = v.charAt(i) + v.charAt(i + 1);
+            i++;
+        } else if (c >= 0xdc00 && c <= 0xdfff) {
+            continue;
+        }
+        if (_nameSpace(cp))
+            out += " ";
+        else if (_nameSelector(cp)) {
+            if (out.length > 0 && out.charAt(out.length - 1) !== " ")
+                out += ch;
+        } else if (!_nameDrop(cp))
+            out += ch;
+    }
+    return out.replace(/ {2,}/g, " ").replace(/^ | $/g, "");
+}
+
+// Its length in characters (code points; a clean string has no lone surrogate).
+function nameLength(s) {
+    if (typeof s !== "string")
+        return 0;
+    var n = 0;
+    for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        if (!(c >= 0xdc00 && c <= 0xdfff))
+            n++;
+    }
+    return n;
+}
+
+// A name to show (from toile's scene): cleaned, cut to NAME_MAX characters; "" for none.
+function nameText(v) {
+    var s = cleanName(v);
+    if (nameLength(s) <= NAME_MAX)
+        return s;
+    var out = "";
+    var n = 0;
+    for (var i = 0; i < s.length && n < NAME_MAX; i++) {
+        var c = s.charCodeAt(i);
+        out += s.charAt(i);
+        if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+            out += s.charAt(i + 1);
+            i++;
+        }
+        n++;
+    }
+    return out.trim();
+}
+
+// Name workspace n (toile's `name <n> <text>`); a text empty once cleaned clears the name. null for
+// a bad number, or a text longer than NAME_MAX once cleaned.
+function cmdName(n, text) {
+    if (!_place(n) || (text !== undefined && text !== null && typeof text !== "string"))
+        return null;
+    var s = cleanName(typeof text === "string" ? text : "");
+    if (s === "")
+        return "toile name " + n;
+    if (nameLength(s) > NAME_MAX)
+        return null;
+    return "toile name " + n + " " + s;
+}
+
+// Is cmd one cmdName builds (ToileIpc lets only these through with a text outside its charset)?
+function isNameCommand(cmd) {
+    if (typeof cmd !== "string")
+        return false;
+    var m = /^toile name ([1-9])(?: ([\s\S]*))?$/.exec(cmd);
+    if (m === null)
+        return false;
+    if (m[2] === undefined)
+        return true;
+    return m[2] !== "" && m[2] === cleanName(m[2]) && nameLength(m[2]) <= NAME_MAX;
+}
+
+// The scene's names, by place: index n - 1, "" unnamed (PLACE_COUNT entries).
+function placeNames(scene) {
+    var out = [];
+    for (var i = 0; i < PLACE_COUNT; i++)
+        out.push("");
+    if (scene && Array.isArray(scene.places)) {
+        for (var j = 0; j < scene.places.length; j++) {
+            var p = scene.places[j];
+            if (p && _place(p.n) && typeof p.name === "string")
+                out[p.n - 1] = p.name;
+        }
+    }
+    return out;
+}
+
+// The names of the places still saved in `mask` (bit n - 1); the others "" (forgotten: toile drops
+// the name with the place). A malformed mask keeps none.
+function namesInMask(names, mask) {
+    var m = (typeof mask === "number" && Number.isInteger(mask) && mask >= 0 && mask <= PLACES_MASK_MAX) ? mask : 0;
+    var out = [];
+    for (var i = 0; i < PLACE_COUNT; i++) {
+        var v = Array.isArray(names) && typeof names[i] === "string" ? names[i] : "";
+        out.push((m & (1 << i)) !== 0 ? v : "");
+    }
+    return out;
+}
+
+// Same names in the same order (the service then keeps its list: no change signal).
+function sameNames(a, b) {
+    return sameFeatures(a, b);
+}
+
+// What a workspace is called on screen, in the OS's language (lang.js: "fr" or "en"): its name
+// after its number ("3 · Mails"), else « Espace 3 » / "Workspace 3".
+function placeTitle(n, lang) {
+    return (lang === "fr" ? "Espace " : "Workspace ") + n;
+}
+
+function placeLabel(n, name, lang) {
+    return (typeof name === "string" && name !== "") ? n + " · " + name : placeTitle(n, lang);
 }
 
 // For a body that the notification card may render as rich text.

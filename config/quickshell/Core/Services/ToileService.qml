@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Core.Services
 import qs.Core.Utils
+import "../Utils/lang.js" as Lang
 import "../Utils/toile_prefs.js" as Prefs
 import "../Utils/toile_proto.js" as Proto
 pragma Singleton
@@ -45,6 +46,12 @@ Item {
         "h": 0
     })
     property var scene: null
+    // retours-7: the workspaces' names (feature `names`), by place (index n - 1, "" unnamed): from
+    // the last scene read (a consumer that shows them while nothing watches asks with
+    // refreshNames), and at once from a rename toile accepted.
+    property var placeNames: Proto.placeNames(null)
+    // The OS's language (lang.js): « Espace 3 » or "Workspace 3".
+    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
     property string _sceneText: ""
     property real sceneSerial: 0
     // retours-5 patch: which toile answers (hello's "build", "" unknown) and the protocol's optional
@@ -154,6 +161,10 @@ Item {
             if (toileService.available && toileService._watchers > 0) {
                 toileService._sendWatch(true);
                 toileService.refreshScene();
+            } else if (toileService.has("names")) {
+                // The workspaces' names, once per hello: the bar's, the switcher's and the start
+                // menu's know them before anything watches toile.
+                toileService.refreshScene();
             }
             // A toile (re)loaded: its settings may have changed while nobody listened.
             if (toileService.available && toileService._settingsWatchers > 0)
@@ -261,10 +272,56 @@ Item {
             if (sc && toileService.available) {
                 toileService._sceneText = text;
                 toileService.scene = sc;
+                toileService._setNames(Proto.placeNames(sc));
             }
 
             if (done.again)
                 toileService.refreshScene();
+
+        });
+    }
+
+    function _setNames(names) {
+        if (!Proto.sameNames(toileService.placeNames, names))
+            toileService.placeNames = names;
+
+    }
+
+    // Workspace n's name, "" unnamed (or unknown yet).
+    function placeName(n) {
+        return (n >= 1 && n <= toileService.placeNames.length) ? toileService.placeNames[n - 1] : "";
+    }
+
+    // What workspace n is called on screen: "3 · Mails", else « Espace 3 » / "Workspace 3".
+    function placeLabel(n) {
+        return Proto.placeLabel(n, toileService.placeName(n), toileService.lang);
+    }
+
+    // A consumer that shows the names while nothing watches toile (the start menu, as it opens):
+    // one scene, asked once (single-flight). Nothing without the feature.
+    function refreshNames() {
+        if (toileService.has("names"))
+            toileService.refreshScene();
+
+    }
+
+    // Name workspace n (toile's `name <n> <text>`, feature `names`; an empty text clears it):
+    // false at once when refused before sending (a bad number, a text over 32 characters, toile
+    // absent or older: the capsule then says once that it is not up to date). On ok the name shows
+    // at once; the scene toile posts confirms it (asked here when nothing watches).
+    function renamePlace(n, text, cb) {
+        const cmd = Proto.cmdName(n, text);
+        return toileService._command(cmd, function(ok) {
+            if (ok) {
+                let names = toileService.placeNames.slice();
+                names[n - 1] = Proto.nameText(text);
+                toileService._setNames(names);
+                if (toileService._watchers === 0)
+                    toileService.refreshScene();
+
+            }
+            if (typeof cb === "function")
+                cb(ok);
 
         });
     }
@@ -504,6 +561,7 @@ Item {
 
     function _setState(s) {
         let wasAvailable = toileService.available;
+        let mask = toileService.placesMask;
         toileService._state = s;
         // In toile_proto.js's order (serviceUpdates): build and features before available and
         // overview, whose change handlers may call need().
@@ -511,8 +569,13 @@ Item {
         for (let i = 0; i < updates.length; i++)
             toileService[updates[i].name] = updates[i].value;
 
+        // A workspace forgotten (toile drops its name too) is unnamed at once, scene or not.
+        if (toileService.placesMask !== mask)
+            toileService._setNames(Proto.namesInMask(toileService.placeNames, toileService.placesMask));
+
         if (wasAvailable && !s.available) {
             toileService.scene = null;
+            toileService._setNames(Proto.placeNames(null));
             toileService._sceneText = "";
             toileService._sceneFlight = Proto.sceneIdle();
             toileService._lastWatchMs = 0;

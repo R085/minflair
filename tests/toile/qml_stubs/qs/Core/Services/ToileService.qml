@@ -29,7 +29,11 @@ QtObject {
     // (all of today's by default; a test sets fewer for an older toile). need() counts the
     // capsule's "toile n'est pas à jour" notices it would show (once per session: `outdated` 0 or 1).
     property string build: "0.0.1+test"
-    property var features: ["forget", "fullscreen", "save", "presses", "overview_pick", "settings", "binds", "windows", "show"]
+    property var features: ["forget", "fullscreen", "save", "presses", "overview_pick", "settings", "binds", "windows", "show", "names"]
+    // retours-7, as Minflair's: the workspaces' names by place (index n - 1, "" unnamed), the OS's
+    // language, and renamePlace (on ok the name shows at once).
+    property var placeNames: ["", "", "", "", "", "", "", "", ""]
+    property string lang: "fr"
     property int outdated: 0
     property var needed: []
 
@@ -91,6 +95,36 @@ QtObject {
 
     function forgetPlace(n, cb) {
         return _call({ verb: "forget", n: n }, cb);
+    }
+
+    function placeName(n) {
+        return (n >= 1 && n <= placeNames.length) ? placeNames[n - 1] : "";
+    }
+
+    function placeLabel(n) {
+        const name = placeName(n);
+        return name !== "" ? n + " · " + name : (lang === "fr" ? "Espace " : "Workspace ") + n;
+    }
+
+    function refreshNames() {
+        calls = calls.concat([{ verb: "names" }]);
+    }
+
+    function renamePlace(n, text, cb) {
+        if (!need("names")) {
+            if (typeof cb === "function")
+                cb(false);
+            return false;
+        }
+        return _call({ verb: "name", n: n, text: text }, function(ok) {
+            if (ok) {
+                let names = placeNames.slice();
+                names[n - 1] = String(text).trim();
+                placeNames = names;
+            }
+            if (typeof cb === "function")
+                cb(ok);
+        });
     }
 
     function watchSettings(on) {

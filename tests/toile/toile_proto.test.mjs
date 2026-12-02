@@ -327,9 +327,86 @@ test("parseScene_accepts_toile_reply", () => {
         view: { x: -10.5, y: 20, zoom: 0.5, w: 1920, h: 1080 },
         target: { x: 1, y: 2, zoom: 1 },
         current: 2,
-        places: [{ n: 2, x: 3, y: 4, zoom: 0.75 }],
+        places: [{ n: 2, x: 3, y: 4, zoom: 0.75, name: "" }],
         windows: [{ x: 1000, y: -5, w: 800, h: 600, f: true, m: false }],
     });
+});
+
+// retours-7: the workspaces' names (feature `names`).
+test("parseScene_names", () => {
+    const named = SCENE.replace('"zoom":0.75}', '"zoom":0.75,"name":"Mails \\u202eperso"}');
+    same(P.parseScene(named).places, [{ n: 2, x: 3, y: 4, zoom: 0.75, name: "Mails perso" }], "a bidi override dropped");
+    const long = SCENE.replace('"zoom":0.75}', '"zoom":0.75,"name":"' + "é".repeat(40) + '"}');
+    assert.equal(P.parseScene(long).places[0].name, "é".repeat(32), "cut to 32 characters");
+    for (const v of ["1", "null", "{}", "[]", "true"]) {
+        const odd = SCENE.replace('"zoom":0.75}', '"zoom":0.75,"name":' + v + "}");
+        assert.equal(P.parseScene(odd).places[0].name, "", "a name that is not a string: none (" + v + ")");
+    }
+    same(plain(P.placeNames(P.parseScene(named))), ["", "Mails perso", "", "", "", "", "", "", ""]);
+    same(plain(P.placeNames(null)), ["", "", "", "", "", "", "", "", ""]);
+});
+
+test("cleanName", () => {
+    assert.equal(P.cleanName("  Mails   perso  "), "Mails perso");
+    assert.equal(P.cleanName("a\tb\nc\u0085d"), "a b c d", "controls become spaces");
+    assert.equal(P.cleanName("a\u200bb\u200dc\u2066d\u2069\u202ee\ufefff\u00adg"), "abcdefg", "invisible and bidi go");
+    assert.equal(P.cleanName("x\ud800y\udc00z"), "xyz", "lone surrogates go");
+    assert.equal(P.cleanName("😀 ok"), "😀 ok", "a pair stays");
+    assert.equal(P.cleanName("a\udb40\udc41b"), "ab", "a tag goes");
+    // As toile's cleanPlaceName: space separators become spaces, a variation selector stays only
+    // after a kept character, noncharacters go.
+    assert.equal(P.cleanName("a\u00a0b\u3000c\u2003d"), "a b c d");
+    assert.equal(P.cleanName("\u2764\ufe0f ok"), "\u2764\ufe0f ok", "an emoji's selector stays");
+    assert.equal(P.cleanName("\ufe0fa \ufe0fb"), "a b", "a selector after nothing or a space goes");
+    assert.equal(P.cleanName("a\ufdd0b\uffffc\ud83f\udffed"), "abcd", "noncharacters go");
+    assert.equal(P.cleanName("a\ud834\udd73b"), "ab", "a musical invisible goes");
+    assert.equal(P.cleanName(null), "");
+    assert.equal(P.cleanName(3), "");
+    assert.equal(P.nameLength("😀é"), 2);
+    assert.equal(P.nameText("😀".repeat(40)), "😀".repeat(32));
+});
+
+test("cmdName", () => {
+    assert.equal(P.cmdName(3, "Mails"), "toile name 3 Mails");
+    assert.equal(P.cmdName(3, "  Mon  espace \u202e "), "toile name 3 Mon espace");
+    assert.equal(P.cmdName(3, ""), "toile name 3", "empty: clears");
+    assert.equal(P.cmdName(3, "   \u200b "), "toile name 3", "nothing left: clears");
+    assert.equal(P.cmdName(3), "toile name 3");
+    assert.equal(P.cmdName(9, "x".repeat(32)), "toile name 9 " + "x".repeat(32));
+    assert.equal(P.cmdName(9, "x".repeat(33)), null, "too long");
+    assert.equal(P.cmdName(9, "😀".repeat(32)), "toile name 9 " + "😀".repeat(32), "32 characters, 64 code units");
+    for (const n of [0, 10, -1, 1.5, "3", null])
+        assert.equal(P.cmdName(n, "a"), null, String(n));
+    assert.equal(P.cmdName(3, 42), null);
+    assert.equal(P.commandFeature("toile name 3 Mails"), "names");
+    assert.equal(P.commandFeature("toile name 3"), "names");
+});
+
+test("isNameCommand", () => {
+    for (const ok of ["toile name 3", "toile name 3 Mails", "toile name 9 Écran · 2 😀", "toile name 1 " + "x".repeat(32)])
+        assert.equal(P.isNameCommand(ok), true, ok);
+    for (const bad of ["toile name 0 a", "toile name 10 a", "toile name 3 ", "toile name 3  a", "toile name 3 a ",
+                       "toile name 3 a\nb", "toile name 3 a\u202eb", "toile name 1 " + "x".repeat(33),
+                       "toile names 3 a", "toile name", "toile name 3a", "xtoile name 3 a", null, 3])
+        assert.equal(P.isNameCommand(bad), false, String(bad));
+    // What cmdName builds always passes.
+    for (const text of ["Mails", " a  b ", "😀", "\u202e", "é".repeat(32)])
+        assert.equal(P.isNameCommand(P.cmdName(4, text)), true, text);
+});
+
+test("namesInMask", () => {
+    const names = ["a", "b", "c", "", "", "", "", "", "i"];
+    same(plain(P.namesInMask(names, 0b100000101)), ["a", "", "c", "", "", "", "", "", "i"]);
+    same(plain(P.namesInMask(names, -1)), ["", "", "", "", "", "", "", "", ""], "malformed: none");
+    same(plain(P.namesInMask(null, 511)), ["", "", "", "", "", "", "", "", ""]);
+});
+
+test("placeLabel", () => {
+    assert.equal(P.placeLabel(3, "Mails", "fr"), "3 · Mails");
+    assert.equal(P.placeLabel(3, "", "fr"), "Espace 3");
+    assert.equal(P.placeLabel(3, "", "en"), "Workspace 3");
+    assert.equal(P.placeLabel(3, undefined, "en"), "Workspace 3");
+    assert.equal(P.placeTitle(7, "fr"), "Espace 7");
 });
 
 test("parseScene_rejects", () => {
