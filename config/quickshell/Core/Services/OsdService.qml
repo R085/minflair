@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.Core
 import qs.Core.Services
+import "../Utils/osd_text.js" as OsdText
 pragma Singleton
 
 Item {
@@ -18,9 +19,15 @@ Item {
     property bool showProgress: true
     property bool _ready: false
 
+    // Titles and values come in English (the services', the scripts' over IPC): shown in the HUD's
+    // language (osd_text.js), « 42 % » in French. Constants is read at call time, never bound.
+    function _word(text) {
+        return OsdText.word(Constants.lang, text);
+    }
+
     function trigger(title, valText, level, icon, isMuted) {
-        osdService.title = title;
-        osdService.valueText = valText;
+        osdService.title = _word(title);
+        osdService.valueText = _word(valText);
         osdService.level = Math.max(0, Math.min(1, level));
         osdService.icon = icon;
         osdService.isMuted = isMuted;
@@ -31,8 +38,8 @@ Item {
     }
 
     function displayMessage(title, valText, icon, isAccent) {
-        osdService.title = title;
-        osdService.valueText = valText;
+        osdService.title = _word(title);
+        osdService.valueText = _word(valText);
         osdService.icon = icon || "info";
         osdService.showProgress = false;
         osdService.isMuted = (isAccent === false);

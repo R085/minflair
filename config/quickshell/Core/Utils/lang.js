@@ -37,3 +37,36 @@ function dateFormat(lang, kind) {
         return lang === "fr" ? "dddd d MMMM" : "dddd, MMMM d";
     return lang === "fr" ? "ddd d MMM" : "ddd, d MMM";
 }
+
+// How long ago, for a notification: « À l'instant », « il y a 5 min », « il y a 2 h »,
+// « il y a 3 j »; "Just now", "5m ago", "2h ago", "3d ago". seconds: the age (below 0: now). The
+// French number keeps its unit on its line (no-break space).
+function timeAgo(lang, seconds) {
+    var s = Math.max(0, Math.floor(Number(seconds) || 0));
+    var fr = lang === "fr";
+    if (s < 60)
+        return fr ? "À l'instant" : "Just now";
+    var n, frUnit, enUnit;
+    if (s < 3600) {
+        n = Math.floor(s / 60); frUnit = "min"; enUnit = "m";
+    } else if (s < 86400) {
+        n = Math.floor(s / 3600); frUnit = "h"; enUnit = "h";
+    } else {
+        n = Math.floor(s / 86400); frUnit = "j"; enUnit = "d";
+    }
+    return fr ? ("il y a " + n + "\u00a0" + frUnit) : (n + enUnit + " ago");
+}
+
+// A count and its noun: « 1 notification », « 2 notifications », "0 files". French takes the
+// singular for 0 and 1, English for 1 only; the number keeps its noun on its line in French.
+function count(lang, n, frOne, frMany, enOne, enMany) {
+    var k = Number(n) || 0;
+    if (lang === "fr")
+        return k + "\u00a0" + (Math.abs(k) < 2 ? frOne : frMany);
+    return k + " " + (k === 1 ? enOne : enMany);
+}
+
+// A percentage: « 42 % » (no-break space), "42%".
+function percent(lang, n) {
+    return lang === "fr" ? (n + "\u00a0%") : (n + "%");
+}

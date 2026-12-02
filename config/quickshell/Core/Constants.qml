@@ -1,6 +1,8 @@
 import QtQuick
+import Quickshell
 import qs.Core.Services
 import "Utils/FrameCurve.js" as FrameCurve
+import "Utils/lang.js" as Lang
 pragma Singleton
 
 QtObject {
@@ -8,6 +10,12 @@ QtObject {
     // Settings → System Info). Keep it in sync with the release changelog.
     readonly property string appVersion: "2.3.0"
     property string fontFamily: SettingsService.fontFamily
+    // The HUD's language, the OS's (Utils/lang.js: "fr" or "en", toile's rule), read once from the
+    // environment Hyprland gives the shell: every text of the HUD reads it here
+    // (Constants.pick(« français », "English")), and its dates, times, numbers in Constants.locale.
+    // Quickshell.env only: no binding to another singleton (tests/test_singleton_cycles.py).
+    readonly property string lang: Lang.fromLocale(Quickshell.env("LC_ALL"), Quickshell.env("LC_MESSAGES"), Quickshell.env("LANG"))
+    readonly property var locale: Qt.locale(Lang.localeName(lang))
     property int size3Xs: 2
     property int size2Xs: 4
     property int sizeXs: 8
@@ -106,4 +114,19 @@ QtObject {
     property int animSlow: motionLong
     property int animUltraSlow: motionLong
     property int animExpressive: motionLong
+
+    // The French or the English text, in the HUD's language.
+    function pick(fr, en) {
+        return lang === "fr" ? fr : en;
+    }
+
+    // A count and its noun (« 2 notifications », "1 file"; lang.js count).
+    function countText(n, frOne, frMany, enOne, enMany) {
+        return Lang.count(lang, n, frOne, frMany, enOne, enMany);
+    }
+
+    // A percentage (« 42 % », "42%").
+    function percent(n) {
+        return Lang.percent(lang, n);
+    }
 }

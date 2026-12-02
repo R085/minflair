@@ -1,4 +1,5 @@
 import QtQuick
+import "lang.js" as Lang
 pragma Singleton
 
 QtObject {
@@ -17,26 +18,14 @@ QtObject {
         return new Date(numeric < 1e+10 ? numeric * 1000 : numeric);
     }
 
-    function timeAgo(value, now) {
+    // How long ago, in the HUD's language (lang: Constants.lang; lang.js timeAgo).
+    function timeAgo(value, now, lang) {
         let date = toDate(value);
         let current = toDate(now);
         if (!date || !current)
-            return "...";
+            return "…";
 
-        let diff = Math.floor((current.getTime() - date.getTime()) / 1000);
-        if (diff < 0)
-            diff = 0;
-
-        if (diff < 60)
-            return "Just now";
-
-        if (diff < 3600)
-            return Math.floor(diff / 60) + "m ago";
-
-        if (diff < 86400)
-            return Math.floor(diff / 3600) + "h ago";
-
-        return Math.floor(diff / 86400) + "d ago";
+        return Lang.timeAgo(lang, (current.getTime() - date.getTime()) / 1000);
     }
 
 }

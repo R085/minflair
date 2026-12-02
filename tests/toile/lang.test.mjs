@@ -39,3 +39,34 @@ test("dates_follow_the_language", () => {
     assert.equal(L.dateFormat("en", "long"), "dddd, MMMM d");
     assert.equal(L.dateFormat("en"), "ddd, d MMM", "short by default");
 });
+
+test("time_ago_in_both_languages", () => {
+    const nb = "\u00a0";
+    assert.equal(L.timeAgo("fr", 0), "À l'instant");
+    assert.equal(L.timeAgo("fr", 59), "À l'instant");
+    assert.equal(L.timeAgo("fr", -5), "À l'instant", "a clock behind: now");
+    assert.equal(L.timeAgo("fr", 60), "il y a 1" + nb + "min");
+    assert.equal(L.timeAgo("fr", 3599), "il y a 59" + nb + "min");
+    assert.equal(L.timeAgo("fr", 7200), "il y a 2" + nb + "h");
+    assert.equal(L.timeAgo("fr", 3 * 86400 + 5), "il y a 3" + nb + "j");
+    assert.equal(L.timeAgo("en", 30), "Just now");
+    assert.equal(L.timeAgo("en", 300), "5m ago");
+    assert.equal(L.timeAgo("en", 7200), "2h ago");
+    assert.equal(L.timeAgo("en", 86400), "1d ago");
+    assert.equal(L.timeAgo("en", "nope"), "Just now", "not a number: now");
+});
+
+test("counts_take_the_right_number", () => {
+    const nb = "\u00a0";
+    assert.equal(L.count("fr", 0, "notification", "notifications", "notification", "notifications"), "0" + nb + "notification");
+    assert.equal(L.count("fr", 1, "fichier", "fichiers", "file", "files"), "1" + nb + "fichier");
+    assert.equal(L.count("fr", 2, "fichier", "fichiers", "file", "files"), "2" + nb + "fichiers");
+    assert.equal(L.count("en", 0, "fichier", "fichiers", "file", "files"), "0 files");
+    assert.equal(L.count("en", 1, "fichier", "fichiers", "file", "files"), "1 file");
+    assert.equal(L.count("en", 2, "fichier", "fichiers", "file", "files"), "2 files");
+});
+
+test("percentages_follow_the_typography", () => {
+    assert.equal(L.percent("fr", 42), "42\u00a0%");
+    assert.equal(L.percent("en", 42), "42%");
+});

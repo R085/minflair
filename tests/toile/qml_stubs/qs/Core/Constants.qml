@@ -5,6 +5,10 @@ import QtQuick
 // A test sets durationFactor to 0 for power saver / Hyprland's animations off.
 QtObject {
     property real durationFactor: 1
+    // As Minflair's: the HUD's language ("en" here: the tests read the English texts; a test sets
+    // "fr" to read the French ones), its locale, and pick(fr, en).
+    property string lang: "en"
+    readonly property var locale: Qt.locale(lang === "fr" ? "fr_FR" : "en_US")
     property string fontFamily: ""
     property int size3Xs: 2
     property int size2Xs: 4
@@ -54,4 +58,18 @@ QtObject {
     property int animSlow: motionLong
     property int animUltraSlow: motionLong
     property int animExpressive: motionLong
+
+    function pick(fr, en) {
+        return lang === "fr" ? fr : en;
+    }
+
+    function countText(n, frOne, frMany, enOne, enMany) {
+        if (lang === "fr")
+            return n + "\u00a0" + (Math.abs(n) < 2 ? frOne : frMany);
+        return n + " " + (n === 1 ? enOne : enMany);
+    }
+
+    function percent(n) {
+        return lang === "fr" ? (n + "\u00a0%") : (n + "%");
+    }
 }
