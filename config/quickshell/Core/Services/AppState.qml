@@ -10,6 +10,8 @@ Item {
     id: appState
 
     property string activeWidget: ""
+    // The widgetId of the HUD's own window (AppWindow) that has the keyboard, "" when none.
+    property string activeHudWindow: ""
     property var activeWidgetsList: []
     readonly property bool isFocusWidgetOpen: isWidgetOpen("launcher") || isWidgetOpen("clipboard") || isWidgetOpen("wallpaper") || isWidgetOpen("powerMenu") || isWidgetOpen("screenshot")
     property int pendingSettingsTab: -1

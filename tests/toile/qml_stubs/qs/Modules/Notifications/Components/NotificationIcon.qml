@@ -4,6 +4,7 @@ import QtQuick
 Rectangle {
     property var notifData
     property color bgColor: "transparent"
+    property color iconColor: "white"
     readonly property bool hasAppIcon: !!(notifData && ((notifData.appIcon && notifData.appIcon !== "") || notifData.image))
     readonly property bool isUrgencyIcon: !hasAppIcon
 

@@ -56,7 +56,7 @@ Item {
     property string lockScope: "bubbles"
     // The content of a bubble: its item gets `notifData`; its implicit size is the bubble's.
     property Component contentComponent: null
-    // The shape under the content: its item gets `radius`.
+    // The shape under the content: its item gets `radius` and `critical` (urgency 2).
     property Component backgroundComponent: defaultBackground
     property color counterColor: "#ffffff"
     property color alertColor: "#ff6b6b"
@@ -457,6 +457,8 @@ Item {
         id: defaultBackground
 
         Rectangle {
+            property bool critical: false
+
             color: "#202020"
         }
     }
@@ -563,6 +565,14 @@ Item {
                 target: backgroundLoader.item
                 property: "radius"
                 value: bubble.radius
+                when: backgroundLoader.item !== null
+            }
+
+            // A critical notification has a look of its own (the background's `critical`).
+            Binding {
+                target: backgroundLoader.item
+                property: "critical"
+                value: !!bubble.notifData && bubble.notifData.urgency === 2
                 when: backgroundLoader.item !== null
             }
 
