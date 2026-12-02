@@ -1,9 +1,11 @@
 """Guards for the split HUD's layers (Core/Components/HudLayer.qml, Core/Utils/HudLayer.js,
 Core/Services/HudFocus.qml; perf audit n° 3).
 
-- Every layer name of the HUD that toile's session orders is in HudLayer.js ORDER (the order check
-  at load reads it), and every other `minflair-*` name is one of the few known to sit on top
-  (order 0): a new layer cannot be added without its order.
+- One set of names and orders everywhere: the rules of config/hypr/windowrules.lua (HUD_LAYERS, the
+  source), HudLayer.js ORDER (the order check at load), and the copy toile's session declares for an
+  installed Minflair that predates the rules (lua/toile/session.lua HUD_LAYERS, read from the toile
+  tree in $TOILE, default ~/Projets/toile-beta; skipped without it). Every `minflair-*` layer name of
+  the QML has its order, or is one of the few known to sit on top (order 0).
 - A HudLayer is never hidden: HudLayer.qml binds `visible: true` and no use of it sets `visible`
   (a hidden layer is destroyed, and Quickshell can crash tearing a window down; shell.qml).
 - HudFocus reads no other singleton (it is read by every layer, at creation).
@@ -11,12 +13,15 @@ Core/Services/HudFocus.qml; perf audit n° 3).
   never the middle button: a middle click beside a panel does nothing, and on toile's canvas a middle
   drag there moves the view (the user's decision of 2026-12-02)."""
 
+import os
 import re
 import unittest
 from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "quickshell"
 HUD_JS = CONFIG / "Core" / "Utils" / "HudLayer.js"
+RULES = CONFIG.parent / "hypr" / "windowrules.lua"
+TOILE = Path(os.environ.get("TOILE") or Path.home() / "Projets" / "toile-beta").expanduser()
 HUD_QML = CONFIG / "Core" / "Components" / "HudLayer.qml"
 HUD_FOCUS = CONFIG / "Core" / "Services" / "HudFocus.qml"
 # Minflair's own names on top of the split HUD (no order rule: 0, as `quickshell`).
@@ -31,6 +36,18 @@ def order_names():
     text = HUD_JS.read_text(encoding="utf-8")
     block = re.search(r"var ORDER = \{(.*?)\};", text, re.S).group(1)
     return dict((n, int(v)) for n, v in re.findall(r'"([a-z-]+)":\s*(\d+)', block))
+
+
+def lua_layers(text):
+    """{name: (order, blur)} of a Lua HUD_LAYERS table (`{ order = N, blur = B, names = { "a", ... } }`)."""
+    block = re.search(r"HUD_LAYERS = \{(.*?)\n\}", text, re.S)
+    assert block, "no HUD_LAYERS table"
+    out = {}
+    for order, blur, names in re.findall(r"\{ order = (\d+), blur = (true|false), names = \{([^}]*)\} \}", block.group(1)):
+        for name in re.findall(r'"([a-z-]+)"', names):
+            assert name not in out, f"{name} twice"
+            out[name] = (int(order), blur == "true")
+    return out
 
 
 def qml_names():
@@ -65,15 +82,27 @@ def uses(name):
 
 
 class HudLayerTests(unittest.TestCase):
-    def test_order_is_the_sessions(self):
+    def test_one_set_of_names_and_orders(self):
+        rules = lua_layers(RULES.read_text(encoding="utf-8"))
         order = order_names()
-        self.assertEqual(order["quickshell"], 0)
-        self.assertEqual(order["minflair-outside"], 40, "the catcher under everything")
-        for name, value in order.items():
+        self.assertEqual(order.pop("quickshell"), 0)
+        self.assertEqual({n: o for n, (o, _) in rules.items()}, order, "windowrules.lua and HudLayer.js")
+        self.assertEqual(rules["minflair-outside"], (40, False), "the catcher under everything, no blur")
+        for name, (value, blur) in rules.items():
             if name.startswith("minflair-panel-") or name == "minflair-minimap":
-                self.assertEqual(value, 30, name)
+                self.assertEqual((value, blur), (30, True), name)
             elif name.startswith("minflair-frame-"):
-                self.assertEqual(value, 20, name)
+                self.assertEqual((value, blur), (20, True), name)
+        for name in qml_names():
+            if name in order:
+                self.assertIn(name, rules)
+
+    def test_toile_session_declares_the_same(self):
+        session = TOILE / "lua" / "toile" / "session.lua"
+        if not session.is_file():
+            self.skipTest(f"no toile tree at {TOILE} (TOILE=...)")
+        self.assertEqual(lua_layers(session.read_text(encoding="utf-8")), lua_layers(RULES.read_text(encoding="utf-8")),
+                         f"{session} and windowrules.lua")
 
     def test_every_layer_name_has_its_order(self):
         order = order_names()

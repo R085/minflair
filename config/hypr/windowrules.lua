@@ -55,3 +55,32 @@ hl.layer_rule({
 	ignore_alpha = 0.45,
 	animation = "off",
 })
+
+-- The convex HUD in several Top layers (its split, perf audit n° 3): their stacking is fixed here, by
+-- rule, never by the order Quickshell creates them in (a child window before its parent; a hot
+-- reload adds new ones on top). A larger `order` is drawn lower and hit lower; Minflair's own
+-- `quickshell` layers stay at 0, on top. Bottom to top: the outside catcher, the panels and the
+-- minimap, the frame's bands. No animation (these layers resize: `animation = "off"` alone still
+-- animates a resize, the buffer stretched), and as `quickshell` a blur behind what they draw past
+-- ignore_alpha; not the catcher, which draws nothing.
+-- The one source of these names and orders: the HUD checks the order at load
+-- (Core/Utils/HudLayer.js ORDER), toile's session declares nothing when these rules are here (it
+-- fills in only for an installed copy that predates them), and tests/test_hud_layers.py checks
+-- that all of them agree. Plain names (letters and dashes), joined into one anchored pattern.
+local HUD_LAYERS = {
+	{ order = 40, blur = false, names = { "minflair-outside" } },
+	{ order = 30, blur = true, names = { "minflair-panel-left", "minflair-panel-right", "minflair-panel-bottom", "minflair-minimap" } },
+	{ order = 20, blur = true, names = { "minflair-frame-left", "minflair-frame-right", "minflair-frame-bottom" } },
+}
+
+for _, group in ipairs(HUD_LAYERS) do
+	local rule = {
+		match = { namespace = "^(" .. table.concat(group.names, "|") .. ")$" },
+		order = group.order,
+		no_anim = true,
+	}
+	if group.blur then
+		rule.blur, rule.xray, rule.ignore_alpha = true, false, 0.45
+	end
+	hl.layer_rule(rule)
+end
