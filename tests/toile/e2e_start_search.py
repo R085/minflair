@@ -132,7 +132,7 @@ class SearchBench(e2e.Bench):
     def qml_errors(self) -> list[str]:
         words = ("start_search", "StartSearch", "StartResult", "FileSearch", "SearchSettings", "DashboardContent")
         return [line for line in self.shell_log() if any(w in line for w in words)
-                and any(e in line for e in ("Error", "error", "TypeError", "ReferenceError", "Unable", "Cannot", "WARN"))]
+                and any(e in line.lower() for e in ("error", "illegal", "unable", "cannot", "warn"))]
 
 
 def test_menu_search_opens_files():
