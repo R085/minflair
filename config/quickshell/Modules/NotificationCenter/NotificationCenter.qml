@@ -37,7 +37,7 @@ Item {
 
             let appName = (nd.appName || "").trim();
             if (appName === "")
-                appName = "Other";
+                appName = Constants.pick("Autres", "Other");
 
             let key = appName.toLowerCase();
             let group = groupsByKey[key];
@@ -129,7 +129,7 @@ Item {
                 }
 
                 ThemedText {
-                    text: (root.historyCount > 0 && !root.isClearingAll) ? (root.historyCount + (root.historyCount === 1 ? " active notification" : " active notifications")) : "All caught up"
+                    text: (root.historyCount > 0 && !root.isClearingAll) ? Constants.countText(root.historyCount, "notification", "notifications", "notification", "notifications") : Constants.pick("Rien de neuf", "All caught up")
                     customSize: Constants.sizeXs + 2
                     color: Theme.muted
                 }
@@ -149,7 +149,7 @@ Item {
                     icon: isActive ? "bell-off" : "bell"
                     iconColor: isActive ? Theme.fg : Theme.accent
                     iconSize: Constants.sizeSm
-                    textIcon: isActive ? "Unmute" : "Mute"
+                    textIcon: isActive ? Constants.pick("Réactiver", "Unmute") : Constants.pick("Silence", "Mute")
                     textIconSize: Constants.sizeSm
                     useCustomWidth: true
                     onClicked: {
@@ -163,7 +163,7 @@ Item {
                     icon: "trash"
                     iconSize: Constants.sizeSm
                     iconColor: Theme.accent
-                    textIcon: "Clear All"
+                    textIcon: Constants.pick("Tout effacer", "Clear all")
                     textIconSize: Constants.sizeSm
                     onClicked: {
                         if (notificationService && root.historyCount > 0)
@@ -205,14 +205,14 @@ Item {
                     }
 
                     ThemedText {
-                        text: "All caught up!"
+                        text: Constants.pick("Rien de neuf", "All caught up")
                         font.bold: true
                         color: Theme.fg
                         Layout.alignment: Qt.AlignHCenter
                     }
 
                     ThemedText {
-                        text: "No new notifications at the moment."
+                        text: Constants.pick("Aucune notification", "No notifications")
                         customSize: Constants.sizeXs + 2
                         color: Theme.muted
                         Layout.alignment: Qt.AlignHCenter

@@ -126,7 +126,7 @@ Rectangle {
             ThemedText {
                 id: btnText
 
-                text: root.isActive ? "Disconnect" : "Connect"
+                text: root.isActive ? Constants.pick("Déconnecter", "Disconnect") : Constants.pick("Connecter", "Connect")
                 color: root.isActive ? Theme.accentComplementary : Theme.fg
                 customSize: Constants.sizeXs + 2
                 font.bold: true

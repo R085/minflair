@@ -370,7 +370,7 @@ Item {
                 if (threshold > 0) {
                     OsdService.displayMessage("Low Battery", level + "%", "warning", false);
                     if (threshold <= 10)
-                        root.notify("Low Battery", "Battery level: " + level + "%", "warning", "System", NotificationUrgency.Critical);
+                        root.notify(Constants.pick("Batterie faible", "Low battery"), Constants.pick("Batterie à ", "Battery at ") + Constants.percent(level), "warning", "System", NotificationUrgency.Critical);
 
                 }
             }

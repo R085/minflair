@@ -87,14 +87,14 @@ Rectangle {
 
         ThemedText {
             Layout.alignment: Qt.AlignHCenter
-            text: root.isScanning ? "Searching for devices..." : "No devices found"
+            text: root.isScanning ? Constants.pick("Recherche…", "Searching…") : Constants.pick("Aucun appareil", "No devices")
             color: root.isScanning ? Theme.fg : Theme.muted
             font.bold: root.isScanning
         }
 
         ThemedText {
             Layout.alignment: Qt.AlignHCenter
-            text: "Make sure device is in pairing mode"
+            text: Constants.pick("Mettez l'appareil en appairage", "Put the device in pairing mode")
             color: Theme.muted
             customSize: Constants.sizeXs + 2
             visible: !root.isScanning
@@ -126,7 +126,7 @@ Rectangle {
                     visible: root.pairedList.length > 0
 
                     ThemedText {
-                        text: "PAIRED DEVICES"
+                        text: Constants.pick("APPAREILS ASSOCIÉS", "PAIRED DEVICES")
                         customSize: Constants.sizeXs + 2
                         font.weight: Font.Bold
                         font.letterSpacing: 0.8
@@ -142,7 +142,7 @@ Rectangle {
                             Layout.fillWidth: true
                             width: parent.width
                             titleText: modelData.name
-                            subtitleText: modelData.connected ? "Connected" : "Paired"
+                            subtitleText: modelData.connected ? Constants.pick("Connecté", "Connected") : Constants.pick("Associé", "Paired")
                             iconName: modelData.connected ? "bluetooth" : "bluetooth-off"
                             isActive: modelData.connected
                             canForget: true
@@ -171,7 +171,7 @@ Rectangle {
                     visible: root.availableList.length > 0
 
                     ThemedText {
-                        text: "AVAILABLE DEVICES"
+                        text: Constants.pick("APPAREILS DISPONIBLES", "AVAILABLE DEVICES")
                         customSize: Constants.sizeXs + 2
                         font.weight: Font.Bold
                         font.letterSpacing: 0.8
@@ -187,7 +187,7 @@ Rectangle {
                             Layout.fillWidth: true
                             width: parent.width
                             titleText: modelData.name
-                            subtitleText: "Available"
+                            subtitleText: Constants.pick("Disponible", "Available")
                             iconName: "bluetooth-off"
                             isActive: false
                             onClicked: root.connect(modelData.mac)

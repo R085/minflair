@@ -117,14 +117,14 @@ Item {
                             font.capitalization: Font.AllUppercase
                             font.letterSpacing: 0.5
                             font.weight: Font.DemiBold
-                            text: root.groupData ? root.groupData.appName : ""
+                            text: root.groupData ? (root.groupData.appName === "System" ? Constants.pick("Système", "System") : root.groupData.appName) : ""
                         }
 
                         ThemedText {
                             Layout.alignment: Qt.AlignVCenter
                             color: Theme.muted
                             customSize: Constants.sizeXs + 2
-                            text: root.latest ? TimeUtils.timeAgo(root.latest.timestamp, root.currentTime) : ""
+                            text: root.latest ? TimeUtils.timeAgo(root.latest.timestamp, root.currentTime, Constants.lang) : ""
                         }
 
                         Rectangle {
@@ -198,7 +198,7 @@ Item {
                             color: Theme.accent
                             customSize: Constants.sizeXs + 2
                             font.weight: Font.Medium
-                            text: root.expanded ? "Show less" : (root.restItems.length + (root.restItems.length === 1 ? " more notification" : " more notifications"))
+                            text: root.expanded ? Constants.pick("Réduire", "Show less") : Constants.countText(root.restItems.length, "autre", "autres", "more", "more")
                         }
 
                         SvgIcon {

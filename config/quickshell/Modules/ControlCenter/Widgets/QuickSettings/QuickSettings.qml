@@ -217,7 +217,7 @@ Item {
                 }
 
                 ThemedText {
-                    text: "Wi-Fi Networks"
+                    text: Constants.pick("Réseaux Wi-Fi", "Wi-Fi networks")
                     customSize: Constants.sizeMd
                     font.bold: true
                     Layout.fillWidth: true
@@ -290,7 +290,7 @@ Item {
                 }
 
                 ThemedText {
-                    text: "Bluetooth Devices"
+                    text: Constants.pick("Appareils Bluetooth", "Bluetooth devices")
                     customSize: Constants.sizeMd
                     font.bold: true
                     Layout.fillWidth: true

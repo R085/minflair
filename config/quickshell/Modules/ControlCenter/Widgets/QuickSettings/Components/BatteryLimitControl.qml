@@ -14,18 +14,25 @@ QuickSettingsTile {
     property bool disabled: false
     readonly property string batteryStateText: {
         if (!SystemInfoService.hasBattery)
-            return "No battery";
+            return Constants.pick("Pas de batterie", "No battery");
 
         let status = SystemInfoService.batteryStatus;
         if (!status || status === "Unknown")
             return SystemInfoService.batteryPercentage;
 
-        return SystemInfoService.batteryPercentage + " • " + status;
+        // The kernel's words (power_supply status), in the HUD's language.
+        let words = {
+            "Charging": Constants.pick("En charge", "Charging"),
+            "Discharging": Constants.pick("Sur batterie", "Discharging"),
+            "Full": Constants.pick("Pleine", "Full"),
+            "Not charging": Constants.pick("Pas en charge", "Not charging")
+        };
+        return SystemInfoService.batteryPercentage + " • " + (words[status] || status);
     }
 
     isActive: root.isLimitActive
     icon: (SystemInfoService.batteryStatus === "Charging" || root.isActive) ? "charger-filled" : "charger"
-    label: "Battery"
+    label: Constants.pick("Batterie", "Battery")
     subtitle: root.batteryStateText
     onMenuClicked: clicked()
     onClicked: {

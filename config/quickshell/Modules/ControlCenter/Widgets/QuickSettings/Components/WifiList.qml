@@ -101,14 +101,14 @@ Rectangle {
 
         ThemedText {
             Layout.alignment: Qt.AlignHCenter
-            text: root.isScanning ? "Searching for networks..." : "No networks found"
+            text: root.isScanning ? Constants.pick("Recherche…", "Searching…") : Constants.pick("Aucun réseau", "No networks")
             color: root.isScanning ? Theme.fg : Theme.muted
             font.bold: root.isScanning
         }
 
         ThemedText {
             Layout.alignment: Qt.AlignHCenter
-            text: "Make sure Wi-Fi is turned on or tap reload"
+            text: Constants.pick("Activez le Wi-Fi ou actualisez", "Turn Wi-Fi on or reload")
             color: Theme.muted
             customSize: Constants.sizeXs + 2
             visible: !root.isScanning
@@ -140,7 +140,7 @@ Rectangle {
                     visible: root.savedList.length > 0
 
                     ThemedText {
-                        text: "SAVED NETWORKS"
+                        text: Constants.pick("RÉSEAUX ENREGISTRÉS", "SAVED NETWORKS")
                         customSize: Constants.sizeXs + 2
                         font.weight: Font.Bold
                         font.letterSpacing: 0.8
@@ -156,7 +156,7 @@ Rectangle {
                             Layout.fillWidth: true
                             width: parent.width
                             titleText: modelData.ssid
-                            subtitleText: modelData.active ? ("Connected • " + (modelData.signal > 75 ? "Excellent signal" : (modelData.signal > 50 ? "Good signal" : "Weak signal"))) : (modelData.signal > 75 ? "Excellent signal" : (modelData.signal > 50 ? "Good signal" : "Weak signal"))
+                            subtitleText: (modelData.active ? Constants.pick("Connecté • ", "Connected • ") : "") + (modelData.signal > 75 ? Constants.pick("Signal excellent", "Excellent signal") : (modelData.signal > 50 ? Constants.pick("Bon signal", "Good signal") : Constants.pick("Signal faible", "Weak signal")))
                             iconName: root.getWifiIcon(modelData.signal)
                             isActive: modelData.active
                             canForget: true
@@ -185,7 +185,7 @@ Rectangle {
                     visible: root.availableList.length > 0
 
                     ThemedText {
-                        text: "AVAILABLE NETWORKS"
+                        text: Constants.pick("RÉSEAUX DISPONIBLES", "AVAILABLE NETWORKS")
                         customSize: Constants.sizeXs + 2
                         font.weight: Font.Bold
                         font.letterSpacing: 0.8
@@ -201,7 +201,7 @@ Rectangle {
                             Layout.fillWidth: true
                             width: parent.width
                             titleText: modelData.ssid
-                            subtitleText: modelData.signal > 75 ? "Excellent signal" : (modelData.signal > 50 ? "Good signal" : "Weak signal")
+                            subtitleText: modelData.signal > 75 ? Constants.pick("Signal excellent", "Excellent signal") : (modelData.signal > 50 ? Constants.pick("Bon signal", "Good signal") : Constants.pick("Signal faible", "Weak signal"))
                             iconName: root.getWifiIcon(modelData.signal)
                             isActive: false
                             onClicked: root.connect(modelData.ssid)

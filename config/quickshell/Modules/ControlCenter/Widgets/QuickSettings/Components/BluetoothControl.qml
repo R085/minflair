@@ -37,14 +37,14 @@ QuickSettingsTile {
     label: "Bluetooth"
     subtitle: {
         if (!isActive)
-            return "Off";
+            return Constants.pick("Désactivé", "Off");
 
         for (let i = 0; i < btList.length; i++) {
             if (btList[i].connected)
                 return btList[i].name;
 
         }
-        return "Disconnected";
+        return Constants.pick("Déconnecté", "Disconnected");
     }
     onClicked: root.toggle()
     onExpandedChanged: {

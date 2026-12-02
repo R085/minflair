@@ -10,8 +10,8 @@ QuickSettingsTile {
 
     isActive: DisplayProfileService.caffeineActive
     icon: !isActive ? "coffee" : "coffee-filled"
-    label: "Caffeine"
-    subtitle: isActive ? "Screen on" : "Off"
+    label: Constants.pick("Anti-veille", "Caffeine")
+    subtitle: isActive ? Constants.pick("Écran allumé", "Screen on") : Constants.pick("Désactivé", "Off")
     onMenuClicked: clicked()
     onClicked: {
         DisplayProfileService.caffeineActive = !DisplayProfileService.caffeineActive;

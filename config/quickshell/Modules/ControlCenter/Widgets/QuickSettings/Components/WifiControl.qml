@@ -12,10 +12,10 @@ QuickSettingsTile {
     property bool expanded: false
     property bool isScanning: wifiScanProc.running
     property var wifiList: []
-    property string connectedSsid: "Disconnected"
+    property string connectedSsid: Constants.pick("Déconnecté", "Disconnected")
     property string currentSsid: {
         if (!isActive)
-            return "Off";
+            return Constants.pick("Désactivé", "Off");
 
         return connectedSsid;
     }
@@ -60,7 +60,7 @@ QuickSettingsTile {
 
         } else {
             wifiList = [];
-            connectedSsid = "Disconnected";
+            connectedSsid = Constants.pick("Déconnecté", "Disconnected");
         }
     }
     onIsVisibleChanged: {
@@ -97,7 +97,7 @@ QuickSettingsTile {
                 try {
                     let st = JSON.parse(data.trim());
                     root.isActive = st.radio;
-                    root.connectedSsid = st.connected_ssid || "Disconnected";
+                    root.connectedSsid = st.connected_ssid || Constants.pick("Déconnecté", "Disconnected");
                 } catch (e) {
                 }
             }

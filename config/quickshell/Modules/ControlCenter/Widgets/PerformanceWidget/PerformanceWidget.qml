@@ -31,21 +31,26 @@ Card {
         ThemedSelect {
             id: profileSelect
 
-            label: "Performance Mode"
+            label: Constants.pick("Profil d'énergie", "Power profile")
             comboWidth: 140
             description: {
                 let p = root.powerProfile;
                 if (p === "power-saver")
-                    return "Limits CPU and saves battery";
+                    return Constants.pick("Économise la batterie", "Saves battery");
 
                 if (p === "balanced")
-                    return "Standard balanced profile";
+                    return Constants.pick("Profil standard", "Standard profile");
 
                 if (p === "performance")
-                    return "Maximum system performance";
+                    return Constants.pick("Performances maximales", "Maximum performance");
 
                 return "";
             }
+            textMap: ({
+                "power-saver": Constants.pick("Économie", "Power saver"),
+                "balanced": Constants.pick("Équilibré", "Balanced"),
+                "performance": Constants.pick("Performances", "Performance")
+            })
             model: root.profilesList
             Component.onCompleted: {
                 for (let i = 0; i < root.profilesList.length; i++) {

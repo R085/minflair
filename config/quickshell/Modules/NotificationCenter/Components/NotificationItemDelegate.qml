@@ -121,9 +121,9 @@ Rectangle {
 
                             let ts = delegateRoot.notifData.timestamp;
                             if (!ts)
-                                return "Just now";
+                                return Constants.pick("À l'instant", "Just now");
 
-                            return TimeUtils.timeAgo(ts, delegateRoot.currentTime);
+                            return TimeUtils.timeAgo(ts, delegateRoot.currentTime, Constants.lang);
                         }
                         color: Theme.muted
                         customSize: Constants.sizeXs + 2
