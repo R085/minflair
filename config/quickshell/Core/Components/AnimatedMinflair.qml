@@ -13,8 +13,11 @@ Item {
     readonly property int scaledIconSize: Math.round(iconSize * SettingsService.fontScale)
     property bool enableIntroAnim: true
     // A turn of the stars when the pointer comes over the logo (perf audit 1: never on its own,
-    // so nothing redraws at rest). A host whose MouseArea takes the hover passes its own.
+    // so nothing redraws at rest). A host whose MouseArea takes the hover says so (hoverFromHost)
+    // and passes its own `hovered`: the logo's HoverHandler, above that MouseArea, would take the
+    // hover from it.
     property bool spinOnHover: true
+    property bool hoverFromHost: false
     property bool hovered: hover.hovered
 
     width: scaledIconSize
@@ -228,6 +231,8 @@ Item {
 
     HoverHandler {
         id: hover
+
+        enabled: root.spinOnHover && !root.hoverFromHost
     }
 
     layer.effect: MultiEffect {

@@ -21,6 +21,7 @@ BarButton {
         anchors.centerIn: parent
         iconSize: root.iconSize
         spinOnHover: root.spinOnHover
+        hoverFromHost: true
         hovered: root.hovered
 
         Behavior on scale {
