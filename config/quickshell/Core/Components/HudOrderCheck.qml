@@ -1,0 +1,65 @@
+import QtQuick
+import Quickshell.Io
+import "../Utils/HudLayer.js" as Hud
+
+// Once a generation is up (1.5 s after load, as shell.qml's singleton guard; a hot reload makes a
+// new one), whether Hyprland stacks the split HUD's layers in the order toile's session declares
+// (HudLayer.js ORDER, `hyprctl -j layers`): the catcher under the HUD, and so on. Until it says
+// `ordered`, and if it never does, the HUD keeps to its single full-screen layer's behaviour (its
+// host decides). Out of order in toile's session (`inToile`), its rules are missing: a short
+// notice (`notice`, in the OS language) and a warning; outside it (plain Hyprland: no such rules,
+// the order is Quickshell's creation order) a warning only. Up to 3 looks, 1.5 s apart, while
+// nothing can be said yet (the layers not mapped). Nothing runs afterwards.
+Item {
+    id: root
+
+    property bool active: true
+    property bool inToile: false
+    property string lang: "en"
+    // The layers are in order: the split may be used.
+    property bool ordered: false
+    // A verdict was reached (ordered or not).
+    property bool checked: false
+    property int _looks: 0
+
+    signal notice(string text)
+
+    function _verdict(text) {
+        const v = Hud.orderVerdict(text);
+        root._looks++;
+        if (!v.known && root._looks < 3) {
+            retry.restart();
+            return ;
+        }
+        root.ordered = v.ok;
+        root.checked = true;
+        if (v.ok)
+            return ;
+
+        console.warn("Minflair: the HUD's layers are not in the order toile's session declares (" + (v.known ? "out of order" : "not found") + "); the HUD keeps its single layer's behaviour");
+        if (root.inToile && v.known)
+            root.notice(Hud.orderNotice(root.lang));
+
+    }
+
+    Timer {
+        id: retry
+
+        interval: 1500
+        running: root.active
+        onTriggered: query.running = true
+    }
+
+    Process {
+        id: query
+
+        command: ["hyprctl", "-j", "layers"]
+        onExited: root._verdict(output.text)
+
+        stdout: StdioCollector {
+            id: output
+        }
+
+    }
+
+}
