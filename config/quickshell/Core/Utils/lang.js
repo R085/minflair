@@ -70,3 +70,27 @@ function count(lang, n, frOne, frMany, enOne, enMany) {
 function percent(lang, n) {
     return lang === "fr" ? (n + "\u00a0%") : (n + "%");
 }
+
+// A measure as the system scripts write it ("3.92 GHz", "69°C", "23.2 GB", "6 Cores, 12 Threads",
+// "GPU Active", "N/A", "Loading..."), in the language: French takes a decimal comma, a no-break space before the
+// unit, octets (« 23,2 Go », « 69 °C », « 6 cœurs, 12 threads »). English is left as it comes. A
+// text it does not recognise passes through.
+var _FR_UNITS = { "B": "o", "KB": "Ko", "MB": "Mo", "GB": "Go", "TB": "To", "KiB": "Kio", "MiB": "Mio",
+                  "GiB": "Gio", "TiB": "Tio", "GHz": "GHz", "MHz": "MHz", "°C": "°C", "W": "W" };
+
+function measure(lang, text) {
+    var s = String(text === undefined || text === null ? "" : text);
+    if (lang !== "fr")
+        return s;
+    if (s === "GPU Active")
+        return "GPU actif";
+    if (s === "N/A")
+        return "n.d.";
+    if (s === "Loading...")
+        return "Chargement…";
+    s = s.replace(/(\d+) Cores?\b/g, function(m, n) { return n + "\u00a0" + (n === "1" ? "cœur" : "cœurs"); })
+         .replace(/(\d+) Threads?\b/g, function(m, n) { return n + "\u00a0" + "thread" + (n === "1" ? "" : "s"); });
+    return s.replace(/(-?\d+)(?:\.(\d+))?\s?(KiB|MiB|GiB|TiB|KB|MB|GB|TB|GHz|MHz|°C|B|W)\b/g, function(m, i, d, u) {
+        return i + (d !== undefined ? "," + d : "") + "\u00a0" + _FR_UNITS[u];
+    });
+}

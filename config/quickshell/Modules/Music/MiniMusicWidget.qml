@@ -140,7 +140,7 @@ Item {
                             id: badgeLbl
 
                             anchors.centerIn: parent
-                            text: (!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none") ? "Configure Player" : (MprisService.activePlayerName !== "" ? MprisService.activePlayerName : MprisService.getDisplayName(SettingsService.musicPlayer))
+                            text: (!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none") ? Constants.pick("Choisir un lecteur", "Choose player") : (MprisService.activePlayerName !== "" ? MprisService.activePlayerName : MprisService.getDisplayName(SettingsService.musicPlayer))
                             customSize: Constants.sizeXs + 2
                             font.bold: true
                             color: (!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none") ? Theme.bg : Theme.fg
@@ -165,7 +165,7 @@ Item {
                 }
 
                 TypewriterText {
-                    text: MprisService.activePlayer ? (MprisService.activePlayer.trackTitle || "Not Playing") : "No Music"
+                    text: MprisService.activePlayer ? (MprisService.activePlayer.trackTitle || Constants.pick("À l'arrêt", "Not playing")) : Constants.pick("Pas de musique", "No music")
                     customSize: Constants.sizeMd
                     font.weight: Font.Bold
                     color: Theme.fg
@@ -174,7 +174,7 @@ Item {
                 }
 
                 TypewriterText {
-                    text: MprisService.activePlayer ? (MprisService.activePlayer.trackArtist || "Unknown Artist") : ((!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none") ? "Click below to configure" : "Open a music player to get started")
+                    text: MprisService.activePlayer ? (MprisService.activePlayer.trackArtist || Constants.pick("Artiste inconnu", "Unknown artist")) : ((!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none") ? Constants.pick("Aucun lecteur choisi", "No player chosen") : Constants.pick("Lancez un lecteur de musique", "Open a music player"))
                     customSize: Constants.sizeSm
                     color: Theme.accentComplementary
                     elide: Text.ElideRight

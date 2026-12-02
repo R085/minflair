@@ -88,10 +88,10 @@ Item {
 
     function getDisplayName(id) {
         if (!id || id === "none")
-            return "None";
+            return Constants.pick("Aucun", "None");
 
         if (id === "custom")
-            return "Custom Command";
+            return Constants.pick("Commande perso", "Custom command");
 
         if (root.playerDisplayNames && root.playerDisplayNames[id])
             return root.playerDisplayNames[id];

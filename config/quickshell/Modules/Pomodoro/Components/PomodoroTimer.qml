@@ -8,7 +8,9 @@ Item {
     id: root
 
     readonly property color phaseColor: PomodoroService.isFocus ? Theme.accent : Theme.accentComplementary
-    readonly property string statusText: PomodoroService.running ? "In progress" : (PomodoroService.isIdle ? "Ready to start" : "Paused")
+    readonly property string statusText: PomodoroService.running ? Constants.pick("En cours", "In progress") : (PomodoroService.isIdle ? Constants.pick("Prêt", "Ready") : Constants.pick("En pause", "Paused"))
+    // PomodoroService.phaseLabel, in the HUD's language.
+    readonly property string phaseText: PomodoroService.phase === "focus" ? Constants.pick("CONCENTRATION", "FOCUS") : (PomodoroService.phase === "shortBreak" ? Constants.pick("PAUSE COURTE", "SHORT BREAK") : Constants.pick("PAUSE LONGUE", "LONG BREAK"))
 
     implicitWidth: timerColumn.implicitWidth
     implicitHeight: timerColumn.implicitHeight
@@ -48,7 +50,7 @@ Item {
 
                 ThemedText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: PomodoroService.phaseLabel
+                    text: root.phaseText
                     customSize: Constants.sizeXs + 2
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.9
@@ -124,7 +126,7 @@ Item {
 
             ThemedText {
                 Layout.alignment: Qt.AlignHCenter
-                text: PomodoroService.todayCompletedCount + " completed today"
+                text: Constants.countText(PomodoroService.todayCompletedCount, "terminé", "terminés", "completed", "completed") + Constants.pick(" aujourd'hui", " today")
                 customSize: Constants.sizeXs + 2
                 color: Theme.muted
             }

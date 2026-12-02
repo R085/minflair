@@ -209,25 +209,25 @@ Card {
             InfoRow {
                 visible: GithubService.hasToken
                 icon: "commit"
-                label: "Total Commits"
+                label: "Commits"
                 value: String(GithubService.totalCommits)
             }
 
             InfoRow {
                 icon: "star"
-                label: "Total Stars"
+                label: Constants.pick("Étoiles", "Stars")
                 value: String(GithubService.totalStars)
             }
 
             InfoRow {
                 icon: "code"
-                label: "Repositories"
+                label: Constants.pick("Dépôts", "Repositories")
                 value: String(GithubService.publicRepos + (GithubService.hasToken ? GithubService.privateRepos : 0))
             }
 
             InfoRow {
                 icon: "fork"
-                label: "Total Forks"
+                label: "Forks"
                 value: String(GithubService.totalForks)
             }
 
@@ -400,7 +400,7 @@ Card {
         }
 
         ThemedText {
-            text: "Username Required"
+            text: Constants.pick("Nom d'utilisateur requis", "Username required")
             color: Theme.fg
             customSize: Constants.sizeMd
             font.bold: true
@@ -408,7 +408,7 @@ Card {
         }
 
         ThemedText {
-            text: "Configure your GitHub username in settings to view your statistics."
+            text: Constants.pick("Indiquez-le dans les réglages.", "Set it in the settings.")
             color: Theme.muted
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
@@ -421,7 +421,7 @@ Card {
         }
 
         ThemedButton {
-            text: "Configure"
+            text: Constants.pick("Configurer", "Set up")
             Layout.alignment: Qt.AlignHCenter
             onClicked: {
                 AppState.pendingSettingsTab = 4;

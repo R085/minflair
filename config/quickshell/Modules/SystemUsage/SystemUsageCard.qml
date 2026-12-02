@@ -212,7 +212,7 @@ Card {
             // Percentage text in center
             ThemedText {
                 anchors.centerIn: parent
-                text: root.usage + "%"
+                text: Constants.percent(root.usage)
                 customSize: Constants.sizeSm - 1
                 font.bold: true
                 color: root.accentColor

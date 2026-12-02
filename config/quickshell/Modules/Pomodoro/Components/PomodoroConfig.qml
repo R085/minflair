@@ -20,7 +20,7 @@ Item {
         spacing: Constants.sizeSm
 
         ThemedText {
-            text: "Session settings"
+            text: Constants.pick("Réglages de session", "Session settings")
             customSize: Constants.sizeMd
             font.weight: Font.Bold
             color: Theme.fg
@@ -30,56 +30,56 @@ Item {
         }
 
         SettingSpinBox {
-            label: "Focus"
-            description: "Minutes per focus session"
+            label: Constants.pick("Concentration", "Focus")
+            description: Constants.pick("Minutes par session", "Minutes per session")
             from: 5
             to: 120
             stepSize: 5
             defaultValue: 25
             value: PomodoroService.focusMinutes
-            suffix: " min"
+            suffix: "\u00a0min"
             onMoved: (val) => {
                 PomodoroService.focusMinutes = Math.round(val);
             }
         }
 
         SettingSpinBox {
-            label: "Short break"
-            description: "Minutes between focus sessions"
+            label: Constants.pick("Pause courte", "Short break")
+            description: Constants.pick("Minutes entre deux sessions", "Minutes between sessions")
             from: 1
             to: 30
             stepSize: 1
             defaultValue: 5
             value: PomodoroService.shortBreakMinutes
-            suffix: " min"
+            suffix: "\u00a0min"
             onMoved: (val) => {
                 PomodoroService.shortBreakMinutes = Math.round(val);
             }
         }
 
         SettingSpinBox {
-            label: "Long break"
-            description: "Minutes after a full cycle"
+            label: Constants.pick("Pause longue", "Long break")
+            description: Constants.pick("Minutes après un cycle", "Minutes after a cycle")
             from: 5
             to: 60
             stepSize: 5
             defaultValue: 15
             value: PomodoroService.longBreakMinutes
-            suffix: " min"
+            suffix: "\u00a0min"
             onMoved: (val) => {
                 PomodoroService.longBreakMinutes = Math.round(val);
             }
         }
 
         SettingSpinBox {
-            label: "Long break every"
-            description: "Focus sessions per cycle"
+            label: Constants.pick("Pause longue toutes les", "Long break every")
+            description: Constants.pick("Sessions par cycle", "Sessions per cycle")
             from: 2
             to: 12
             stepSize: 1
             defaultValue: 4
             value: PomodoroService.longBreakEvery
-            suffix: " sessions"
+            suffix: "\u00a0sessions"
             onMoved: (val) => {
                 PomodoroService.longBreakEvery = Math.round(val);
             }
@@ -89,8 +89,8 @@ Item {
         }
 
         SettingToggle {
-            label: "Auto-start next phase"
-            description: "Start the next timer automatically"
+            label: Constants.pick("Enchaîner les phases", "Auto-start next phase")
+            description: Constants.pick("Lancer la suivante seule", "Start the next one automatically")
             checked: PomodoroService.autoStart
             onToggled: (checked) => {
                 PomodoroService.autoStart = checked;
@@ -99,7 +99,7 @@ Item {
 
         SettingToggle {
             label: "Notifications"
-            description: "Notify when a phase ends"
+            description: Constants.pick("Avertir en fin de phase", "Notify when a phase ends")
             checked: PomodoroService.notifications
             onToggled: (checked) => {
                 PomodoroService.notifications = checked;
@@ -107,8 +107,8 @@ Item {
         }
 
         SettingToggle {
-            label: "Sound"
-            description: "Play a chime when a phase ends"
+            label: Constants.pick("Son", "Sound")
+            description: Constants.pick("Carillon en fin de phase", "Chime when a phase ends")
             checked: PomodoroService.soundEnabled
             onToggled: (checked) => {
                 PomodoroService.soundEnabled = checked;

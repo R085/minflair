@@ -129,4 +129,9 @@ QtObject {
     function percent(n) {
         return Lang.percent(lang, n);
     }
+
+    // A measure from the system scripts ("3.92 GHz" -> « 3,92 GHz »; lang.js measure).
+    function measure(text) {
+        return Lang.measure(lang, text);
+    }
 }

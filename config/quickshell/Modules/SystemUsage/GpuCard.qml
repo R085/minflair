@@ -45,13 +45,13 @@ SystemUsageCard {
         Layout.fillWidth: true
 
         SystemUsageMetric {
-            label: "temp"
-            value: root.currentGpu ? (root.currentGpu.temp || "0°C") : "0°C"
+            label: Constants.pick("temp.", "temp")
+            value: Constants.measure(root.currentGpu ? (root.currentGpu.temp || "0°C") : "0°C")
         }
 
         SystemUsageMetric {
             label: "vram"
-            value: root.currentGpu ? (root.currentGpu.vram || "GPU Active") : "GPU Active"
+            value: Constants.measure(root.currentGpu ? (root.currentGpu.vram || "GPU Active") : "GPU Active")
             visible: root.currentGpu && root.currentGpu.vram !== "None"
         }
 

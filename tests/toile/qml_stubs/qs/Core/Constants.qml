@@ -69,6 +69,10 @@ QtObject {
         return n + " " + (n === 1 ? enOne : enMany);
     }
 
+    function measure(text) {
+        return String(text === undefined || text === null ? "" : text);
+    }
+
     function percent(n) {
         return lang === "fr" ? (n + "\u00a0%") : (n + "%");
     }

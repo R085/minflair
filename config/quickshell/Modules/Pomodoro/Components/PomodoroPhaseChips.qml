@@ -9,13 +9,13 @@ Item {
     property string currentPhase: "focus"
     readonly property var phases: [{
         "id": "focus",
-        "label": "Focus"
+        "label": Constants.pick("Concentration", "Focus")
     }, {
         "id": "shortBreak",
-        "label": "Short break"
+        "label": Constants.pick("Pause courte", "Short break")
     }, {
         "id": "longBreak",
-        "label": "Long break"
+        "label": Constants.pick("Pause longue", "Long break")
     }]
 
     signal phaseSelected(string phase)

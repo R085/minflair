@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Core
 pragma Singleton
 
 Item {
@@ -184,11 +185,11 @@ Item {
         let soundFile = "/usr/share/sounds/freedesktop/stereo/complete.oga";
         let canberraId = "complete";
         if (finishedPhase === "focus") {
-            body = nextPhase === "longBreak" ? "Great work. Take a long break of " + longBreakMinutes + " minutes." : "Focus session complete. Take a " + shortBreakMinutes + " minute break.";
+            body = nextPhase === "longBreak" ? Constants.pick("Bravo. Pause longue de " + longBreakMinutes + "\u00a0min.", "Great work. Take a " + longBreakMinutes + " minute break.") : Constants.pick("Session terminée. Pause de " + shortBreakMinutes + "\u00a0min.", "Session done. Take a " + shortBreakMinutes + " minute break.");
             soundFile = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga";
             canberraId = "alarm-clock-elapsed";
         } else {
-            body = "Break finished. Time to focus for " + focusMinutes + " minutes.";
+            body = Constants.pick("Pause terminée. Concentration pendant " + focusMinutes + "\u00a0min.", "Break over. Focus for " + focusMinutes + " minutes.");
         }
         let iconPath = Quickshell.shellDir + "/assets/alarm.svg";
         // Every value travels as an argument (argv for notify-send, "$1"/"$2" for

@@ -70,3 +70,20 @@ test("percentages_follow_the_typography", () => {
     assert.equal(L.percent("fr", 42), "42\u00a0%");
     assert.equal(L.percent("en", 42), "42%");
 });
+
+test("measures_in_french", () => {
+    const nb = "\u00a0";
+    assert.equal(L.measure("fr", "3.92 GHz"), "3,92" + nb + "GHz");
+    assert.equal(L.measure("fr", "69°C"), "69" + nb + "°C");
+    assert.equal(L.measure("fr", "23.2 GB"), "23,2" + nb + "Go");
+    assert.equal(L.measure("fr", "512 MiB"), "512" + nb + "Mio");
+    assert.equal(L.measure("fr", "6 Cores, 12 Threads"), "6" + nb + "cœurs, 12" + nb + "threads");
+    assert.equal(L.measure("fr", "1 Core"), "1" + nb + "cœur");
+    assert.equal(L.measure("fr", "GPU Active"), "GPU actif");
+    assert.equal(L.measure("fr", "N/A"), "n.d.");
+    assert.equal(L.measure("fr", "Loading..."), "Chargement…");
+    assert.equal(L.measure("fr", "nvme0n1p2"), "nvme0n1p2", "not a measure: as it comes");
+    assert.equal(L.measure("fr", "4 GB / 8 GB"), "4" + nb + "Go / 8" + nb + "Go");
+    assert.equal(L.measure("en", "3.92 GHz"), "3.92 GHz");
+    assert.equal(L.measure("fr", undefined), "");
+});

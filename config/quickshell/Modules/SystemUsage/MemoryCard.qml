@@ -19,13 +19,13 @@ SystemUsageCard {
         Layout.fillWidth: true
 
         SystemUsageMetric {
-            label: "used"
-            value: SystemStats.memUsed.toFixed(1) + " GiB"
+            label: Constants.pick("utilisée", "used")
+            value: Number(SystemStats.memUsed).toLocaleString(Constants.locale, "f", 1) + Constants.pick("\u00a0Gio", " GiB")
         }
 
         SystemUsageMetric {
             label: "total"
-            value: SystemStats.memTotal
+            value: Constants.measure(SystemStats.memTotal)
         }
 
     }

@@ -21,8 +21,8 @@ AppWindow {
 
         AppHeader {
             title: "Pomodoro"
-            category: "FOCUS"
-            subtitle: PomodoroService.todayCompletedCount + (PomodoroService.todayCompletedCount === 1 ? " pomodoro completed today" : " pomodoros completed today")
+            category: Constants.pick("CONCENTRATION", "FOCUS")
+            subtitle: Constants.countText(PomodoroService.todayCompletedCount, "pomodoro", "pomodoros", "pomodoro", "pomodoros") + Constants.pick(" aujourd'hui", " today")
             showDivider: false
         }
 

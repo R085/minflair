@@ -27,18 +27,18 @@ SystemUsageCard {
         Layout.fillWidth: true
 
         SystemUsageMetric {
-            label: "temp"
-            value: root.cpuTemp
+            label: Constants.pick("temp.", "temp")
+            value: Constants.measure(root.cpuTemp)
         }
 
         SystemUsageMetric {
-            label: "speed"
-            value: SystemStats.cpuFreq
+            label: Constants.pick("fréq.", "speed")
+            value: Constants.measure(SystemStats.cpuFreq)
         }
 
         SystemUsageMetric {
-            label: "cores"
-            value: SystemStats.cpuCores
+            label: Constants.pick("cœurs", "cores")
+            value: Constants.measure(SystemStats.cpuCores)
         }
 
     }

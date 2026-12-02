@@ -96,7 +96,7 @@ Item {
 
                 ThemedText {
                     anchors.centerIn: parent
-                    text: Qt.locale().monthName(root.viewMonth) + " " + root.viewYear
+                    text: Constants.locale.monthName(root.viewMonth) + " " + root.viewYear
                     font.bold: true
                     customSize: Constants.sizeMd
                     color: root.isCurrentMonth ? Theme.fg : Theme.accent
@@ -141,7 +141,7 @@ Item {
 
         DayOfWeekRow {
             Layout.fillWidth: true
-            locale: Qt.locale()
+            locale: Constants.locale
 
             delegate: ThemedText {
                 text: model.shortName
@@ -158,7 +158,7 @@ Item {
             Layout.fillWidth: true
             month: root.viewMonth
             year: root.viewYear
-            locale: Qt.locale()
+            locale: Constants.locale
 
             delegate: Item {
                 id: cell

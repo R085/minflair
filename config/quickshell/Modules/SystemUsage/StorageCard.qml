@@ -41,17 +41,17 @@ SystemUsageCard {
         visible: root.currentDisk !== null
 
         SystemUsageMetric {
-            label: "used"
-            value: root.currentDisk ? root.currentDisk.usedGib.toFixed(1) + " GiB" : "—"
+            label: Constants.pick("utilisé", "used")
+            value: root.currentDisk ? Number(root.currentDisk.usedGib).toLocaleString(Constants.locale, "f", 1) + Constants.pick("\u00a0Gio", " GiB") : "—"
         }
 
         SystemUsageMetric {
             label: "total"
-            value: root.currentDisk ? root.currentDisk.totalGib.toFixed(1) + " GiB" : "—"
+            value: root.currentDisk ? Number(root.currentDisk.totalGib).toLocaleString(Constants.locale, "f", 1) + Constants.pick("\u00a0Gio", " GiB") : "—"
         }
 
         SystemUsageMetric {
-            label: "mount"
+            label: Constants.pick("montage", "mount")
             value: {
                 if (!root.currentDisk)
                     return "—";
