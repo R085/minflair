@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Core
 import qs.Core.Services
 import "../../../Core/Utils/toile_prefs.js" as Prefs
 
@@ -23,19 +24,19 @@ Item {
     readonly property string message: {
         switch (ctl.status) {
         case "absent":
-            return "Toile n'est pas lancé. Ces réglages sont ceux du canevas infini : ils apparaissent dans la session Toile.";
+            return Constants.pick("Toile n'est pas lancé\u00a0: ces réglages apparaissent dans sa session.", "Toile isn't running: these settings show in its session.");
         case "unsupported":
-            return "Cette version de Toile ne donne pas encore ses réglages. Mettez Toile à jour.";
+            return Constants.pick("Ce Toile ne donne pas ses réglages\u00a0: mettez-le à jour.", "This Toile gives no settings yet: update it.");
         case "outdated":
             // retours-5 patch: the toile loaded is older than this HUD (the session keeps the one it
             // started with).
-            return "Ces réglages demandent un toile plus récent que celui chargé : relancez la session bêta.";
+            return Constants.pick("Toile chargé trop ancien\u00a0: relancez la session bêta.", "The loaded toile is too old: restart the beta session.");
         case "error":
-            return "Toile ne répond pas.";
+            return Constants.pick("Toile ne répond pas.", "Toile does not answer.");
         case "ready":
-            return ctl.groups.length > 0 ? "" : "Toile n'a aucun réglage à proposer.";
+            return ctl.groups.length > 0 ? "" : Constants.pick("Toile n'a aucun réglage à proposer.", "Toile has no settings to offer.");
         default:
-            return "Lecture des réglages de Toile…";
+            return Constants.pick("Lecture des réglages de Toile…", "Reading Toile's settings…");
         }
     }
     readonly property bool canRetry: ctl.status === "error"
@@ -69,17 +70,17 @@ Item {
         ctl.toile.refreshSettings();
     }
 
-    // A value as the section shows it: a num with the decimals of its step, French style.
+    // A value as the section shows it: a num with the decimals of its step, in the HUD's locale.
     function format(key, value) {
         let s = ctl.setting(key);
         if (!s)
             return "";
 
         if (s.type === "num")
-            return Number(value).toLocaleString(Qt.locale("fr_FR"), "f", s.decimals);
+            return Number(value).toLocaleString(Constants.locale, "f", s.decimals);
 
         if (s.type === "bool")
-            return value ? "activé" : "désactivé";
+            return value ? Constants.pick("activé", "on") : Constants.pick("désactivé", "off");
 
         for (let i = 0; i < s.choices.length; i++) {
             if (s.choices[i].value === value)

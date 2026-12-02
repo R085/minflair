@@ -33,7 +33,7 @@ AppContainer {
 
             ThemedButton {
                 visible: toileController.canRetry
-                text: "Réessayer"
+                text: Constants.pick("Réessayer", "Retry")
                 onClicked: toileController.retry()
             }
 

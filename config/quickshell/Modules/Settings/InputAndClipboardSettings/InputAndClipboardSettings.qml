@@ -9,27 +9,27 @@ AppContainer {
     id: root
 
     readonly property var layoutDefinitions: [
-        { code: "us", name: "English (US)" },
-        { code: "gb", name: "English (UK)" },
-        { code: "latam", name: "Spanish (LatAm)" },
-        { code: "es", name: "Spanish (ES)" },
-        { code: "ara", name: "Arabic" },
-        { code: "fr", name: "French (AZERTY)" },
-        { code: "ca", name: "French (Canada)" },
-        { code: "de", name: "German (QWERTZ)" },
-        { code: "it", name: "Italian" },
-        { code: "pt", name: "Portuguese" },
-        { code: "br", name: "Portuguese (Brazil)" },
-        { code: "ru", name: "Russian" },
-        { code: "ua", name: "Ukrainian" },
-        { code: "tr", name: "Turkish" },
-        { code: "se", name: "Swedish" },
-        { code: "no", name: "Norwegian" },
-        { code: "dk", name: "Danish" },
-        { code: "fi", name: "Finnish" },
-        { code: "cz", name: "Czech" },
-        { code: "gr", name: "Greek" },
-        { code: "il", name: "Hebrew" }
+        { code: "us", name: Constants.pick("Anglais (US)", "English (US)") },
+        { code: "gb", name: Constants.pick("Anglais (R.-U.)", "English (UK)") },
+        { code: "latam", name: Constants.pick("Espagnol (Amérique latine)", "Spanish (LatAm)") },
+        { code: "es", name: Constants.pick("Espagnol (Espagne)", "Spanish (ES)") },
+        { code: "ara", name: Constants.pick("Arabe", "Arabic") },
+        { code: "fr", name: Constants.pick("Français (AZERTY)", "French (AZERTY)") },
+        { code: "ca", name: Constants.pick("Français (Canada)", "French (Canada)") },
+        { code: "de", name: Constants.pick("Allemand (QWERTZ)", "German (QWERTZ)") },
+        { code: "it", name: Constants.pick("Italien", "Italian") },
+        { code: "pt", name: Constants.pick("Portugais", "Portuguese") },
+        { code: "br", name: Constants.pick("Portugais (Brésil)", "Portuguese (Brazil)") },
+        { code: "ru", name: Constants.pick("Russe", "Russian") },
+        { code: "ua", name: Constants.pick("Ukrainien", "Ukrainian") },
+        { code: "tr", name: Constants.pick("Turc", "Turkish") },
+        { code: "se", name: Constants.pick("Suédois", "Swedish") },
+        { code: "no", name: Constants.pick("Norvégien", "Norwegian") },
+        { code: "dk", name: Constants.pick("Danois", "Danish") },
+        { code: "fi", name: Constants.pick("Finnois", "Finnish") },
+        { code: "cz", name: Constants.pick("Tchèque", "Czech") },
+        { code: "gr", name: Constants.pick("Grec", "Greek") },
+        { code: "il", name: Constants.pick("Hébreu", "Hebrew") }
     ]
 
     readonly property var layoutNameMap: {
@@ -41,7 +41,7 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Keyboard Layouts"
+        title: Constants.pick("Dispositions du clavier", "Keyboard layouts")
         icon: "keyboard"
         showDividers: false
         // Each row draws its own divider, so the gap between rows matches the
@@ -57,7 +57,7 @@ AppContainer {
 
                 SettingRowTemplate {
                     label: root.layoutNameMap[modelData] || modelData
-                    description: index === 0 ? "Primary Layout" : ("Layout " + (index + 1))
+                    description: index === 0 ? Constants.pick("Principale", "Primary") : (Constants.pick("Disposition ", "Layout ") + (index + 1))
 
                     SvgIconButton {
                         icon: "trash"
@@ -81,11 +81,11 @@ AppContainer {
         }
 
         ThemedSelect {
-            label: "Add Layout"
-            description: "Select a language to add"
+            label: Constants.pick("Ajouter une disposition", "Add layout")
+            description: Constants.pick("Choisir une langue", "Pick a language")
             searchable: true
             comboWidth: 200
-            model: ["None"].concat(root.layoutDefinitions.map(d => d.name))
+            model: [Constants.pick("Aucune", "None")].concat(root.layoutDefinitions.map(d => d.name))
             currentIndex: 0
             onActivated: (index) => {
                 if (index === 0) return;
@@ -103,13 +103,13 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Clipboard"
+        title: Constants.pick("Presse-papiers", "Clipboard")
         icon: "clipboard"
 
         ThemedSelect {
-            label: "Clipboard Max History Items"
-            description: "Limit number of clipboard entries displayed"
-            model: ["25 items", "50 items", "100 items", "200 items", "500 items"]
+            label: Constants.pick("Taille de l'historique", "History size")
+            description: Constants.pick("Entrées affichées au plus", "Most entries shown")
+            model: [25, 50, 100, 200, 500].map((n) => Constants.countText(n, "entrée", "entrées", "item", "items"))
             currentIndex: {
                 let items = SettingsService.clipboardMaxItems;
                 if (items === 25)

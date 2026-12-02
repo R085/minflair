@@ -32,29 +32,29 @@ SettingSegmented {
     readonly property var optionsModel: {
         if (previewRoot.isWider)
             return [{
-            "text": "Left Side",
+            "text": Constants.pick("Gauche", "Left"),
             "value": "left"
         }, {
-            "text": "Center",
+            "text": Constants.pick("Centre", "Center"),
             "value": "center"
         }, {
-            "text": "Right Side",
+            "text": Constants.pick("Droite", "Right"),
             "value": "right"
         }];
         else
             return [{
-            "text": "Top Side",
+            "text": Constants.pick("Haut", "Top"),
             "value": "top"
         }, {
-            "text": "Center",
+            "text": Constants.pick("Centre", "Center"),
             "value": "center"
         }, {
-            "text": "Bottom Side",
+            "text": Constants.pick("Bas", "Bottom"),
             "value": "bottom"
         }];
     }
 
-    label: "Focus Position"
+    label: Constants.pick("Point d'intérêt", "Focus point")
     model: optionsModel
     currentValue: currentPos
     visible: previewRoot.isCropMode && (previewRoot.isWider || previewRoot.isTaller)

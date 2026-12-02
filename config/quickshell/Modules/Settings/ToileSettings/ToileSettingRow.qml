@@ -187,7 +187,7 @@ ColumnLayout {
         }
 
         ThemedText {
-            text: row.setting ? "Par défaut : " + row.controller.format(row.key, row.setting.def) : ""
+            text: row.setting ? Constants.pick("Par défaut\u00a0: ", "Default: ") + row.controller.format(row.key, row.setting.def) : ""
             customSize: Constants.sizeXs + 3
             color: Theme.muted
         }

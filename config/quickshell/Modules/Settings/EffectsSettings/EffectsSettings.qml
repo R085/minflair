@@ -13,8 +13,8 @@ AppContainer {
         icon: "sparkles"
 
         SettingSpinBox {
-            label: "Global Animation Speed"
-            description: "Control UI transition and fade speed"
+            label: Constants.pick("Vitesse des animations", "Animation speed")
+            description: Constants.pick("Transitions et fondus", "Transitions and fades")
             from: 0
             to: 2
             stepSize: 0.1
@@ -22,7 +22,7 @@ AppContainer {
             suffix: "x"
             decimals: 1
             allowOff: true
-            offText: "Off"
+            offText: Constants.pick("Arrêt", "Off")
             onMoved: (val) => {
                 if (val <= 0.001) {
                     HyprlandService.enableAnimations = false;
@@ -38,18 +38,18 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Compositor Effects"
+        title: Constants.pick("Effets du compositeur", "Compositor effects")
         icon: "hyprland"
 
         SettingSpinBox {
-            label: "Global Opacity"
-            description: "Transparency of windows and shell"
+            label: Constants.pick("Opacité", "Opacity")
+            description: Constants.pick("Fenêtres et shell", "Windows and shell")
             from: 50
             to: 100
             stepSize: 5
             value: HyprlandService.hyprActiveOpacity
             defaultValue: 100
-            suffix: "%"
+            suffix: Constants.pick("\u00a0%", "%")
             onMoved: (val) => {
                 let intVal = Math.round(val);
                 HyprlandService.hyprActiveOpacity = intVal;
@@ -61,8 +61,8 @@ AppContainer {
         }
 
         SettingToggle {
-            label: "Enable Window & Panel Blur"
-            description: "Off by default: blurring the shell surfaces costs frame time on integrated GPUs"
+            label: Constants.pick("Flou des fenêtres et panneaux", "Window & panel blur")
+            description: Constants.pick("Coûteux sur GPU intégré", "Costly on integrated GPUs")
             bindTarget: HyprlandService
             bindProperty: "hyprBlur"
         }
@@ -74,7 +74,7 @@ AppContainer {
             opacity: enabled ? 1 : 0.5
 
             SettingSpinBox {
-                label: "Blur Size"
+                label: Constants.pick("Taille du flou", "Blur size")
                 from: 1
                 to: 15
                 stepSize: 1
@@ -86,7 +86,7 @@ AppContainer {
             }
 
             SettingSpinBox {
-                label: "Blur Passes"
+                label: Constants.pick("Passes du flou", "Blur passes")
                 from: 1
                 to: 10
                 stepSize: 1
@@ -100,7 +100,7 @@ AppContainer {
         }
 
         SettingToggle {
-            label: "Enable Window & Shell Shadows"
+            label: Constants.pick("Ombres des fenêtres et du shell", "Window & shell shadows")
             bindTarget: HyprlandService
             bindProperty: "hyprShadow"
         }
@@ -112,7 +112,7 @@ AppContainer {
             opacity: enabled ? 1 : 0.5
 
             SettingSpinBox {
-                label: "Shadow Range"
+                label: Constants.pick("Portée des ombres", "Shadow range")
                 from: 1
                 to: 60
                 stepSize: 1
@@ -125,7 +125,7 @@ AppContainer {
             }
 
             SettingSpinBox {
-                label: "Shadow Render Power"
+                label: Constants.pick("Intensité des ombres", "Shadow power")
                 from: 1
                 to: 4
                 stepSize: 1

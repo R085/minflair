@@ -132,7 +132,7 @@ Item {
                 id: frameTagText
 
                 anchors.centerIn: parent
-                text: "Display (" + previewRoot.getScreenRatioString() + ")"
+                text: Constants.pick("Écran (", "Display (") + previewRoot.getScreenRatioString() + ")"
                 customSize: Constants.sizeXs
                 font.bold: true
                 color: Theme.bg

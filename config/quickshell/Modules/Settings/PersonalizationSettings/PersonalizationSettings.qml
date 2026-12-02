@@ -26,12 +26,12 @@ AppContainer {
     // are enabled, so the reason is shown when it will not be applied.
     function kittyFontDescription() {
         if (!ComponentService.isEnabled("font-sync"))
-            return "Not applied: the font synchronization component is disabled";
+            return Constants.pick("Non appliquée\u00a0: composant font-sync désactivé", "Not applied: font-sync component off");
 
         if (!ComponentService.isEnabled("kitty"))
-            return "Not applied: the kitty component is disabled";
+            return Constants.pick("Non appliquée\u00a0: composant kitty désactivé", "Not applied: kitty component off");
 
-        return "Font used by the terminal";
+        return Constants.pick("Utilisée par kitty", "Used by kitty");
     }
 
     onShowingDarkChanged: {
@@ -150,12 +150,12 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Color Theme"
+        title: Constants.pick("Thème de couleurs", "Color theme")
         icon: "color-palette"
 
         SettingToggle {
-            label: "Dynamic Colors"
-            description: "Generate color scheme from current wallpaper"
+            label: Constants.pick("Couleurs dynamiques", "Dynamic colors")
+            description: Constants.pick("Tirées du fond d'écran", "From the wallpaper")
             bindTarget: Theme
             bindProperty: "generateFromWallpaper"
             onCheckedChanged: {
@@ -184,8 +184,8 @@ AppContainer {
 
         ColorVariantPicker {
             visible: Theme.generateFromWallpaper && Theme.wallpaperVariants.length > 1
-            label: "Wallpaper Color"
-            description: "Accent color taken from the current wallpaper"
+            label: Constants.pick("Couleur du fond", "Wallpaper color")
+            description: Constants.pick("Accent tiré du fond d'écran", "Accent from the wallpaper")
             variants: Theme.wallpaperVariants
             currentIndex: Theme.wallpaperVariant
             onActivated: (index) => {
@@ -194,8 +194,8 @@ AppContainer {
         }
 
         ThemedSelect {
-            label: "Static Theme"
-            description: "Color scheme when dynamic colors are off"
+            label: Constants.pick("Thème fixe", "Static theme")
+            description: Constants.pick("Sans couleurs dynamiques", "Without dynamic colors")
             enabled: !Theme.generateFromWallpaper
             opacity: enabled ? 1 : 0.5
             model: {
@@ -224,8 +224,8 @@ AppContainer {
         }
 
         SettingToggle {
-            label: "Dark Mode"
-            description: "Use dark variant of the selected theme"
+            label: Constants.pick("Mode sombre", "Dark mode")
+            description: Constants.pick("Variante sombre du thème", "Dark variant of the theme")
             bindTarget: appearanceRoot
             bindProperty: "showingDark"
         }
@@ -233,7 +233,7 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Fonts"
+        title: Constants.pick("Polices", "Fonts")
         icon: "font"
 
         ThemedSelect {
@@ -249,8 +249,8 @@ AppContainer {
                 fontSelect.currentIndex = 0;
             }
 
-            label: "System Font"
-            description: "Global font for GTK, Qt and Shell"
+            label: Constants.pick("Police système", "System font")
+            description: Constants.pick("GTK, Qt et le shell", "GTK, Qt and the shell")
             comboWidth: 260
             searchable: true
             model: appearanceRoot.availableFonts
@@ -287,7 +287,7 @@ AppContainer {
                 kittyFontSelect.currentIndex = 0;
             }
 
-            label: "Terminal Font"
+            label: Constants.pick("Police du terminal", "Terminal font")
             description: appearanceRoot.kittyFontDescription()
             comboWidth: 260
             searchable: true
@@ -313,8 +313,8 @@ AppContainer {
         }
 
         SettingSpinBox {
-            label: "Global Font Scale"
-            description: "Scales fonts across Quickshell, GTK, Qt and the terminals"
+            label: Constants.pick("Échelle du texte", "Font scale")
+            description: Constants.pick("Quickshell, GTK, Qt et terminaux", "Quickshell, GTK, Qt and terminals")
             from: 0.7
             to: 2.5
             stepSize: 0.05

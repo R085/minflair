@@ -61,7 +61,7 @@ AppContainer {
     }
 
     AppGroup {
-        title: "System Information"
+        title: Constants.pick("Système", "System")
         icon: "info"
 
         InfoRow {
@@ -70,7 +70,7 @@ AppContainer {
         }
 
         InfoRow {
-            label: "Host Model"
+            label: Constants.pick("Modèle", "Host model")
             value: root.hostModel
             visible: root.hostModel !== ""
         }
@@ -81,58 +81,58 @@ AppContainer {
         }
 
         InfoRow {
-            label: "Kernel"
-            value: root.kernel
+            label: Constants.pick("Noyau", "Kernel")
+            value: Constants.measure(root.kernel)
         }
 
         InfoRow {
-            label: "Desktop / WM"
-            value: root.wm
+            label: Constants.pick("Bureau / WM", "Desktop / WM")
+            value: Constants.measure(root.wm)
         }
 
         InfoRow {
             label: "Shell"
-            value: root.shell
+            value: Constants.measure(root.shell)
         }
 
         InfoRow {
-            label: "Packages"
-            value: root.packages
+            label: Constants.pick("Paquets", "Packages")
+            value: Constants.measure(root.packages)
         }
 
         InfoRow {
-            label: "Display"
-            value: root.display
+            label: Constants.pick("Écran", "Display")
+            value: Constants.measure(root.display)
         }
 
     }
 
     AppGroup {
-        title: "Hardware Specifications"
+        title: Constants.pick("Matériel", "Hardware")
         icon: "cpu"
 
         InfoRow {
-            label: "Processor"
+            label: Constants.pick("Processeur", "Processor")
             value: root.cpuModel
         }
 
         InfoRow {
-            label: "Cores & Threads"
-            value: root.cpuCores
+            label: Constants.pick("Cœurs et threads", "Cores & threads")
+            value: Constants.measure(root.cpuCores)
         }
 
         InfoRow {
-            label: "Installed Memory"
-            value: root.memTotal
+            label: Constants.pick("Mémoire", "Memory")
+            value: Constants.measure(root.memTotal)
         }
 
         InfoRow {
-            label: "Storage (/)"
-            value: root.diskTotal
+            label: Constants.pick("Stockage (/)", "Storage (/)")
+            value: Constants.measure(root.diskTotal)
         }
 
         InfoRow {
-            label: "Graphics"
+            label: Constants.pick("Graphismes", "Graphics")
             value: root.gpuName
             visible: root.gpuName !== "" && root.gpuName !== "None"
         }
@@ -140,11 +140,11 @@ AppContainer {
     }
 
     AppGroup {
-        title: "System Updates"
+        title: Constants.pick("Mises à jour", "Updates")
         icon: "update"
 
         SettingToggle {
-            label: "Auto-check System Updates"
+            label: Constants.pick("Vérifier automatiquement", "Check automatically")
             bindTarget: UpdateService
             bindProperty: "packageManagerChecksEnabled"
         }
@@ -152,9 +152,9 @@ AppContainer {
         ThemedSelect {
             enabled: UpdateService.packageManagerChecksEnabled
             opacity: enabled ? 1 : 0.5
-            label: "Check Interval"
-            description: "Frequency of update checks"
-            model: ["1 hour", "6 hours", "12 hours", "24 hours"]
+            label: Constants.pick("Intervalle", "Interval")
+            description: Constants.pick("Entre deux vérifications", "Between two checks")
+            model: [1, 6, 12, 24].map((n) => Constants.pick(n + "\u00a0h", n + (n === 1 ? " hour" : " hours")))
             currentIndex: {
                 let val = UpdateService.packageManagerCheckInterval;
                 if (val === 3.6e+06)

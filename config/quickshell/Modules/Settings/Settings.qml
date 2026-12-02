@@ -26,66 +26,67 @@ AppWindow {
     property var pageComponents: [personalizationComp, barSettingsComp, effectsComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, toileComp, searchComp, notificationsComp]
     property int activeTab: 0
     readonly property var navOrder: [0, 8, 1, 11, 2, 3, 9, 5, 6, 4, 10, 7]
+    // Each page's header, in the HUD's language: a short title, what it holds in a few words.
     readonly property var tabMetadata: ({
         "0": {
-            "title": "Appearance",
-            "subtitle": "Themes, dynamic colors, and system typography",
-            "category": "DESKTOP"
+            "title": Constants.pick("Apparence", "Appearance"),
+            "subtitle": Constants.pick("Thèmes, couleurs, polices", "Themes, colors, fonts"),
+            "category": Constants.pick("BUREAU", "DESKTOP")
         },
         "1": {
-            "title": "Desktop Bar",
-            "subtitle": "Configure widgets, layout, style, and bar visibility",
-            "category": "DESKTOP"
+            "title": Constants.pick("Barre", "Bar"),
+            "subtitle": Constants.pick("Style, widgets, horloge", "Style, widgets, clock"),
+            "category": Constants.pick("BUREAU", "DESKTOP")
         },
         "2": {
-            "title": "Visual Effects",
-            "subtitle": "Blur, opacity, window animations, and shadow effects",
-            "category": "DESKTOP"
+            "title": Constants.pick("Effets", "Effects"),
+            "subtitle": Constants.pick("Animations, opacité, flou, ombres", "Animations, opacity, blur, shadows"),
+            "category": Constants.pick("BUREAU", "DESKTOP")
         },
         "3": {
-            "title": "Windows & Display",
-            "subtitle": "Window rules, borders, gaps, and monitor arrangements",
-            "category": "DESKTOP"
+            "title": Constants.pick("Fenêtres et écrans", "Windows & displays"),
+            "subtitle": Constants.pick("Écrans, échelle, marges, bordures", "Monitors, scale, gaps, borders"),
+            "category": Constants.pick("BUREAU", "DESKTOP")
         },
         "4": {
-            "title": "Integrations & Apps",
-            "subtitle": "Default applications, quotes, and GitHub status",
-            "category": "MANAGEMENT"
+            "title": Constants.pick("Intégrations", "Integrations"),
+            "subtitle": Constants.pick("Applis par défaut, citations, GitHub", "Default apps, quotes, GitHub"),
+            "category": Constants.pick("GESTION", "MANAGEMENT")
         },
         "5": {
-            "title": "Mouse & Touchpad",
-            "subtitle": "Cursor speed, acceleration, scrolling, and touchpad gestures",
-            "category": "INPUT & HARDWARE"
+            "title": Constants.pick("Souris et pavé tactile", "Mouse & touchpad"),
+            "subtitle": Constants.pick("Pointeur, défilement, curseur", "Pointer, scrolling, cursor"),
+            "category": Constants.pick("SAISIE", "INPUT")
         },
         "6": {
-            "title": "Keyboard & Clipboard",
-            "subtitle": "Keyboard layouts, repeat delay, and clipboard history",
-            "category": "INPUT & HARDWARE"
+            "title": Constants.pick("Clavier et presse-papiers", "Keyboard & clipboard"),
+            "subtitle": Constants.pick("Dispositions, historique", "Layouts, history"),
+            "category": Constants.pick("SAISIE", "INPUT")
         },
         "7": {
-            "title": "About System",
-            "subtitle": "Hardware specifications, kernel, and software environment",
-            "category": "ABOUT"
+            "title": Constants.pick("Système", "System"),
+            "subtitle": Constants.pick("Matériel, logiciels, mises à jour", "Hardware, software, updates"),
+            "category": Constants.pick("À PROPOS", "ABOUT")
         },
         "8": {
-            "title": "Wallpaper",
-            "subtitle": "Screen crop preview, scaling modes, transitions, and shuffle",
-            "category": "DESKTOP"
+            "title": Constants.pick("Fond d'écran", "Wallpaper"),
+            "subtitle": Constants.pick("Cadrage, rotation, transitions", "Framing, shuffle, transitions"),
+            "category": Constants.pick("BUREAU", "DESKTOP")
         },
         "9": {
             "title": "Toile",
-            "subtitle": "Le canevas infini : réglages donnés par Toile, appliqués à l'instant",
+            "subtitle": Constants.pick("Canevas infini, appliqué à l'instant", "Infinite canvas, applied live"),
             "category": "TOILE"
         },
         "10": {
-            "title": FileSearchService.lang === "fr" ? "Recherche" : "Search",
-            "subtitle": FileSearchService.lang === "fr" ? "Les dossiers que le menu démarrer fouille, et son index" : "The folders the start menu searches, and its index",
-            "category": "MANAGEMENT"
+            "title": Constants.pick("Recherche", "Search"),
+            "subtitle": Constants.pick("Dossiers et index du menu démarrer", "Start menu folders and index"),
+            "category": Constants.pick("GESTION", "MANAGEMENT")
         },
         "11": {
             "title": "Notifications",
-            "subtitle": FileSearchService.lang === "fr" ? "Le temps restant sous les bulles" : "The time left under the bubbles",
-            "category": "DESKTOP"
+            "subtitle": Constants.pick("Temps restant des bulles", "Bubbles' time left"),
+            "category": Constants.pick("BUREAU", "DESKTOP")
         }
     })
     readonly property var currentTabMeta: tabMetadata[activeTab] || tabMetadata[0]

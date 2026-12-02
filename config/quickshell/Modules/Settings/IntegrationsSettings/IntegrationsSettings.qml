@@ -8,7 +8,7 @@ AppContainer {
     id: root
 
     AppGroup {
-        title: "Default Applications"
+        title: Constants.pick("Applications par défaut", "Default apps")
         icon: "star"
 
         ThemedSelect {
@@ -23,8 +23,8 @@ AppContainer {
                 playerSelect.currentIndex = idx !== -1 ? idx : 0;
             }
 
-            label: "Default Music Player"
-            description: "Used by media widgets"
+            label: Constants.pick("Lecteur de musique", "Music player")
+            description: Constants.pick("Pour les widgets de musique", "For the media widgets")
             model: {
                 let players = ["none"];
                 for (let i = 0; i < MprisService.availablePlayers.length; i++) {
@@ -61,13 +61,13 @@ AppContainer {
             }
             textMap: {
                 let map = {
-                    "none": "None"
+                    "none": Constants.pick("Aucun", "None")
                 };
                 for (let i = 0; i < MprisService.availablePlayers.length; i++) {
                     let p = MprisService.availablePlayers[i];
                     map[p.id] = p.name;
                 }
-                map["custom"] = "Custom Command";
+                map["custom"] = Constants.pick("Commande perso", "Custom command");
                 return map;
             }
             iconMap: {
@@ -105,7 +105,7 @@ AppContainer {
 
             ThemedTextField {
                 Layout.fillWidth: true
-                placeholderText: "Command to launch music player..."
+                placeholderText: Constants.pick("Commande du lecteur…", "Player command…")
                 text: SettingsService.musicPlayerCommand
                 onEditingFinished: {
                     SettingsService.musicPlayerCommand = text;
@@ -117,8 +117,8 @@ AppContainer {
         ThemedSelect {
             id: browserSelect
 
-            label: "Default Browser"
-            description: "Used by launcher web search"
+            label: Constants.pick("Navigateur", "Browser")
+            description: Constants.pick("Pour la recherche web du lanceur", "For the launcher's web search")
             model: {
                 let browsers = ["system"];
                 for (let i = 0; i < SettingsService.availableBrowsers.length; i++) browsers.push(SettingsService.availableBrowsers[i].id)
@@ -133,7 +133,7 @@ AppContainer {
             }
             textMap: {
                 let map = {
-                    "system": "System default"
+                    "system": Constants.pick("Celui du système", "System default")
                 };
                 for (let i = 0; i < SettingsService.availableBrowsers.length; i++) {
                     let browser = SettingsService.availableBrowsers[i];
@@ -150,12 +150,12 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Quotes"
+        title: Constants.pick("Citations", "Quotes")
         icon: "quote"
 
         ThemedSelect {
-            label: "Quote Category"
-            description: "Used by quote widget"
+            label: Constants.pick("Catégorie de citations", "Quote category")
+            description: Constants.pick("Pour le widget de citations", "For the quote widget")
             model: QuoteService.categories
             currentIndex: {
                 let idx = model.indexOf(SettingsService.quoteCategory);
@@ -169,7 +169,7 @@ AppContainer {
     }
 
     AppGroup {
-        title: "GitHub Integration"
+        title: "GitHub"
         icon: "github"
         showDividers: false
 
@@ -177,7 +177,7 @@ AppContainer {
             Layout.fillWidth: true
 
             ThemedText {
-                text: "GitHub Username"
+                text: Constants.pick("Nom d'utilisateur GitHub", "GitHub username")
             }
 
             ThemedTextField {
@@ -195,7 +195,7 @@ AppContainer {
             Layout.fillWidth: true
 
             ThemedText {
-                text: "GitHub Personal Access Token"
+                text: Constants.pick("Jeton d'accès GitHub", "GitHub access token")
             }
 
             ThemedTextField {

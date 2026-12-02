@@ -72,12 +72,12 @@ AppContainer {
     Component.onCompleted: refreshMonitors()
 
     AppGroup {
-        title: "Monitors"
+        title: Constants.pick("Écrans", "Monitors")
         icon: "monitor"
 
         ThemedText {
             visible: windowRoot.monitors.length === 0
-            text: "No active monitors detected."
+            text: Constants.pick("Aucun écran actif", "No active monitors")
             customSize: Constants.sizeXs + 3
             color: Theme.muted
         }
@@ -87,7 +87,7 @@ AppContainer {
 
             delegate: ThemedSelect {
                 label: modelData.name
-                description: modelData.description !== "" ? modelData.description : "Resolution and refresh rate"
+                description: modelData.description !== "" ? modelData.description : Constants.pick("Définition et fréquence", "Resolution and refresh rate")
                 comboWidth: 260
                 model: modelData.modes
                 currentIndex: modelData.currentIndex
@@ -106,23 +106,23 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Display Scaling"
+        title: Constants.pick("Mise à l'échelle", "Display scaling")
         icon: "monitor"
 
         SettingSegmented {
-            label: "Hyprland Monitor Scale"
-            description: "Global Wayland display scaling"
+            label: Constants.pick("Échelle des écrans", "Monitor scale")
+            description: Constants.pick("Pour tout Wayland", "Global Wayland scaling")
             model: [{
-                "text": "100%",
+                "text": Constants.pick("100\u00a0%", "100%"),
                 "value": 1
             }, {
-                "text": "125%",
+                "text": Constants.pick("125\u00a0%", "125%"),
                 "value": 1.25
             }, {
-                "text": "150%",
+                "text": Constants.pick("150\u00a0%", "150%"),
                 "value": 1.5
             }, {
-                "text": "200%",
+                "text": Constants.pick("200\u00a0%", "200%"),
                 "value": 2
             }]
             currentValue: SettingsService.hyprScale
@@ -146,11 +146,11 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Window Geometry & Tiling"
+        title: Constants.pick("Géométrie des fenêtres", "Window geometry")
         icon: "window"
 
         SettingSpinBox {
-            label: "Window Rounding"
+            label: Constants.pick("Arrondi des fenêtres", "Window rounding")
             from: 0
             to: 40
             stepSize: 1
@@ -163,8 +163,8 @@ AppContainer {
         }
 
         SettingSpinBox {
-            label: "Gaps In"
-            description: "Modifying this may break the Convex Style layout"
+            label: Constants.pick("Marges intérieures", "Inner gaps")
+            description: Constants.pick("Peut casser la barre Convex", "May break the Convex bar")
             from: 0
             to: 20
             stepSize: 1
@@ -177,8 +177,8 @@ AppContainer {
         }
 
         SettingSpinBox {
-            label: "Gaps Out"
-            description: "Modifying this may break the Convex Style layout"
+            label: Constants.pick("Marges extérieures", "Outer gaps")
+            description: Constants.pick("Peut casser la barre Convex", "May break the Convex bar")
             from: 0
             to: 40
             stepSize: 1
@@ -191,7 +191,7 @@ AppContainer {
         }
 
         SettingSpinBox {
-            label: "Border Size"
+            label: Constants.pick("Épaisseur des bordures", "Border size")
             from: 0
             to: 10
             stepSize: 1

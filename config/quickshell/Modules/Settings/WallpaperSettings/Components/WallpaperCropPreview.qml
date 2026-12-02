@@ -122,7 +122,7 @@ Card {
                 Layout.fillWidth: true
 
                 ThemedText {
-                    text: "Display Wallpaper Preview"
+                    text: Constants.pick("Aperçu à l'écran", "Display preview")
                     font.bold: true
                     customSize: Constants.sizeSm
                     color: Theme.fg
@@ -131,15 +131,15 @@ Card {
                 ThemedText {
                     text: {
                         if (!root.isCropMode)
-                            return "Full wallpaper fitting (" + HyprlandService.wpResizeMode + " mode)";
+                            return Constants.pick("Fond entier (mode " + HyprlandService.wpResizeMode + ")", "Whole wallpaper (" + HyprlandService.wpResizeMode + " mode)");
 
                         if (root.isWider)
-                            return "Ultrawide image on " + root.getScreenRatioString() + " display. Drag or click to change visible section.";
+                            return Constants.pick("Image large sur écran " + root.getScreenRatioString() + "\u00a0: glisser pour cadrer", "Wide image on a " + root.getScreenRatioString() + " display: drag to frame");
 
                         if (root.isTaller)
-                            return "Portrait image on " + root.getScreenRatioString() + " display. Drag or click to change visible section.";
+                            return Constants.pick("Image en hauteur sur écran " + root.getScreenRatioString() + "\u00a0: glisser pour cadrer", "Tall image on a " + root.getScreenRatioString() + " display: drag to frame");
 
-                        return "Wallpaper matches your display resolution perfectly (" + root.getScreenRatioString() + ").";
+                        return Constants.pick("Même format que l'écran (" + root.getScreenRatioString() + ")", "Same ratio as the display (" + root.getScreenRatioString() + ")");
                     }
                     customSize: Constants.sizeXs + 2
                     color: Theme.muted

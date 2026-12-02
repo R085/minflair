@@ -13,7 +13,7 @@ AppContainer {
     id: wallpaperRoot
 
     AppGroup {
-        title: "Screen Framing & Cropping"
+        title: Constants.pick("Cadrage", "Framing")
         icon: "picture-spark"
         showDividers: false
 
@@ -22,16 +22,16 @@ AppContainer {
         }
 
         SettingSegmented {
-            label: "Scaling Mode"
-            description: "How wallpapers adapt across different aspect ratios"
+            label: Constants.pick("Mise à l'échelle", "Scaling")
+            description: Constants.pick("Selon le format de l'écran", "Across aspect ratios")
             model: [{
-                "text": "Crop (Fill)",
+                "text": Constants.pick("Rogner", "Crop"),
                 "value": "crop"
             }, {
-                "text": "Fit",
+                "text": Constants.pick("Ajuster", "Fit"),
                 "value": "fit"
             }, {
-                "text": "Stretch",
+                "text": Constants.pick("Étirer", "Stretch"),
                 "value": "stretch"
             }]
             currentValue: HyprlandService.wpResizeMode
@@ -43,11 +43,11 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Automation & Transitions"
+        title: Constants.pick("Rotation et transitions", "Shuffle & transitions")
         icon: "sparkles"
 
         SettingToggle {
-            label: "Auto-shuffle Wallpapers"
+            label: Constants.pick("Changer de fond automatiquement", "Shuffle wallpapers")
             bindTarget: HyprlandService
             bindProperty: "wpAutoShuffle"
         }
@@ -55,12 +55,12 @@ AppContainer {
         SettingSpinBox {
             enabled: HyprlandService.wpAutoShuffle
             opacity: enabled ? 1 : 0.5
-            label: "Shuffle Interval"
+            label: Constants.pick("Intervalle", "Interval")
             from: 1
             to: 60
             stepSize: 1
             value: HyprlandService.wpShuffleInterval
-            suffix: " min"
+            suffix: Constants.pick("\u00a0min", " min")
             decimals: 0
             onMoved: (val) => {
                 HyprlandService.wpShuffleInterval = Math.round(val);
@@ -68,8 +68,16 @@ AppContainer {
         }
 
         ThemedSelect {
-            label: "Transition Type"
+            label: "Transition"
             model: ["none", "grow", "fade", "wipe", "wave", "random"]
+            textMap: ({
+                "none": Constants.pick("Aucune", "None"),
+                "grow": Constants.pick("Croissance", "Grow"),
+                "fade": Constants.pick("Fondu", "Fade"),
+                "wipe": Constants.pick("Balayage", "Wipe"),
+                "wave": Constants.pick("Vague", "Wave"),
+                "random": Constants.pick("Au hasard", "Random")
+            })
             currentIndex: {
                 if (!HyprlandService.wpEnableTransitions)
                     return 0;
@@ -89,8 +97,19 @@ AppContainer {
         }
 
         ThemedSelect {
-            label: "Transition Position"
+            label: Constants.pick("Origine de la transition", "Transition origin")
             model: ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]
+            textMap: ({
+                "top-left": Constants.pick("En haut à gauche", "Top left"),
+                "top": Constants.pick("En haut", "Top"),
+                "top-right": Constants.pick("En haut à droite", "Top right"),
+                "left": Constants.pick("À gauche", "Left"),
+                "center": Constants.pick("Au centre", "Center"),
+                "right": Constants.pick("À droite", "Right"),
+                "bottom-left": Constants.pick("En bas à gauche", "Bottom left"),
+                "bottom": Constants.pick("En bas", "Bottom"),
+                "bottom-right": Constants.pick("En bas à droite", "Bottom right")
+            })
             currentIndex: {
                 let idx = model.indexOf(HyprlandService.wpTransitionPos);
                 return idx !== -1 ? idx : 4;
@@ -117,15 +136,15 @@ AppContainer {
             opacity: enabled ? 1 : 0.5
 
             SettingSegmented {
-                label: "Transition Speed"
+                label: Constants.pick("Vitesse", "Speed")
                 model: [{
-                    "text": "Slow",
+                    "text": Constants.pick("Lente", "Slow"),
                     "value": 60
                 }, {
-                    "text": "Normal",
+                    "text": Constants.pick("Normale", "Normal"),
                     "value": 120
                 }, {
-                    "text": "Fast",
+                    "text": Constants.pick("Rapide", "Fast"),
                     "value": 180
                 }, {
                     "text": "Ultra",
@@ -141,7 +160,7 @@ AppContainer {
             }
 
             SettingSegmented {
-                label: "Transition Frame Rate"
+                label: Constants.pick("Images par seconde", "Frame rate")
                 model: [{
                     "text": "30",
                     "value": 30
@@ -166,7 +185,7 @@ AppContainer {
             }
 
             ThemedSlider {
-                label: "Transition Angle"
+                label: "Angle"
                 from: 0
                 to: 360
                 stepSize: 10

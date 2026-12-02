@@ -17,7 +17,7 @@ SettingRowTemplate {
     property string suffix: ""
     property int decimals: 0
     property bool allowOff: false
-    property string offText: "Off"
+    property string offText: Constants.pick("Arrêt", "Off")
 
     signal moved(real val)
 

@@ -48,12 +48,12 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Pointer & DPI"
+        title: Constants.pick("Pointeur", "Pointer")
         icon: "cursor"
 
         SettingSpinBox {
-            label: "Pointer Sensitivity (DPI Speed)"
-            description: "Relative speed of the mouse pointer (-1.0 slow to 1.0 fast)"
+            label: Constants.pick("Sensibilité du pointeur", "Pointer sensitivity")
+            description: Constants.pick("De -1 (lent) à 1 (rapide)", "From -1 (slow) to 1 (fast)")
             from: -1
             to: 1
             stepSize: 0.05
@@ -66,13 +66,13 @@ AppContainer {
         }
 
         SettingSegmented {
-            label: "Acceleration Profile"
-            description: "Flat disables acceleration for consistent 1:1 hardware tracking"
+            label: Constants.pick("Accélération", "Acceleration")
+            description: Constants.pick("Linéaire\u00a0: sans accélération, 1:1", "Flat: no acceleration, 1:1")
             model: [{
-                "text": "Flat (Raw 1:1)",
+                "text": Constants.pick("Linéaire (1:1)", "Flat (1:1)"),
                 "value": "flat"
             }, {
-                "text": "Adaptive",
+                "text": Constants.pick("Adaptative", "Adaptive"),
                 "value": "adaptive"
             }]
             currentValue: HyprlandService.mouseAccelProfile === "flat" ? "flat" : "adaptive"
@@ -82,8 +82,8 @@ AppContainer {
         }
 
         SettingToggle {
-            label: "Left-Handed Mouse"
-            description: "Swap primary left and right click buttons"
+            label: Constants.pick("Souris pour gaucher", "Left-handed mouse")
+            description: Constants.pick("Inverser les boutons gauche et droit", "Swap left and right buttons")
             bindTarget: HyprlandService
             bindProperty: "mouseLeftHanded"
         }
@@ -91,19 +91,19 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Scrolling & Navigation"
+        title: Constants.pick("Défilement", "Scrolling")
         icon: "reload"
 
         SettingToggle {
-            label: "Natural Scrolling"
-            description: "Invert scroll wheel direction"
+            label: Constants.pick("Défilement naturel", "Natural scrolling")
+            description: Constants.pick("Inverser le sens de la molette", "Invert the wheel")
             bindTarget: HyprlandService
             bindProperty: "mouseNaturalScroll"
         }
 
         SettingSpinBox {
-            label: "Scroll Speed Factor"
-            description: "Multiplier for mouse scroll wheel velocity"
+            label: Constants.pick("Vitesse de défilement", "Scroll speed")
+            description: Constants.pick("Multiplie la vitesse de la molette", "Wheel speed multiplier")
             from: 0.2
             to: 3
             stepSize: 0.1
@@ -119,7 +119,7 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Cursor & Focus"
+        title: Constants.pick("Curseur et focus", "Cursor & focus")
         icon: "cursor"
 
         ThemedSelect {
@@ -134,8 +134,8 @@ AppContainer {
                 }
             }
 
-            label: "Cursor Theme"
-            description: "System-wide mouse pointer theme"
+            label: Constants.pick("Thème du curseur", "Cursor theme")
+            description: Constants.pick("Pour tout le système", "System-wide")
             comboWidth: 260
             searchable: true
             model: root.availableCursors
@@ -159,8 +159,8 @@ AppContainer {
         }
 
         SettingSegmented {
-            label: "Cursor Size"
-            description: "Size of the mouse cursor in pixels"
+            label: Constants.pick("Taille du curseur", "Cursor size")
+            description: Constants.pick("En pixels", "In pixels")
             model: [{
                 "text": "24",
                 "value": 24
@@ -181,14 +181,14 @@ AppContainer {
         }
 
         SettingSpinBox {
-            label: "Hide Cursor Timeout"
-            description: "Seconds before idle cursor disappears (0 to keep visible)"
+            label: Constants.pick("Masquer le curseur après", "Hide cursor after")
+            description: Constants.pick("Secondes d'inactivité (0\u00a0: jamais)", "Idle seconds (0: never)")
             from: 0
             to: 60
             stepSize: 1
             decimals: 0
             allowOff: true
-            offText: "Never"
+            offText: Constants.pick("Jamais", "Never")
             suffix: "s"
             value: HyprlandService.cursorInactiveTimeout
             defaultValue: 5
@@ -198,13 +198,13 @@ AppContainer {
         }
 
         SettingSegmented {
-            label: "Window Focus Behavior"
-            description: "Whether window focus follows cursor movement or requires click"
+            label: Constants.pick("Focus des fenêtres", "Window focus")
+            description: Constants.pick("Suit le pointeur ou au clic", "Follows the pointer or on click")
             model: [{
-                "text": "Follow Mouse",
+                "text": Constants.pick("Suit le pointeur", "Follow mouse"),
                 "value": 1
             }, {
-                "text": "Click to Focus",
+                "text": Constants.pick("Au clic", "Click to focus"),
                 "value": 0
             }]
             currentValue: HyprlandService.mouseFollowMouse
@@ -214,8 +214,8 @@ AppContainer {
         }
 
         SettingToggle {
-            label: "Disable Cursor Warping"
-            description: "Stop the cursor from jumping to the center of a window when it opens"
+            label: Constants.pick("Ne pas déplacer le curseur", "No cursor warping")
+            description: Constants.pick("Pas de saut au centre d'une fenêtre qui s'ouvre", "No jump to a new window's center")
             bindTarget: HyprlandService
             bindProperty: "cursorNoWarps"
         }
@@ -223,26 +223,26 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Touchpad"
+        title: Constants.pick("Pavé tactile", "Touchpad")
         icon: "touchpad"
 
         SettingToggle {
-            label: "Tap to Click"
-            description: "Tap the surface with one finger to click"
+            label: Constants.pick("Toucher pour cliquer", "Tap to click")
+            description: Constants.pick("Un doigt touche, un clic", "One-finger tap clicks")
             bindTarget: HyprlandService
             bindProperty: "touchpadTapToClick"
         }
 
         SettingToggle {
-            label: "Touchpad Natural Scroll"
-            description: "Two-finger scrolling moves content in finger direction"
+            label: Constants.pick("Défilement naturel du pavé", "Touchpad natural scroll")
+            description: Constants.pick("Le contenu suit les doigts", "Content follows the fingers")
             bindTarget: HyprlandService
             bindProperty: "touchpadNaturalScroll"
         }
 
         SettingToggle {
-            label: "Disable While Typing"
-            description: "Prevent accidental touchpad clicks while typing on keyboard"
+            label: Constants.pick("Couper pendant la frappe", "Disable while typing")
+            description: Constants.pick("Évite les clics involontaires", "Avoids accidental clicks")
             bindTarget: HyprlandService
             bindProperty: "touchpadDisableWhileTyping"
         }

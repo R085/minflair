@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import qs.Core
 import qs.Core.Services
 import "../../../config/quickshell/Modules/Settings/ToileSettings"
 import "../../../config/quickshell/Core/Utils/toile_prefs.js" as Prefs
@@ -56,7 +57,13 @@ Item {
         name: "ToileSettings"
         when: windowShown
 
+        // The stand-in's language is the tests' (English) for the other files.
+        function cleanupTestCase() {
+            Constants.lang = "en";
+        }
+
         function init() {
+            Constants.lang = "fr";
             ToileService.available = true;
             ToileService.answer = true;
             ToileService.calls = [];
@@ -117,6 +124,15 @@ Item {
             compare(c.format("nope", 1), "");
         }
 
+        function test_english_session() {
+            Constants.lang = "en";
+            let c = createTemporaryObject(factory, scene, { "active": true });
+            compare(c.format("pan_speed", 1.5), "1.50");
+            compare(c.format("pan_inertia", true), "on");
+            ToileService.settings = [];
+            compare(c.message, "Toile has no settings to offer.");
+        }
+
         function test_page_rows_bind_their_setting() {
             let page = createTemporaryObject(pageFactory, scene);
             let rows = scene.collect(page, "toileSettingRow");
@@ -165,9 +181,9 @@ Item {
             verify(!c.canRetry);
             ToileService.available = true;
             ToileService.settingsStatus = "unsupported";
-            verify(c.message.indexOf("Mettez Toile à jour") !== -1, c.message);
+            verify(c.message.indexOf("mettez-le à jour") !== -1, c.message);
             ToileService.settingsStatus = "outdated";
-            verify(c.message.indexOf("toile plus récent") !== -1, c.message);
+            verify(c.message.indexOf("trop ancien") !== -1, c.message);
             verify(c.message.indexOf("relancez la session bêta") !== -1, c.message);
             verify(!c.canRetry, "a retry would get the same toile");
             ToileService.settingsStatus = "error";

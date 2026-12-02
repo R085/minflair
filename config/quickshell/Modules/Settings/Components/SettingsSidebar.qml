@@ -13,18 +13,18 @@ AppSidebar {
 
     signal tabClicked(int index)
 
-    title: "SETTINGS"
-    subtitle: "PREFERENCES & CUSTOMIZATION"
+    title: Constants.pick("RÉGLAGES", "SETTINGS")
+    subtitle: Constants.pick("PRÉFÉRENCES", "PREFERENCES")
 
     // Section 1: DESKTOP
     SidebarSectionLabel {
-        text: "DESKTOP"
+        text: Constants.pick("BUREAU", "DESKTOP")
     }
 
     // Appearance (Tab 0)
     SidebarNavItem {
         iconName: "color-palette"
-        labelText: "Appearance"
+        labelText: Constants.pick("Apparence", "Appearance")
         isActive: sidebarRoot.activeTab === 0
         onRowClicked: sidebarRoot.tabClicked(0)
     }
@@ -32,7 +32,7 @@ AppSidebar {
     // Wallpaper (Tab 8)
     SidebarNavItem {
         iconName: "picture"
-        labelText: "Wallpaper"
+        labelText: Constants.pick("Fond d'écran", "Wallpaper")
         isActive: sidebarRoot.activeTab === 8
         onRowClicked: sidebarRoot.tabClicked(8)
     }
@@ -40,7 +40,7 @@ AppSidebar {
     // Desktop Bar (Tab 1)
     SidebarNavItem {
         iconName: "bar"
-        labelText: "Desktop Bar"
+        labelText: Constants.pick("Barre", "Bar")
         isActive: sidebarRoot.activeTab === 1
         onRowClicked: sidebarRoot.tabClicked(1)
     }
@@ -56,7 +56,7 @@ AppSidebar {
     // Visual Effects (Tab 2)
     SidebarNavItem {
         iconName: "sparkles"
-        labelText: "Visual Effects"
+        labelText: Constants.pick("Effets", "Effects")
         isActive: sidebarRoot.activeTab === 2
         onRowClicked: sidebarRoot.tabClicked(2)
     }
@@ -64,7 +64,7 @@ AppSidebar {
     // Windows & Display (Tab 3)
     SidebarNavItem {
         iconName: "monitor"
-        labelText: "Windows & Display"
+        labelText: Constants.pick("Fenêtres et écrans", "Windows & displays")
         isActive: sidebarRoot.activeTab === 3
         onRowClicked: sidebarRoot.tabClicked(3)
     }
@@ -85,14 +85,14 @@ AppSidebar {
 
     // Section 2: INPUT & HARDWARE
     SidebarSectionLabel {
-        text: "INPUT & HARDWARE"
+        text: Constants.pick("SAISIE", "INPUT")
         sectionTopMargin: Constants.sizeSm
     }
 
     // Mouse & Touchpad (Tab 5)
     SidebarNavItem {
         iconName: "cursor"
-        labelText: "Mouse & Touchpad"
+        labelText: Constants.pick("Souris et pavé tactile", "Mouse & touchpad")
         isActive: sidebarRoot.activeTab === 5
         onRowClicked: sidebarRoot.tabClicked(5)
     }
@@ -100,21 +100,21 @@ AppSidebar {
     // Keyboard & Clipboard (Tab 6)
     SidebarNavItem {
         iconName: "keyboard"
-        labelText: "Keyboard & Clipboard"
+        labelText: Constants.pick("Clavier et presse-papiers", "Keyboard & clipboard")
         isActive: sidebarRoot.activeTab === 6
         onRowClicked: sidebarRoot.tabClicked(6)
     }
 
     // Section 3: MANAGEMENT
     SidebarSectionLabel {
-        text: "MANAGEMENT"
+        text: Constants.pick("GESTION", "MANAGEMENT")
         sectionTopMargin: Constants.sizeSm
     }
 
     // Integrations & Apps (Tab 4)
     SidebarNavItem {
         iconName: "apps"
-        labelText: "Integrations & Apps"
+        labelText: Constants.pick("Intégrations", "Integrations")
         isActive: sidebarRoot.activeTab === 4
         onRowClicked: sidebarRoot.tabClicked(4)
     }
@@ -122,21 +122,21 @@ AppSidebar {
     // Search (Tab 10): the start menu's folders and index
     SidebarNavItem {
         iconName: "search"
-        labelText: FileSearchService.lang === "fr" ? "Recherche" : "Search"
+        labelText: Constants.pick("Recherche", "Search")
         isActive: sidebarRoot.activeTab === 10
         onRowClicked: sidebarRoot.tabClicked(10)
     }
 
     // Section 4: ABOUT
     SidebarSectionLabel {
-        text: "ABOUT"
+        text: Constants.pick("À PROPOS", "ABOUT")
         sectionTopMargin: Constants.sizeSm
     }
 
     // About System (Tab 7 - System Info)
     SidebarNavItem {
         iconName: "info"
-        labelText: "About System"
+        labelText: Constants.pick("Système", "System")
         isActive: sidebarRoot.activeTab === 7
         onRowClicked: sidebarRoot.tabClicked(7)
     }
