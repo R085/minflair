@@ -290,6 +290,20 @@ Item {
             interactiveView.view = { x: -1000, y: -500, zoom: 0.25, w: 1920, h: 1080 };
         }
 
+        // Review r9-parked R1: a change that is no camera movement (a new name, the field
+        // closing) moves the pill's input at once, never through an empty region.
+        function test_a_new_name_moves_the_input_at_once() {
+            interactiveView.shown = true;
+            const r = settledRect(1);
+            wait(100);
+            inputSpy.clear();
+            interactiveView.names = ["Mails", "", "", "", "", "", "", "", ""];
+            tryVerify(() => interactiveView.inputRects[0] && interactiveView.inputRects[0].w > r.w, 200, "wider at once");
+            compare(inputSpy.count, 1, "one change, no empty region between");
+            interactiveView.names = [];
+            wait(100);
+        }
+
         function test_without_names_a_click_goes_at_once() {
             interactiveView.shown = true;
             interactiveView.canRename = false;

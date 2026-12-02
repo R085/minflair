@@ -25,8 +25,10 @@ import "overview_badge.js" as Badge
 // double-click never goes there first. A pill is exactly its capsule, on whole pixels: what takes
 // the click is what is drawn.
 // The pills take input once they stay put (`inputRects`, `settleMs` after the camera's last move;
-// none while it moves: a click there is toile's, on that workspace's view): their boxes change at
-// most once per event-loop turn (`badgeRects`), the layer's input region twice per movement.
+// none while it moves): their boxes change at most once per event-loop turn (`badgeRects`), the
+// layer's input region twice per camera movement, once for any other change (a name, the field).
+// While the camera moves and just after, a click on a pill is toile's: the window under it if
+// there is one (it zooms onto that window), else that workspace's view.
 //
 // It morphs in when `shown` turns on: each outline grows from its centre and fades in, one after
 // the other in their order (`appear`, instant with the animations off), and back out when it
@@ -63,8 +65,10 @@ Item {
     // What the layer takes as input: the boxes once they stay put, none while they move; while a
     // name is edited, the boxes as they are.
     property var inputRects: [null, null, null, null, null, null, null, null, null]
-    readonly property int settleMs: 120
+    readonly property int settleMs: 50
     property var _pending: null
+    // When the camera last moved (ms).
+    property real _movedAt: 0
     // 0 -> 1 as the places appear.
     property real appear: 0
     readonly property var places: (root.scene && root.scene.places) ? root.scene.places : []
@@ -101,7 +105,9 @@ Item {
             return ;
 
         root.badgeRects = next;
-        if (root.editing !== 0) {
+        const moving = Date.now() - root._movedAt < root.settleMs;
+        // A name, the field, a pill shown or gone: at once (one change).
+        if (root.editing !== 0 || !moving) {
             root.inputRects = next;
             return ;
         }
@@ -184,6 +190,7 @@ Item {
             root.endEditing(false, "");
         }
     }
+    onViewChanged: root._movedAt = Date.now()
     onInteractiveChanged: {
         if (!root.interactive) {
             clickTimer.stop();
