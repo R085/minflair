@@ -88,6 +88,8 @@ Item {
     readonly property bool _visible: sidebarWindow._visible
     // Where its panel takes input (SidebarWindow.maskRect), or null.
     readonly property var maskRect: sidebarWindow.maskRect
+    // Its shape while it shows (SidebarWindow.silhouette), or null.
+    readonly property var silhouette: sidebarWindow.silhouette
     // Its widest panel (the control centre, the notification centre, a tray menu), whichever shows:
     // its layer holds that much while any of them shows, so that a switch never resizes it.
     readonly property int maxPanelWidth: Math.max(ccContent.implicitWidth > 0 ? ccContent.implicitWidth : 500, ncContent.implicitWidth > 0 ? ncContent.implicitWidth : 400, 300) + sidebarWindow.contentPadding * 2

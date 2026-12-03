@@ -13,6 +13,8 @@ Item {
     readonly property bool _visible: contentLoader.item ? contentLoader.item._visible : false
     // Where its panel takes input (SidebarWindow.maskRect), or null.
     readonly property var maskRect: contentLoader.item ? contentLoader.item.maskRect : null
+    // Its shape while it shows (SidebarWindow.silhouette), or null.
+    readonly property var silhouette: contentLoader.item ? contentLoader.item.silhouette : null
     // The panel open, in the screen's coordinates (SidebarWindow.openRect, its target width), or
     // null: for a host that sizes a layer for it.
     readonly property var openRect: contentLoader.item ? contentLoader.item.openRect : null

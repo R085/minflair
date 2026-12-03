@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../../../../Core/Utils/HudLayer.js" as Hud
@@ -16,6 +17,11 @@ import "../../../../Core/Utils/HudLayer.js" as Hud
 // never for the bar, a bubble or a panel. With Hyprland's shadows the band casts its own, from a
 // source widened past its box on the sides where another band goes on (the frame's path continues
 // there): near a cut the shadow is the whole frame's, as the single layer's group shadow was.
+//
+// The panels and the map lie under the bands (as under the single layer's frame): the band's shadow
+// never falls on them (decision 3, as under the single layer's one group shadow). While one of
+// their shapes (`silhouettes`) reaches this band's box, its shadow is cut out where they are and
+// the frame drawn there plain (only then, and only with Hyprland's shadows: nothing more at rest).
 //
 // Its input: the frame's bands within its box (a click there is the HUD's), none while the outside
 // catcher is up (a click on a band then closes the panel, as beside it). Never hidden (a hidden
@@ -51,6 +57,20 @@ PanelWindow {
     property real shadowBlurMax: 0
     // The room a shadow takes past what casts it: the source is widened by it.
     property real shadowRoom: 0
+    // The shapes of the panels and the map that show ({x, y, w, h, path}, ConvexPanels.silhouettes).
+    property var silhouettes: []
+    // Those that reach this band's box (and its shadow's room), while its shadow is on.
+    readonly property var _cuts: {
+        if (!root.shadowOn || !root.silhouettes)
+            return [];
+
+        const m = root.shadowRoom, x0 = root.originX - m, y0 = root.originY - m;
+        const x1 = root.originX + root.width + m, y1 = root.originY + root.height + m;
+        return root.silhouettes.filter((c) => {
+            return c && c.x < x1 && c.x + c.w > x0 && c.y < y1 && c.y + c.h > y0;
+        });
+    }
+    readonly property bool _cutting: root._cuts.length > 0
     // The frame's inner radius (ConvexFrameBezel's), for its owner.
     readonly property int frameRadius: bezel.innerRadius
     // A full-size item of the screen in this layer, for a zone that lives on this band (the minimap's
@@ -102,12 +122,26 @@ PanelWindow {
     // The band's pixels and its shadow: the frame laid out on the screen, in an item widened past the
     // layer's box where the frame goes on (the window cuts what is past it).
     Item {
-        id: group
+        id: shadowCut
 
         x: 0
         y: -root._up
         width: root.width
         height: root.height + root._up + root._down
+        layer.enabled: root._cutting
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskInverted: true
+            maskSource: silhouetteMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0
+        }
+
+    Item {
+        id: group
+
+        width: parent.width
+        height: parent.height
         opacity: root.contentOpacity
         visible: opacity > 0.001
         layer.enabled: root.shadowOn
@@ -139,6 +173,82 @@ PanelWindow {
             shadowBlur: 1
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
+        }
+
+    }
+
+    }
+
+    // Where a panel's shape is, the frame plain (its shadow cut out above).
+    Item {
+        x: 0
+        y: -root._up
+        width: root.width
+        height: root.height + root._up + root._down
+        opacity: root.contentOpacity
+        visible: root._cutting && opacity > 0.001
+        layer.enabled: root._cutting
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: silhouetteMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0
+        }
+
+        Item {
+            x: -root.originX
+            y: -root.originY + root._up
+            width: root.screenW
+            height: root.screenH
+
+            ConvexFrameBezel {
+                hasFrame: true
+                isShellReady: root.isShellReady
+                barHeight: root.barHeight
+                activeBarStyle: root.activeBarStyle
+                bezelSize: root.bezelSize
+                fsTransitionProg: root.fsTransitionProg
+                frameTop: root.frameTop
+            }
+
+        }
+
+    }
+
+    // The panels' shapes, in the widened box's coordinates (the masks' source).
+    Item {
+        id: silhouetteMask
+
+        width: root.width
+        height: root.height + root._up + root._down
+        visible: false
+        layer.enabled: root._cutting
+
+        Repeater {
+            model: root._cuts
+
+            Shape {
+                required property var modelData
+
+                x: modelData.x - root.originX
+                y: modelData.y - root.originY + root._up
+                width: Math.max(1, modelData.w)
+                height: Math.max(1, modelData.h)
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeWidth: -1
+                    strokeColor: "transparent"
+                    fillColor: "white"
+
+                    PathSvg {
+                        path: modelData.path
+                    }
+
+                }
+
+            }
+
         }
 
     }

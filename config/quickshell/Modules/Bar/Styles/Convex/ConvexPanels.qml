@@ -59,6 +59,11 @@ Item {
     readonly property var dashboardMask: sidebarDashboard.maskRect
     readonly property var rightMask: rightHost.maskRect
     readonly property var drawerMask: bottomDrawer.maskRect
+    // The shapes of the panels and the map that show ({x, y, w, h, path} each): the frame's bands cast
+    // no shadow on them (decision 3: as under the single layer's group shadow).
+    readonly property var silhouettes: [sidebarDashboard.silhouette, rightHost.silhouette, bottomDrawer.silhouette, minimapHost.silhouette].filter((s) => {
+        return s !== null && s !== undefined;
+    })
     // The popups open in the panels' and the map's layers, on the screen (their union), or null.
     readonly property var panelPopups: Hud.envelope([leftLayer.popupRect, rightLayer.popupRect, bottomDrawerLayer.popupRect, minimapLayer.popupRect], 0)
     // The panels' layers (the split HUD, perf audit n° 3): the start menu's, the right sidebar's,

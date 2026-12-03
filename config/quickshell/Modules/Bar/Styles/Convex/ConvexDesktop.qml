@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -174,6 +175,18 @@ PanelWindow {
             "h": h
         };
     }
+    // The panels' shapes that reach under the frame's top in this band, while it casts Hyprland's
+    // shadow: its shadow is cut out there (bandShadowCut).
+    readonly property var _bandCuts: {
+        if (!root.hudShadow)
+            return [];
+
+        const y0 = Math.max(0, Math.round(root.frameTop)), y1 = root.height + root.shadowRoom;
+        return convexPanels.silhouettes.filter((c) => {
+            return c && c.y < y1 && c.y + c.h > y0;
+        });
+    }
+    readonly property bool _bandCutting: root._bandCuts.length > 0
     // The band may shrink: the capsule is still and no bubble is on screen.
     readonly property bool bandAtRest: !barContainer.activeItem || (barContainer.activeItem.centerSettled !== false && !barContainer.activeItem.bubblesPresent)
 
@@ -362,6 +375,7 @@ PanelWindow {
         shadowColor: root.hudShadowColor
         shadowBlurMax: HyprlandService.hyprShadowRange
         shadowRoom: root.shadowRoom
+        silhouettes: root.hudShadow ? convexPanels.silhouettes : []
     }
 
     ConvexFrameBand {
@@ -383,6 +397,7 @@ PanelWindow {
         shadowColor: root.hudShadowColor
         shadowBlurMax: HyprlandService.hyprShadowRange
         shadowRoom: root.shadowRoom
+        silhouettes: root.hudShadow ? convexPanels.silhouettes : []
     }
 
     // The bottom band, with the minimap's active corner (its zone lives here, over the map's layer).
@@ -406,6 +421,7 @@ PanelWindow {
         shadowColor: root.hudShadowColor
         shadowBlurMax: HyprlandService.hyprShadowRange
         shadowRoom: root.shadowRoom
+        silhouettes: root.hudShadow ? convexPanels.silhouettes : []
     }
 
     // The side bands' boxes are theirs: while this band is taller than its cut (the capsule, the
@@ -445,6 +461,22 @@ PanelWindow {
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: bandShare
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0
+        }
+
+    // The band's shadow cut out where a panel's shape reaches under the frame's top (decision 3: its
+    // shadow never falls on a panel, as under the single layer's group shadow); below the bar's base
+    // the band holds only the frame and its shadow, drawn there plain again by bandFrameUnder.
+    Item {
+        id: bandShadowCut
+
+        anchors.fill: parent
+        layer.enabled: root._bandCutting
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskInverted: true
+            maskSource: bandSilhouettes
             maskThresholdMin: 0.5
             maskSpreadAtMin: 0
         }
@@ -580,6 +612,90 @@ PanelWindow {
         }
 
     }
+
+    }
+
+    }
+
+    // The frame plain where a panel's shape is, under the bar's base and above the frame's top cut.
+    Item {
+        anchors.fill: parent
+        opacity: unifiedShadowGroup.opacity
+        visible: root._bandCutting && opacity > 0.001
+        layer.enabled: root._bandCutting
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: bandSilhouettes
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0
+        }
+
+        Item {
+            width: parent.width
+            height: Math.min(parent.height, root.frameCuts.top)
+            clip: true
+
+            ConvexFrameBezel {
+                anchors.fill: undefined
+                width: root.screenW
+                height: root.screenH
+                hasFrame: true
+                isShellReady: root.isShellReady
+                barHeight: Math.round(root.animatedBarHeight)
+                activeBarStyle: root.activeBarStyle
+                bezelSize: root.bezelSize
+                fsTransitionProg: root.fsTransitionProg
+                frameTop: root.frameTop
+            }
+
+        }
+
+    }
+
+    // The panels' shapes that reach under the frame's top, below the bar's base (never the bar's own
+    // pixels), in this layer's coordinates: the masks' source.
+    Item {
+        id: bandSilhouettes
+
+        width: root.width
+        height: root.height
+        visible: false
+        layer.enabled: root._bandCutting
+
+        Item {
+            y: Math.max(0, Math.round(root.frameTop))
+            width: parent.width
+            height: Math.max(0, parent.height - y)
+            clip: true
+
+            Repeater {
+                model: root._bandCuts
+
+                Shape {
+                    required property var modelData
+
+                    x: modelData.x
+                    y: modelData.y - Math.max(0, Math.round(root.frameTop))
+                    width: Math.max(1, modelData.w)
+                    height: Math.max(1, modelData.h)
+                    preferredRendererType: Shape.CurveRenderer
+
+                    ShapePath {
+                        strokeWidth: -1
+                        strokeColor: "transparent"
+                        fillColor: "white"
+
+                        PathSvg {
+                            path: modelData.path
+                        }
+
+                    }
+
+                }
+
+            }
+
+        }
 
     }
 

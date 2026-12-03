@@ -69,6 +69,15 @@ Item {
     // Where the panel takes input (its morph's mask: the union of where it starts and where it
     // goes; the open rect at rest; null folded), for a host that keeps an exact input mask.
     readonly property var maskRect: morph.maskRect
+    // Its shape while it shows ({x, y, w, h, path}: the path in its own box, placed on the screen),
+    // or null: the frame's bands cast no shadow on it (ConvexFrameBand).
+    readonly property var silhouette: morph.shown ? ({
+        "x": morph.x,
+        "y": morph.y,
+        "w": morph.width,
+        "h": morph.height,
+        "path": root._shapePath
+    }) : null
 
     signal widgetOpened()
     signal widgetClosed()

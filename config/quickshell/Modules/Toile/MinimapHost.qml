@@ -107,6 +107,17 @@ Item {
     // the visible map, leaving convex mode or under a fullscreen window.
     readonly property var maskRegion: Mini.liveRegion(root.resizing ? Mini.resizeMask(surface.maskRect, root.width - root.bezelSize, root.height - root.bezelSize, root._sizeFrom.w, root._sizeFrom.h, root._mapW0, root._mapH0) : surface.maskRect, root._live)
     readonly property var cornerRegion: root._live ? Mini.cornerRect(root.width, root.height) : null
+    // Its shape while it is drawn, flares included ({x, y, w, h, path}: the path on the screen,
+    // moved by x, y as it rides the frame), or null: the frame's bands cast no shadow on it. Its edge
+    // (the outline facing the hole, from the right band to the bottom one) closed through the
+    // screen's corner.
+    readonly property var silhouette: root._drawn ? ({
+        "x": root._rideX,
+        "y": root._rideY,
+        "w": root.width,
+        "h": root.height,
+        "path": root._edgePath(surface.x, surface.y, surface.width, surface.height, surface.radius, root._flare > 0 ? root._flareSize * root._flare : 0) + ` L ${root.width} ${root.height} Z`
+    }) : null
     property string mode: "closed"
     readonly property var map: surface.currentItem
     readonly property bool hovered: zone.hovered || (root.map !== null && root.map.hovered === true)

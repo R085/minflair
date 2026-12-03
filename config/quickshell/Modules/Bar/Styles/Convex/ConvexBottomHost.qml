@@ -103,6 +103,15 @@ Item {
         }
     }
 
+    // Its shape while it shows ({x, y, w, h, path}), or null: the frame's bands cast no shadow on it.
+    readonly property var silhouette: contentContainer.shown ? ({
+        "x": contentContainer.x,
+        "y": contentContainer.y,
+        "w": contentContainer.width,
+        "h": contentContainer.height,
+        "path": bg.path
+    }) : null
+
     signal fullyClosed()
 
     // HudLayer.js gateStep (node-tested): opening waits for the layer, closing never waits; closed
