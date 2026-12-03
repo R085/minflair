@@ -14,7 +14,8 @@ import "../../../../Core/Utils/HudLayer.js" as Hud
 //
 // It draws the frame's one path (ConvexFrameBezel, laid out on the screen) cut by its box: the
 // frame repaints here only when the frame changes (a real fullscreen window, the theme, the style),
-// never for the bar, a bubble or a panel. With Hyprland's shadows the band casts its own, from a
+// never for the bar or a bubble, nor for a panel without Hyprland's shadows (with them, while a
+// panel's shape reaches the band, see below). With Hyprland's shadows the band casts its own, from a
 // source widened past its box on the sides where another band goes on (the frame's path continues
 // there): near a cut the shadow is the whole frame's, as the single layer's group shadow was.
 //
