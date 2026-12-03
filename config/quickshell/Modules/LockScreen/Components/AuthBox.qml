@@ -153,6 +153,10 @@ Item {
     TextField {
         id: passwordInput
 
+        // Hidden, yet Qt's own cursor would repaint the lock surface twice a second for as long as it
+        // waits: the HUD's cursor, 10 s after a key, then still (review M11, decision 12).
+        cursorDelegate: HudCursor {
+        }
         anchors.fill: parent
         opacity: 0
         focus: true
@@ -412,15 +416,39 @@ Item {
 
                     }
 
+                    // The drawn cursor blinks 10 s after a key or the focus, then stays lit, as the
+                    // HUD's (decision 12, review M11): nothing runs while the lock waits.
                     Timer {
                         id: cursorTimer
 
                         property bool cursorVisible: true
 
                         interval: 500
-                        running: passwordInput.activeFocus
+                        running: passwordInput.activeFocus && cursorWindow.running
                         repeat: true
                         onTriggered: cursorVisible = !cursorVisible
+                        onRunningChanged: cursorVisible = true
+                    }
+
+                    Timer {
+                        id: cursorWindow
+
+                        interval: 10000
+                        running: passwordInput.activeFocus
+                    }
+
+                    Connections {
+                        function onTextChanged() {
+                            cursorWindow.restart();
+                        }
+
+                        function onActiveFocusChanged() {
+                            if (passwordInput.activeFocus)
+                                cursorWindow.restart();
+
+                        }
+
+                        target: passwordInput
                     }
 
                 }

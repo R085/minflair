@@ -42,8 +42,10 @@ Item {
             const c = scene.cursorItem;
             verify(c.blinking, "blinks once the field has the focus");
             verify(c.lit);
+            verify(c.running);
             tryCompare(c, "blinking", false, 2000);
             compare(c.lit, true, "then lit for good");
+            verify(!c.running, "no timer at rest");
             const lit = c.lit;
             wait(c.halfPeriod * 2 + 50);
             compare(c.lit, lit, "nothing runs at rest");
@@ -53,6 +55,11 @@ Item {
             other.forceActiveFocus();
             verify(!c.blinking, "without the focus: off");
             verify(!c.shown);
+            verify(!c.running);
+            field.forceActiveFocus();
+            verify(c.blinking, "focused again: it blinks again");
+            verify(c.lit);
+            tryCompare(c, "running", false, 2000);
         }
     }
 }

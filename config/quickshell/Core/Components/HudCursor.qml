@@ -20,6 +20,8 @@ Item {
     // It blinks now (within blinkMs of the last key, move or focus).
     property bool blinking: false
     property bool lit: true
+    // Its blink's timers run (a test reads them: nothing at rest).
+    readonly property bool running: flash.running || blinkWindow.running
     readonly property bool shown: cursor.field !== null && cursor.field.activeFocus === true && cursor.field.cursorVisible === true && cursor.field.readOnly !== true && cursor.field.selectionStart === cursor.field.selectionEnd
 
     // The last key, move or focus: lit now, blinking for blinkMs from now.
