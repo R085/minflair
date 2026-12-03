@@ -170,6 +170,35 @@ def test_no_qml_error_after_a_hot_reload():
         assert errors(hy.qslog()) == [], errors(hy.qslog())[:20]
 
 
+def hud_layers(hy) -> list:
+    """The HUD's Top layers, bottom to top as Hyprland stacks them: (namespace, x, y, w, h)."""
+    import json
+    out = []
+    for mon in json.loads(hy.ctl("-j", "layers")).values():
+        for layer in mon["levels"].get("2", []):
+            ns = layer["namespace"]
+            if ns == "quickshell" or ns.startswith("minflair-"):
+                out.append((ns, layer["x"], layer["y"], layer["w"], layer["h"]))
+    return out
+
+
+def test_a_hot_reload_keeps_the_hud_layers():
+    # Split T6: the HUD is several Top layers (the top band `quickshell`, the frame's bands, the
+    # panels, the minimap, the outside catcher), stacked by their `order` rules. A hot reload keeps
+    # the same set, the same sizes and the same order (the reused surfaces and the new ones alike).
+    with CopyBench() as hy:
+        settled(hy)
+        assert wait_for(lambda: any(l[0] == "minflair-frame-bottom" for l in hud_layers(hy)), 10, 0.25), hud_layers(hy)
+        time.sleep(2.0)
+        before = hud_layers(hy)
+        shell = hy.qs() / "shell.qml"
+        shell.write_text(shell.read_text() + "\n// a hot reload\n")
+        assert wait_for(lambda: loads(hy) >= 2, 15, 0.25), "no hot reload"
+        settled(hy)
+        assert wait_for(lambda: hud_layers(hy) == before, 10, 0.25), ("the HUD's layers changed", before, hud_layers(hy))
+        assert errors(after_last_load(hy)) == [], errors(after_last_load(hy))[:20]
+
+
 def test_a_reload_racing_a_checkout_heals():
     with CopyBench() as hy:
         settled(hy)
