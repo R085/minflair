@@ -116,11 +116,11 @@ PanelWindow {
         right: true
     }
 
-    // A left or right click (a two-finger tap) beside the panel closes it; a middle click does
+    // Any button beside the panel closes it, but the middle one: a simple middle click does
     // nothing (split decision 6).
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.AllButtons & ~Qt.MiddleButton
         enabled: root.isOpen
         onClicked: root.isOpen = false
     }

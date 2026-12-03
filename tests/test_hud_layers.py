@@ -161,14 +161,16 @@ class HudLayerTests(unittest.TestCase):
 
     def test_the_island_and_game_mode_ignore_a_middle_click_beside_a_panel(self):
         # Split T7, decision 6: in the island and game styles too, a simple middle click beside an
-        # open panel does nothing (it closed it before); left and right (a two-finger tap) close.
-        for rel, start in (("Modules/Bar/BarOverlayWindow.qml", "id: dismissArea"),
-                           ("Core/Windows/OverlayWindow.qml", "onClicked: root.isOpen = false"),
-                           ("Modules/Bar/Styles/Gaming/GamingOverlay.qml", "anchors.topMargin: root.barHeight")):
+        # open panel does nothing (it closed it before).
+        # Nothing else changes (review M8): the island's and the overlay's catchers keep every other
+        # button (right, back, forward), game mode its left click only.
+        for rel, start, buttons in (("Modules/Bar/BarOverlayWindow.qml", "id: dismissArea", "Qt.AllButtons & ~Qt.MiddleButton"),
+                                    ("Core/Windows/OverlayWindow.qml", "onClicked: root.isOpen = false", "Qt.AllButtons & ~Qt.MiddleButton"),
+                                    ("Modules/Bar/Styles/Gaming/GamingOverlay.qml", "anchors.topMargin: root.barHeight", "Qt.LeftButton")):
             text = _code((CONFIG / rel).read_text(encoding="utf-8"))
             i = text.index(start)
             block = text[text.rindex("MouseArea {", 0, i):text.index("}", i)]
-            self.assertEqual(re.findall(r"acceptedButtons:\s*([^\n]+)", block), ["Qt.LeftButton | Qt.RightButton"], rel)
+            self.assertEqual(re.findall(r"acceptedButtons:\s*([^\n]+)", block), [buttons], rel)
 
     def test_every_popup_registers_its_rect(self):
         # A popup (a select's list) may spill past its panel: its rect must join the layer's input
