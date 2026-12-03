@@ -50,6 +50,9 @@ PanelWindow {
     property bool inputOn: false
     // A rect of the screen ({x, y, w, h}) that takes input here too (the minimap's active corner).
     property var extraInput: null
+    // The convex style is gone (island, game mode), its fade over: 1 px across, nothing to composite
+    // (review M7).
+    property bool folded: false
     // The convex style's fade, Hyprland's shadows (as ConvexDesktop's group).
     property real contentOpacity: 1
     property bool shadowOn: false
@@ -104,8 +107,8 @@ PanelWindow {
     focusable: false
     color: "transparent"
     visible: true
-    implicitWidth: root.bottomBand ? root.screenW : Math.max(1, root.cuts.side)
-    implicitHeight: root.bottomBand ? Math.max(1, root.cuts.bottom) : Math.max(1, root.screenH - root.cuts.top - root.cuts.bottom)
+    implicitWidth: root.bottomBand ? root.screenW : (root.folded ? 1 : Math.max(1, root.cuts.side))
+    implicitHeight: root.bottomBand ? (root.folded ? 1 : Math.max(1, root.cuts.bottom)) : Math.max(1, root.screenH - root.cuts.top - root.cuts.bottom)
 
     anchors {
         left: root.side !== "right"
@@ -225,16 +228,21 @@ PanelWindow {
         layer.enabled: root._cutting
 
         Repeater {
-            model: root._cuts
+            // A fixed set of delegates, each bound to its entry (a new array on every frame of a morph
+            // would destroy and rebuild them: review I1); at most the four hosts' shapes.
+            model: 4
 
             Shape {
-                required property var modelData
+                required property int index
+                readonly property var modelData: root._cuts[index] || null
 
-                x: modelData.x - root.originX
-                y: modelData.y - root.originY + root._up
-                width: Math.max(1, modelData.w)
-                height: Math.max(1, modelData.h)
-                preferredRendererType: Shape.CurveRenderer
+                x: modelData ? modelData.x - root.originX : 0
+                y: modelData ? modelData.y - root.originY + root._up : 0
+                visible: modelData !== null
+                width: modelData ? Math.max(1, modelData.w) : 1
+                height: modelData ? Math.max(1, modelData.h) : 1
+                // Mask-only, changed on every frame of a morph: the cheap tessellation.
+                preferredRendererType: Shape.GeometryRenderer
 
                 ShapePath {
                     strokeWidth: -1
@@ -242,7 +250,7 @@ PanelWindow {
                     fillColor: "white"
 
                     PathSvg {
-                        path: modelData.path
+                        path: modelData ? modelData.path : ""
                     }
 
                 }

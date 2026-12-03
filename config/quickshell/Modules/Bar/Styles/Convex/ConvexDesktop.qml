@@ -107,16 +107,27 @@ PanelWindow {
     // has the keyboard, or once the grab has started (review M2: another client's Exclusive layer
     // may keep the keyboard; the catcher must still be in the grab), narrow again if the keyboard is
     // lost (the layer gets it back at the grab's refocus).
-    readonly property bool _grabWanted: (root.needsFocus && root.keyboardOwner !== "" && (root.keyboardLayer === root || root.keyboardLayer.ready)) || root.minimapGrab
+    // Once started for an owner, the grab holds while that owner keeps it (review M1: its layer
+    // growing while it shows, a configure round trip not ready, never tears it down).
+    readonly property bool _grabWanted: (root.needsFocus && root.keyboardOwner !== "" && ((root._grabOn && root.keyboardOwner === root._grabOwner) || root.keyboardLayer === root || root.keyboardLayer.ready)) || root.minimapGrab
     property bool _grabOn: false
     property bool _grabWide: false
+    property string _grabOwner: ""
 
     function _syncGrab() {
         root._grabOn = root._grabWanted;
+        root._grabOwner = root._grabOn ? root.keyboardOwner : "";
         if (!root._grabOn)
             root._grabWide = false;
         else if (!root._grabWide)
-            Qt.callLater(() => {
+            root._widenLater();
+    }
+
+    // Wide one pass of the loop later: the narrow set has reached Hyprland and its refocus had its
+    // chance (at the start, and again after the keyboard was lost: review M2, a foreign Exclusive
+    // layer that takes it while the grab runs).
+    function _widenLater() {
+        Qt.callLater(() => {
             if (root._grabOn)
                 root._grabWide = true;
 
@@ -139,7 +150,12 @@ PanelWindow {
     readonly property real screenH: root.screen ? root.screen.height : 0
     // The band follows what it holds: toile draws it unstretched while it resizes, and the outside
     // catcher takes the clicks beside a panel (otherwise this layer covers the screen then).
-    readonly property bool bandFollows: ToileService.hudResize && root.outsideLayered
+    // Until the order check has answered (1.5 s after a start or a hot reload) the band keeps to what
+    // it holds too (review M5: a hot reload or a toile reload otherwise sent it to the full screen and
+    // back, the bar blinking out while the layer grew under the guard); it goes to the full screen only
+    // once the order is seen wrong, or without toile's hook.
+    readonly property bool bandFollows: ToileService.hudResize && (root.outsideLayered || !orderCheck.checked)
+    readonly property bool _bandHeld: !orderCheck.checked
     // What the band holds ({x, y, w, h} of the screen), null when the convex style is gone.
     readonly property var bandEnvelope: {
         const full = {
@@ -151,7 +167,7 @@ PanelWindow {
         if (!root.isConvexMode && unifiedShadowGroup.opacity <= 0.001)
             return null;
 
-        if (!root.bandFollows)
+        if (!root.bandFollows && !root._bandHeld)
             return full;
 
         const room = 4 + root.shadowRoom;
@@ -200,12 +216,16 @@ PanelWindow {
     WlrLayershell.keyboardFocus: keyboardOwner === "capsule" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     focusable: keyboardOwner === "capsule"
     color: "transparent"
-    onKeyboardOwnerChanged: HudFocus.claim(root.keyboardOwner)
+    onKeyboardOwnerChanged: {
+        HudFocus.claim(root.keyboardOwner);
+        Qt.callLater(root._syncGrab);
+    }
     on_GrabWantedChanged: Qt.callLater(root._syncGrab)
     onKeyboardInChanged: {
-        if (!root.keyboardIn)
+        if (!root.keyboardIn && root._grabWide) {
             root._grabWide = false;
-
+            root._widenLater();
+        }
     }
     Component.onCompleted: {
         HudFocus.claim(root.keyboardOwner);
@@ -295,7 +315,7 @@ PanelWindow {
         atRest: root.bandAtRest
         width: root.width
         height: root.height
-        live: root.bandFollows
+        live: ToileService.hudResize
     }
 
     ConvexFullscreenMotion {
@@ -371,6 +391,7 @@ PanelWindow {
         bandInset: root.isConvexMode ? root.bandInset : 0
         inputOn: root.isConvexMode && !root.outsideUp
         contentOpacity: unifiedShadowGroup.opacity
+        folded: !root.isConvexMode && unifiedShadowGroup.opacity <= 0.001
         shadowOn: root.hudShadow
         shadowColor: root.hudShadowColor
         shadowBlurMax: HyprlandService.hyprShadowRange
@@ -393,6 +414,7 @@ PanelWindow {
         bandInset: root.isConvexMode ? root.bandInset : 0
         inputOn: root.isConvexMode && !root.outsideUp
         contentOpacity: unifiedShadowGroup.opacity
+        folded: !root.isConvexMode && unifiedShadowGroup.opacity <= 0.001
         shadowOn: root.hudShadow
         shadowColor: root.hudShadowColor
         shadowBlurMax: HyprlandService.hyprShadowRange
@@ -417,6 +439,7 @@ PanelWindow {
         inputOn: root.isConvexMode && !root.outsideUp
         extraInput: root.isConvexMode ? convexPanels.minimapCorner : null
         contentOpacity: unifiedShadowGroup.opacity
+        folded: !root.isConvexMode && unifiedShadowGroup.opacity <= 0.001
         shadowOn: root.hudShadow
         shadowColor: root.hudShadowColor
         shadowBlurMax: HyprlandService.hyprShadowRange
@@ -669,16 +692,21 @@ PanelWindow {
             clip: true
 
             Repeater {
-                model: root._bandCuts
+                // A fixed set of delegates, each bound to its entry (a new array on every frame of a morph
+                // would destroy and rebuild them: review I1); at most the four hosts' shapes.
+                model: 4
 
                 Shape {
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: root._bandCuts[index] || null
 
-                    x: modelData.x
-                    y: modelData.y - Math.max(0, Math.round(root.frameTop))
-                    width: Math.max(1, modelData.w)
-                    height: Math.max(1, modelData.h)
-                    preferredRendererType: Shape.CurveRenderer
+                    x: modelData ? modelData.x : 0
+                    y: modelData ? modelData.y - Math.max(0, Math.round(root.frameTop)) : 0
+                    visible: modelData !== null
+                    width: modelData ? Math.max(1, modelData.w) : 1
+                    height: modelData ? Math.max(1, modelData.h) : 1
+                    // Mask-only, changed on every frame of a morph: the cheap tessellation.
+                    preferredRendererType: Shape.GeometryRenderer
 
                     ShapePath {
                         strokeWidth: -1
@@ -686,7 +714,7 @@ PanelWindow {
                         fillColor: "white"
 
                         PathSvg {
-                            path: modelData.path
+                            path: modelData ? modelData.path : ""
                         }
 
                     }
