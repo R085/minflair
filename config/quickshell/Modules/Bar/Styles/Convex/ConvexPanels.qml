@@ -227,18 +227,30 @@ Item {
         readonly property real screenW: root.screen ? root.screen.width : 0
         readonly property real screenH: root.screen ? root.screen.height : 0
 
+        // The largest any of its panels took this session, and the room of all five (Hud.DRAWER_ROOM).
+        property var seen: ({
+            "w": 0,
+            "h": 0
+        })
+        readonly property var room: ({
+            "w": Math.max(Hud.DRAWER_ROOM.w, bottomDrawerLayer.seen.w),
+            "h": Math.max(Hud.DRAWER_ROOM.h, bottomDrawerLayer.seen.h)
+        })
+
         layerName: "minflair-panel-bottom"
         screen: root.screen
         edge: "bottom-center"
-        // Room for any of its panels for as long as the drawer shows, in every mode (decision 13): a
-        // switch never resizes it while it shows. Grown before the drawer's morph starts (openGate),
-        // 1 px once folded.
-        envelope: bottomDrawer._visible ? ({
-            "x": 0,
-            "y": 0,
-            "w": bottomDrawerLayer.screenW,
-            "h": bottomDrawerLayer.screenH
-        }) : null
+        // Room for any of its panels for as long as the drawer shows, in every mode (decision 13): the
+        // envelope of all five, centred on the bottom band, so a switch never resizes it while it shows
+        // (a layer anchored at the bottom that grows while it shows has Qt draw its first buffer of the
+        // new size with the former layout). Grown before the drawer's morph starts (openGate), 1 px
+        // once folded.
+        envelope: bottomDrawer._visible ? Hud.envelope([{
+            "x": (bottomDrawerLayer.screenW - bottomDrawerLayer.room.w) / 2,
+            "y": bottomDrawerLayer.screenH - root.bezelSize - bottomDrawerLayer.room.h,
+            "w": bottomDrawerLayer.room.w,
+            "h": bottomDrawerLayer.room.h + root.bezelSize
+        }, bottomDrawer.maskRect], root._margin) : null
         atRest: !bottomDrawer._visible
         inputRect: bottomDrawer.maskRect
         focusKey: "drawer"
@@ -254,6 +266,15 @@ Item {
             bezelSize: root.bezelSize
             openGate: bottomDrawerLayer.sized
             layerReady: bottomDrawerLayer.ready
+            onMaxOpenSizeChanged: {
+                const m = bottomDrawer.maxOpenSize, r = bottomDrawerLayer.seen;
+                if (m.w > r.w || m.h > r.h)
+                    bottomDrawerLayer.seen = {
+                    "w": Math.max(r.w, m.w),
+                    "h": Math.max(r.h, m.h)
+                };
+
+            }
         }
 
     }

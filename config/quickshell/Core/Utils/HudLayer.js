@@ -22,6 +22,11 @@
 //
 // Top-level declarations are `var` and `function` only (tests/toile/load_qmljs.mjs).
 
+// The room the drawer's layer keeps while it shows (ConvexPanels, decision 13): the largest box any
+// of its five panels takes ({w, h}, logical pixels, without the band and the edge's margin), as
+// measured in the bench; one shown larger (another version of a panel) widens it for the session.
+var DRAWER_ROOM = { w: 1072, h: 640 };
+
 // The split HUD's layer names and their `order` (toile's session rules; 0: Minflair's own
 // `quickshell` layers, on top). Bottom to top: the outside catcher, the panels and the minimap,
 // the frame's bands.

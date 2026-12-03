@@ -172,6 +172,34 @@ class HudLayerTests(unittest.TestCase):
             block = text[text.rindex("MouseArea {", 0, i):text.index("}", i)]
             self.assertEqual(re.findall(r"acceptedButtons:\s*([^\n]+)", block), [buttons], rel)
 
+    def test_the_drawer_room_holds_its_five_panels(self):
+        # Decision 13: the drawer's layer keeps HudLayer.js DRAWER_ROOM while it shows, the largest of
+        # its five panels' boxes (content + the drawer's padding and flares). Recomputed here from the
+        # panels' own constants, so that a panel made larger moves the room with it.
+        consts = {"Constants.sizeXs": 8, "Constants.sizeSm": 12, "Constants.sizeLg": 16, "Constants.size4Xl": 40}
+
+        def props(rel):
+            text = _code((CONFIG / rel).read_text(encoding="utf-8"))
+            out = {}
+            for name, value in re.findall(r"property int (\w+):\s*([\w.]+)\s*$", text, re.M):
+                out[name] = consts.get(value, int(value) if value.isdigit() else None)
+            return out
+
+        js = HUD_JS.read_text(encoding="utf-8")
+        room = re.search(r"var DRAWER_ROOM = \{ w: (\d+), h: (\d+) \};", js)
+        self.assertIsNotNone(room)
+        pad_x, pad_y = (16 + 16) * 2, 16 * 2  # (frameFlare + contentPadding) * 2, contentPadding * 2
+        boxes = []
+        for rel in ("Modules/Launcher/LauncherContent.qml", "Modules/Clipboard/ClipboardContent.qml"):
+            p = props(rel)
+            lst = p["maxVisibleItems"] * p["itemHeight"] + (p["maxVisibleItems"] - 1) * p["listSpacing"]
+            extra = 200 if "Launcher" in rel else 0
+            boxes.append((p["preferredContentWidth"] + pad_x, p["searchBarHeight"] + p["layoutSpacing"] + lst + extra + pad_y))
+        w = props("Modules/WallpaperSelector/WallpaperSelectorContent.qml")
+        boxes.append((w["visibleCards"] * w["cardItemWidth"] + (w["visibleCards"] - 1) * w["cardSpacing"] + pad_x,
+                      w["searchBarHeight"] + w["layoutSpacing"] + w["cardItemHeight"] + pad_y))
+        self.assertEqual((int(room.group(1)), int(room.group(2))), (max(b[0] for b in boxes), max(b[1] for b in boxes)), boxes)
+
     def test_every_popup_registers_its_rect(self):
         # A popup (a select's list) may spill past its panel: its rect must join the layer's input
         # region (HudPopups), or a click on it lands on the outside catcher and closes the panel.
