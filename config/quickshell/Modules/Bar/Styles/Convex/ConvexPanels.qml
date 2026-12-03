@@ -226,17 +226,19 @@ Item {
 
         readonly property real screenW: root.screen ? root.screen.width : 0
         readonly property real screenH: root.screen ? root.screen.height : 0
-        readonly property var size: bottomDrawer.maxOpenSize
 
         layerName: "minflair-panel-bottom"
         screen: root.screen
         edge: "bottom-center"
-        envelope: (bottomDrawer._visible && bottomDrawerLayer.size.w > 0 && bottomDrawerLayer.size.h > 0) ? Hud.envelope([{
-            "x": (bottomDrawerLayer.screenW - bottomDrawerLayer.size.w) / 2,
-            "y": bottomDrawerLayer.screenH - root.bezelSize - bottomDrawerLayer.size.h,
-            "w": bottomDrawerLayer.size.w,
-            "h": bottomDrawerLayer.size.h + root.bezelSize
-        }, bottomDrawer.maskRect], root._margin) : null
+        // Room for any of its panels for as long as the drawer shows, in every mode (decision 13): a
+        // switch never resizes it while it shows. Grown before the drawer's morph starts (openGate),
+        // 1 px once folded.
+        envelope: bottomDrawer._visible ? ({
+            "x": 0,
+            "y": 0,
+            "w": bottomDrawerLayer.screenW,
+            "h": bottomDrawerLayer.screenH
+        }) : null
         atRest: !bottomDrawer._visible
         inputRect: bottomDrawer.maskRect
         focusKey: "drawer"
@@ -251,6 +253,7 @@ Item {
             anchors.fill: parent
             bezelSize: root.bezelSize
             openGate: bottomDrawerLayer.sized
+            layerReady: bottomDrawerLayer.ready
         }
 
     }

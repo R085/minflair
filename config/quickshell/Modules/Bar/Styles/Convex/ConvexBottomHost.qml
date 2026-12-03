@@ -58,6 +58,14 @@ Item {
     // layer has the size it needs (SidebarWindow.openGate). Closing never waits.
     property bool openGate: true
     property bool _morphOpen: false
+    // Split decision 13: a switch to another panel while the drawer shows takes room first, then
+    // content. The host's layer has room for any of its panels while the drawer shows (ConvexPanels;
+    // the next panel's size is known only once it is loaded, and a layer that grows while it shows
+    // has Qt draw its first buffer of the new size with the former layout) and says `layerReady`;
+    // the next panel is loaded only then (`switching` until it is).
+    property bool layerReady: true
+    property string _pendingWidget: ""
+    readonly property bool switching: root._pendingWidget !== ""
     readonly property bool isCompactWidget: displayedWidgetId === "powerMenu" || displayedWidgetId === "screenshot"
     // The frame's curve (the windows' radius; a compact panel keeps a small one) and its concave
     // join to the band.
@@ -113,6 +121,26 @@ Item {
     }) : null
 
     signal fullyClosed()
+
+    // The switch waiting for room, once the bindings have settled and the layer has it.
+    function _trySwitch() {
+        if (root._pendingWidget === "")
+            return ;
+
+        if (!root.isOpen || root.activeWidgetId === "" || root.activeWidgetId === root.displayedWidgetId) {
+            root._pendingWidget = "";
+            return ;
+        }
+        root._pendingWidget = root.activeWidgetId;
+        if (!root.layerReady)
+            return ;
+
+        // The content first, then the switch is over (never a moment with neither).
+        root.contentCrossFade = 0;
+        root.displayedWidgetId = root.activeWidgetId;
+        contentFadeTimer.restart();
+        root._pendingWidget = "";
+    }
 
     // HudLayer.js gateStep (node-tested): opening waits for the layer, closing never waits; closed
     // while its gate still held it, nothing ever showed: folded already, handed back once.
@@ -175,10 +203,10 @@ Item {
     onActiveWidgetIdChanged: {
         if (activeWidgetId !== "") {
             if (isOpen && displayedWidgetId !== "" && displayedWidgetId !== activeWidgetId) {
-                // Switching widgets while drawer is already open: morph container and fade content
-                contentCrossFade = 0;
-                displayedWidgetId = activeWidgetId;
-                contentFadeTimer.restart();
+                // Switching widgets while drawer is already open: room first (_trySwitch), then the
+                // content morphs the container and fades in.
+                _pendingWidget = activeWidgetId;
+                Qt.callLater(root._trySwitch);
             } else {
                 displayedWidgetId = activeWidgetId;
                 contentCrossFade = 1;
@@ -186,6 +214,9 @@ Item {
         }
     }
     onIsOpenChanged: {
+        if (!isOpen)
+            _pendingWidget = "";
+
         if (isOpen) {
             // The content first, so that its size is known before the surface shows.
             if (activeWidgetId !== "")
@@ -198,6 +229,7 @@ Item {
         root._syncMorph();
     }
     onOpenGateChanged: root._syncMorph()
+    onLayerReadyChanged: Qt.callLater(root._trySwitch)
 
     Timer {
         id: contentFadeTimer
