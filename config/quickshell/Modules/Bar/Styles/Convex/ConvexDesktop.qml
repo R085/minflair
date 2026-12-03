@@ -611,14 +611,14 @@ PanelWindow {
             height: root.isConvexMode ? Math.max(0, Math.round(root.frameTop)) : 0
         }
 
-        // The side and bottom bands where this layer covers them (the frame's own layers take them
-        // below it: ConvexFrameBand), in screen coordinates; what lies past the band is cut.
+        // The side bands above the frame's top cut (their share in this band; below it, and the
+        // bottom band, are the frame's own layers': ConvexFrameBand, with the minimap's corner).
         // Left border
         Region {
             x: 0
             y: Math.max(0, Math.round(root.frameTop))
             width: root.isConvexMode ? Math.round(root.bandInset) : 0
-            height: root.isConvexMode ? root.height : 0
+            height: root.isConvexMode ? Math.max(0, root.frameCuts.top - Math.max(0, Math.round(root.frameTop))) : 0
         }
 
         // Right border
@@ -626,15 +626,7 @@ PanelWindow {
             x: root.width - Math.round(root.bandInset)
             y: Math.max(0, Math.round(root.frameTop))
             width: root.isConvexMode ? Math.round(root.bandInset) : 0
-            height: root.isConvexMode ? root.height : 0
-        }
-
-        // Bottom border
-        Region {
-            x: Math.round(root.bandInset)
-            y: root.screenH - Math.round(root.bandInset)
-            width: root.isConvexMode ? (root.width - 2 * Math.round(root.bandInset)) : 0
-            height: root.isConvexMode ? Math.round(root.bandInset) : 0
+            height: root.isConvexMode ? Math.max(0, root.frameCuts.top - Math.max(0, Math.round(root.frameTop))) : 0
         }
 
         // Active Panels Overlay (Full Screen for Clicks/Focus), when the outside catcher is not
