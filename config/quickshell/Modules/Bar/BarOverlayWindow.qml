@@ -323,7 +323,9 @@ PanelWindow {
             id: dismissArea
 
             anchors.fill: parent
-            acceptedButtons: Qt.AllButtons
+            // A left or right click (a two-finger tap) beside the open panel closes it; a middle click
+            // does nothing (split decision 6, as beside the convex HUD's panels).
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             enabled: root.hasExpandableHost && root.activeHost && root.activeHost.isOpen
             onClicked: {
                 if (root.activeHost && typeof root.activeHost.close === "function")

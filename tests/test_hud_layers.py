@@ -159,6 +159,17 @@ class HudLayerTests(unittest.TestCase):
         self.assertIsNotNone(beside, "SidebarWindow's click beside the panel")
         self.assertEqual(beside.group(1).strip(), "Qt.LeftButton | Qt.RightButton")
 
+    def test_the_island_and_game_mode_ignore_a_middle_click_beside_a_panel(self):
+        # Split T7, decision 6: in the island and game styles too, a simple middle click beside an
+        # open panel does nothing (it closed it before); left and right (a two-finger tap) close.
+        for rel, start in (("Modules/Bar/BarOverlayWindow.qml", "id: dismissArea"),
+                           ("Core/Windows/OverlayWindow.qml", "onClicked: root.isOpen = false"),
+                           ("Modules/Bar/Styles/Gaming/GamingOverlay.qml", "anchors.topMargin: root.barHeight")):
+            text = _code((CONFIG / rel).read_text(encoding="utf-8"))
+            i = text.index(start)
+            block = text[text.rindex("MouseArea {", 0, i):text.index("}", i)]
+            self.assertEqual(re.findall(r"acceptedButtons:\s*([^\n]+)", block), ["Qt.LeftButton | Qt.RightButton"], rel)
+
     def test_every_popup_registers_its_rect(self):
         # A popup (a select's list) may spill past its panel: its rect must join the layer's input
         # region (HudPopups), or a click on it lands on the outside catcher and closes the panel.
